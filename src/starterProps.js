@@ -5,6 +5,45 @@
 //     플레이어만 (봇·고스트 없음). 리플레이·튜토리얼·아카데미에서는 안 띄움
 import * as THREE from 'three';
 import { buildGrandPrixProps } from './gpProps.js';
+import { canvasTexture } from './moonTrack.js';
+
+function styleFlight(props) {
+  for (const [index, item] of props.rings.entries()) {
+    const accent = index === 0 ? '#78d2f1' : '#f6c573';
+    item.ringMat.color.set(index === 0 ? '#244f78' : '#68502b');
+    item.ringMat.emissive.set(index === 0 ? '#113448' : '#3b2712');
+    item.glowMat.color.set(accent);
+    item.arrowMat.color.set(accent);
+    for (const child of item.g.children) {
+      if (child.isInstancedMesh) child.material.color.set(accent);
+    }
+    const map = canvasTexture(128, 96, (c, w, h) => {
+      c.fillStyle = '#173041';
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = accent;
+      c.fillRect(0, 0, w, 7);
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.font = 'bold 58px Arial';
+      c.fillText(String(index + 1), w / 2, h / 2 + 6);
+    }, false);
+    const label = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 2.32),
+      new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide }));
+    label.position.set(0, item.r.r + 1.06, -.85);
+    label.rotateY(Math.PI);
+    item.g.add(label);
+  }
+  const wind = props.flightFx?.group.children || [];
+  for (const object of wind) {
+    if (object.isInstancedMesh && object.material.isMeshLambertMaterial) object.visible = false;
+    if (object.geometry?.type === 'CylinderGeometry') {
+      object.material.color.set('#a9dcf5');
+      object.material.opacity = .23;
+    }
+    if (object.isPoints) object.material.color.set('#b9e5ef');
+    if (object.isSprite) object.scale.multiplyScalar(.7);
+  }
+}
 
 const CARDS = {
   accel: { icon: '⚡', text: '쭉 밟아요!', sub: '150 km/h를 넘기면 가속 모드로 변신' },
@@ -17,6 +56,7 @@ const LAP2 = { runway: { icon: '✈️', text: '하늘길 한 번 더!', sub: '�
 
 export function buildStarterProps(track, scene) {
   const gp = buildGrandPrixProps(track, scene);
+  styleFlight(gp);
   const S = track.samples, N = S.length - 1;
   const signs = (track.data && track.data.signs) || {};
   // 발사대 표시는 바뀐 노면을 따라 놓음 (충돌 없음). 기존 JUMP 아치도 kickN을 따라 이동한다.

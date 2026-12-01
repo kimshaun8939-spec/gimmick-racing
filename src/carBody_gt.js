@@ -140,7 +140,7 @@ export function buildGT({ add, body, M }) {
     rodGeometry(V(0.56, 1.2, -1.0), V(0.6, 0.9, -1.95), 0.026), rodGeometry(V(-0.56, 1.2, -1.0), V(-0.6, 0.9, -1.95), 0.026),
     rodGeometry(V(0.05, 0.87, 1.0), V(0.42, 0.95, 0.86), 0.012), rodGeometry(V(-0.45, 0.87, 1.0), V(-0.08, 0.95, 0.86), 0.012),
     bx(0.5, 0.03, 0.16, 0, 0.845, 1.08, 0.1),
-  ]), carbon, 0, 0, 0);
+  ]), carbon, 0, 0, 0).userData.fpCockpitCovered = true;
   const band = add(bx(1.02, 0.014, 0.09, 0, 1.165, 0.42, 0.52), carbon, 0, 0, 0);
   band.castShadow = false;
   // 보닛 가운데 파워 벌지 + 그 위 쌍줄 스트라이프 (보닛 → 지붕 → 트렁크)

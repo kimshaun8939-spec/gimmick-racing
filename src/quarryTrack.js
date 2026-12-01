@@ -1,3 +1,4 @@
+import { drawStartingGrid } from './raceSystem.js';
 import * as THREE from 'three';
 import { canvasTexture, seededRandom } from './glacierTrack.js';
 import { computeRacingLine, edgeFraction } from './racingLine.js';
@@ -237,6 +238,7 @@ export function buildQuarryTrack(data, scene) {
   }
   const line = spanList(-1, 1);
   strip(line, s => [[-s.hw, 0.026], [s.hw, 0.026]], start, { repeat: ds * 2 });
+  drawStartingGrid(group, { length, width: data.width, samples, sampleAt }, '#ece2d7');
   const rubber = new THREE.MeshBasicMaterial({
     color: '#1d1921', opacity: 0.23, transparent: true, depthWrite: false, side: THREE.DoubleSide,
   });

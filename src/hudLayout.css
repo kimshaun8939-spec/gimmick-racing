@@ -72,8 +72,17 @@ body.noMinimap #leftCol { right:var(--hl-edge); }
 /* 2차: 출발 신호·알림과 오른쪽 기록 칸 사이 간격을 확보. */
 body #xpPill { top:calc(var(--hl-edge) + var(--hl-map) + 12px)!important; right:var(--hl-edge)!important; left:auto!important; transform:none!important; }
 body.touch-on #touchCtl [data-tap="menu"] { display:none; }
-@media(max-width:600px) { body #startLights { top:14px; left:auto; right:10px; transform:none; padding:8px; gap:5px; } body #startLights .light { width:24px; height:24px; } body #xpPill { top:220px!important; } }
-@media(max-height:450px) and (min-width:601px) { body #startLights { left:175px; transform:none; gap:5px; padding:8px; } body #startLights .light { width:24px; height:24px; } }
+@media(max-width:600px) {
+ body #startLights,body.touch-on #startLights { top:var(--hl-edge); left:auto; right:var(--hl-edge); transform:none; }
+ body #xpPill { top:220px!important; }
+}
+@media(max-height:450px) and (min-width:601px) {
+ body #startLights { left:175px; transform:none; }
+}
+@media(max-width:600px), (max-height:450px) {
+ body #startLights,body.touch-on #startLights { padding:8px; gap:5px; }
+ body #startLights i { width:24px; height:24px; }
+}
 /* 3차: 아이템·비행 착지계는 상단 기록 묶음 아래 별도 줄에 둔다. */
 @media(max-width:600px) {
  body #itemHud,body.touch-on #itemHud { left:12px!important; right:auto!important; top:218px!important; bottom:auto!important; transform:none!important; }

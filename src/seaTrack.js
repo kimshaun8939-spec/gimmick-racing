@@ -1,3 +1,4 @@
+import { drawStartingGrid } from './raceSystem.js';
 import {seaPhoto} from './seaDetail.js';
 import {gfxEnabled} from './gfxConfig.js';
 import {smoothVisualGeometry} from './gfxTerrain.js';
@@ -965,6 +966,7 @@ export function buildSeaTrack(data, scene) {
   }
   line.position.copy(s0.pos).addScaledVector(s0.up, 0.04);
   group.add(line);
+  drawStartingGrid(group, { length, width: W, samples, sampleAt });
 
   // ---------------------------------------------------------------- 파도 점프대 (물 면: 배 모드 그대로 뛰어오름)
   const waveMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.05, emissive: '#0c4a66', emissiveIntensity: 0.2, side: THREE.DoubleSide });

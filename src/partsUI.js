@@ -12,6 +12,7 @@ import { confirmDialog, uiSound } from './settings.js';
 import { gate } from './featureGate.js';
 import { playUpgradeFx, upgradeSound } from './upgradeFx.js';
 import { warmLevelShaders } from './carParts3d.js';
+import { enterView, enterList, tabDirection } from './viewFx.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => Math.floor(Number(n) || 0).toLocaleString('ko-KR');
@@ -286,12 +287,22 @@ export function createPartsUI(box, o) {
     if (b.dataset.up) { openUpgrade(b.dataset.up); return; }
     if (b.dataset.part && e.target.closest('.pu-cardstars, .pu-cardup') && upOpen()) { chosen = b.dataset.part; render(); preview({ ...parts.getBuild(car.id), [slot]: chosen }); openUpgrade(chosen); return; }
     if (b.dataset.slot && b.classList.contains('pu-slotlock')) { const lk = slotLockLv(b.dataset.slot), m = box.querySelector('.pu-slotmsg'); uiSound('back'); if (m && lk) { const sl = box.querySelector('.pu-slots'); m.textContent = '🔒 ' + slotLockMsg(b.dataset.slot, lk); m.hidden = false; if (sl) m.style.top = sl.offsetTop + sl.offsetHeight + 4 + 'px'; clearTimeout(m._t); m._t = setTimeout(() => { m.hidden = true; }, 2600); } return; }
-    if (b.dataset.slot) { slot = b.dataset.slot; picked = true; o.viewSlot?.(slot); chosen = parts.getBuild(car.id)[slot]; render(); box.querySelector('[data-slot="' + slot + '"]')?.focus({ preventScroll: true }); }
+    if (b.dataset.slot) {
+      const slots = Array.from(box.querySelectorAll('[data-slot]'), button => button.dataset.slot);
+      const previous = slot;
+      slot = b.dataset.slot; picked = true; o.viewSlot?.(slot); chosen = parts.getBuild(car.id)[slot]; render();
+      box.querySelector('[data-slot="' + slot + '"]')?.focus({ preventScroll: true });
+      if (previous !== slot) {
+        enterView(box.querySelector('.pu-cards'), tabDirection(slots, previous, slot), { distance: 12 });
+        enterList(box.querySelectorAll('.pu-cards [data-part]'));
+      }
+    }
     else if (b.dataset.part) {
       chosen = b.dataset.part; render(); box.querySelector('[data-part="' + chosen + '"]')?.focus({ preventScroll: true });
       preview({ ...parts.getBuild(car.id), [slot]: chosen });
       const detail = box.querySelector('.pu-detail'), scroller = box.closest('.ct-body');
       if (detail && scroller) { const d = detail.getBoundingClientRect(), s = scroller.getBoundingClientRect(); if (d.bottom > s.bottom) scroller.scrollTop += d.bottom - s.bottom + 6; }
+      enterView(detail, 'up', { distance: 9 });
     } else if (b.hasAttribute('data-fit') && open) {
       const p = parts.listParts(slot, { stock: true, carId: car.id }).find((p) => p.id === chosen);
       if (!p.owned) {

@@ -7,6 +7,7 @@ import { setMix } from './audioMix.js';
 import { keybinds, PRESETS, createKeybindPanel, codeLabel, actionVisible } from './keybinds.js';
 import { pad, createPadPanel } from './gamepad.js';
 import { touchWanted } from './touch.js';
+import { enterView, finishViewTransition, tabDirection } from './viewFx.js';
 
 const KEY = 'gimmick.settings';
 
@@ -21,6 +22,7 @@ export const SETTING_DEFS = [
     options: [['auto', '자동'], ['low', '낮음'], ['medium', '보통'], ['high', '높음']], def: 'auto' },
   { group: '화면·그래픽', key: 'fpsCap', label: '프레임 제한', desc: '낮추면 발열과 배터리 소모가 줄어요', type: 'choice',
     options: [[30, '30'], [60, '60'], [0, '제한 없음']], def: 60 }, // 2026-11-12 기본 0 → 60 (사용자 요청: 발열)
+  { group: '화면·그래픽', key: 'reducedMotion', label: '움직임 줄이기', desc: '메뉴 이동을 짧은 페이드로 바꿔요', type: 'toggle', def: false },
   { group: '화면·그래픽', key: 'speedFx', label: '속도감 효과', desc: '바람 줄기·속도선·시야 넓어짐', type: 'choice',
     options: [[0, '끔'], [0.5, '약하게'], [1, '보통'], [1.5, '강하게']], def: 1 },
   { group: '화면·그래픽', key: 'shake', label: '화면 흔들림', desc: '부딪힘·착지·연석에서 카메라 떨림', type: 'choice',
@@ -168,6 +170,13 @@ function createStore() {
 }
 
 export const settings = createStore();
+const syncMenuMotion = () => document.documentElement.classList.toggle('menu-reduce-motion', settings.get('reducedMotion'));
+syncMenuMotion();
+settings.onChange(key => {
+  if (key !== 'reducedMotion') return;
+  finishViewTransition();
+  syncMenuMotion();
+});
 // 홈·대기실에서도 공통 출력의 설정을 바로 맞춰요.
 function syncSoundMix() {
   const s = settings.values;
@@ -212,8 +221,17 @@ export function uiSound(kind = 'move') {
 // 긴 안내·버튼 배치는 내용을 지우지 않고 묶음별로 펼쳐요.
 function compactSectionTabs(host, sections, label) {
   const nav = document.createElement('div'); nav.className = 'gm-section-tabs'; nav.setAttribute('role','tablist'); nav.setAttribute('aria-label',label);
-  const all = sections.flatMap(s => s[1]);
-  const select = id => { sections.forEach(([name,els],i) => els.forEach(el => el.classList.toggle('ns-group-hidden',i !== id))); nav.querySelectorAll('button').forEach((b,i) => { b.classList.toggle('on',i===id); b.setAttribute('aria-selected',String(i===id)); }); host.closest('.scroll')?.scrollTo(0,0); };
+  let selected = 0;
+  const select = id => {
+    sections.forEach(([, els], i) => els.forEach(el => el.classList.toggle('ns-group-hidden', i !== id)));
+    nav.querySelectorAll('button').forEach((b, i) => {
+      b.classList.toggle('on', i === id);
+      b.setAttribute('aria-selected', String(i === id));
+    });
+    host.closest('.scroll')?.scrollTo(0, 0);
+    if (id !== selected) sections[id][1].forEach(el => enterView(el, id < selected ? 'left' : 'right', { distance: 10 }));
+    selected = id;
+  };
   sections.forEach(([name],i) => { const b=document.createElement('button'); b.type='button'; b.className='gm-btn small'; b.dataset.nav=''; b.setAttribute('role','tab'); b.textContent=name; b.onclick=()=>{select(i);uiSound('toggle');}; nav.appendChild(b); });
   host.prepend(nav); select(0); return nav;
 }
@@ -354,11 +372,17 @@ export function createSettingsPanel(opts = {}) {
   categories.setAttribute('aria-label', '일반 설정 분류');
   categories.innerHTML = settingPages.map(([id,label],i) => `<button class="gm-btn small${i ? '' : ' on'}" type="button" role="tab" aria-selected="${!i}" data-setting-page="${id}" data-nav>${label}</button>`).join('');
   root.prepend(categories);
-  function showSettingPage(id) {
+  let visibleSettingPage = settingPages[0][0];
+  function showSettingPage(id, motion = true) {
     const page = settingPages.find(p => p[0] === id) || settingPages[0];
     categories.querySelectorAll('button').forEach(b => { const on = b.dataset.settingPage === page[0]; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
     root.querySelectorAll('.gm-set-group').forEach(g => { g.hidden = !page[2].includes(g.dataset.settingGroup); });
     root.closest('.scroll')?.scrollTo(0,0);
+    if (motion && page[0] !== visibleSettingPage) {
+      const direction = tabDirection(settingPages.map(p => p[0]), visibleSettingPage, page[0]);
+      root.querySelectorAll('.gm-set-group:not([hidden])').forEach(g => enterView(g, direction, { distance: 10 }));
+    }
+    visibleSettingPage = page[0];
   }
   categories.addEventListener('click', e => { const b = e.target.closest('[data-setting-page]'); if(b) { showSettingPage(b.dataset.settingPage); uiSound('toggle'); } });
   const feedback = text => { help.querySelector('output').textContent = text; };
@@ -379,7 +403,8 @@ export function createSettingsPanel(opts = {}) {
   padDot();
   const offPad = pad.onConnect(padDot);
   let tab = 'general';
-  function showTab(name) {
+  function showTab(name, motion = true) {
+    const previous = tab;
     tab = name === 'keys' || name === 'pad' ? name : 'general';
     root.hidden = tab !== 'general';
     keyPanel.el.hidden = tab !== 'keys';
@@ -389,6 +414,8 @@ export function createSettingsPanel(opts = {}) {
       b.classList.toggle('on', on);
       b.setAttribute('aria-selected', String(on));
     });
+    if (motion && tab !== previous) enterView({ general: root, keys: keyPanel.el, pad: padPanel.el }[tab],
+      tabDirection(['general', 'keys', 'pad'], previous, tab), { distance: 12 });
   }
   wrap.querySelector('.gm-set-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('.gm-tab');

@@ -20,7 +20,11 @@ export function buildRally({ add, body, M }) {
     m.castShadow = false;
     return m;
   };
-  const rod = (mat, a, b, r = 0.022, parent) => add(rodGeometry(new THREE.Vector3(...a), new THREE.Vector3(...b), r), mat, 0, 0, 0, parent);
+  const rod = (mat, a, b, r = 0.022, parent) => {
+    const mesh = add(rodGeometry(new THREE.Vector3(...a), new THREE.Vector3(...b), r), mat, 0, 0, 0, parent);
+    if (mat === cage) mesh.userData.fpCockpitCovered = true;
+    return mesh;
+  };
 
   const W = [
     [-0.85, 1.45, true, 0.37, 0.32, 0.4],

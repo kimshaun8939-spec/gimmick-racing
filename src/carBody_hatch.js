@@ -38,12 +38,14 @@ export function buildHatch({ add, body, M }) {
     flat(add(ribbon(roof, cx, sw, 0.006), paint, 0, 0, 0));
   }
   // 좌석 2개 + 계기판 + 핸들 (유리 너머로 보임)
-  box(1.26, 0.07, 0.34, dark, 0, 0.85, 0.52);
+  box(1.26, 0.07, 0.34, dark, 0, 0.85, 0.52).userData.fpCockpitCovered = true;
   for (const x of [-0.3, 0.3]) {
     box(0.36, 0.5, 0.1, dark, x, 0.98, -0.66).rotation.x = -0.12;
     box(0.2, 0.13, 0.08, dark, x, 1.25, -0.71);
   }
-  add(new THREE.TorusGeometry(0.12, 0.02, 6, 14), carbon, 0.3, 0.95, 0.3).rotation.x = 0.5;
+  const wheel = add(new THREE.TorusGeometry(0.12, 0.02, 6, 14), carbon, 0.3, 0.95, 0.3);
+  wheel.rotation.x = 0.5;
+  wheel.userData.fpCockpitCovered = true;
 
   for (const side of [-1, 1]) {
     // A필러 + 지붕 옆 틀 (차 색) + 뒤 기둥

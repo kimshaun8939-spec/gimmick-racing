@@ -1,3 +1,4 @@
+import { drawStartingGrid } from './raceSystem.js';
 import { gfxEnabled } from './gfxConfig.js';
 import { smoothVisualGeometry, landscapeMaterial } from './gfxTerrain.js';
 import { gfxSurface } from './gfxTextures.js';
@@ -996,27 +997,7 @@ export function buildStarterTrack(data, scene) {
   }
   line.position.copy(s0.pos).addScaledVector(s0.up, 0.04);
   group.add(line);
-  {
-    const gridMat = new THREE.MeshBasicMaterial({ color: '#f4f2ea', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-    const bars2 = [];
-    for (let k = 0; k < 8; k++) {
-      const back = 10 + k * 8.5;
-      const lat = (k % 2 ? 1 : -1) * 3.6;
-      const s = samples[wrapI(-mS(back))];
-      const p = surf(s, lat, 0.035);
-      bars2.push({ p, s, w: 3.6, l: 0.35 });
-      for (const sd of [-1, 1]) bars2.push({ p: surf(s, lat + sd * 1.75, 0.035).addScaledVector(s.tan3, -0.9), s, w: 0.3, l: 2.1 });
-    }
-    const geo = new THREE.PlaneGeometry(1, 1);
-    const im = new THREE.InstancedMesh(geo, gridMat, bars2.length);
-    const m4 = new THREE.Matrix4();
-    bars2.forEach((b, i) => {
-      const x = new THREE.Vector3().crossVectors(b.s.tan3, b.s.up);
-      m4.makeBasis(x.multiplyScalar(b.w), b.s.tan3.clone().multiplyScalar(b.l), b.s.up).setPosition(b.p);
-      im.setMatrixAt(i, m4);
-    });
-    group.add(im);
-  }
+  drawStartingGrid(group, { length, width: W, samples, sampleAt }, '#f4f2ea');
 
   group.updateMatrixWorld(true);
 

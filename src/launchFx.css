@@ -1,0 +1,107 @@
+#loading[data-lx] { display:block; padding:0; overflow:hidden; background:none; isolation:isolate; }
+#loading[data-lx] > .ld { display:none; }
+#loading[data-lx].lx-error > .ld { display:block; position:absolute; z-index:2; inset:auto 0 7%; width:min(440px,90%); margin:auto; border:1px solid #7ca2ba; padding:15px; border-radius:12px; background:#223d54; }
+#launchFxCover { position:fixed; z-index:1000; inset:0; overflow:hidden; isolation:isolate; }
+.lx-scene,.lx-wall,.lx-flow,.lx-road,.lx-ribbon,.lx-sparks,.lx-accent,.lx-rib,.lx-rays { position:absolute; inset:0; }
+.lx-scene { overflow:hidden; isolation:isolate; --lx-open-ms:540ms; }
+@property --lx-hole { syntax:"<percentage>"; inherits:false; initial-value:0%; }
+.lx-wall {
+  overflow:hidden;
+  background:
+    radial-gradient(ellipse at 50% 45%, color-mix(in srgb,var(--lx-mid),var(--lx-neon) 21%) 0%, transparent 53%),
+    linear-gradient(164deg,var(--lx-dark),var(--lx-mid) 53%,var(--lx-dark));
+}
+.lx-open .lx-wall { will-change:opacity; }
+.lx-close .lx-wall { will-change:opacity; }
+.lx-accent { color:var(--lx-hot); opacity:.31; }
+.lx-accent svg { stroke:currentColor; stroke-width:1.55; }
+.lx-road {
+  background:linear-gradient(180deg,transparent 42%,color-mix(in srgb,var(--lx-dark),#242b37 50%) 82%);
+  clip-path:polygon(47% 46%,53% 46%,99% 100%,1% 100%);
+}
+.lx-scene svg { display:block; width:100%; height:100%; fill:none; stroke:var(--lx-neon); }
+.lx-scene svg .lx-hot { stroke:var(--lx-hot); }
+.lx-flow { pointer-events:none; transform-origin:50% 45%; }
+.lx-rib,.lx-rays,.lx-sparks { transform-origin:50% 45%; }
+.lx-rib,.lx-rays,.lx-ribbon,.lx-sparks { will-change:transform,opacity; }
+.lx-rib { animation:lx-rib 1520ms linear infinite; animation-delay:calc(var(--beat) - var(--lx-age)); }
+.lx-rays { animation:lx-rays 960ms linear infinite; animation-delay:calc(var(--beat) - var(--lx-age)); }
+@keyframes lx-rib {
+  0% { opacity:0; transform:scale(.025); }
+  27% { opacity:.45; }
+  60% { opacity:.76; transform:scale(.68); }
+  100% { opacity:.35; transform:scale(4.1); }
+}
+@keyframes lx-rays {
+  0% { opacity:0; transform:scale(.28); }
+  56% { opacity:.83; transform:scale(.91); }
+  100% { opacity:0; transform:scale(1.75); }
+}
+.lx-ribbon { display:none; color:var(--lx-hot); animation:lx-ribbon 5800ms ease-in-out infinite alternate; animation-delay:calc(-2300ms - var(--lx-age)); }
+[data-course="glacier"] .lx-ribbon,[data-course="sea"] .lx-ribbon,[data-course="mirage"] .lx-ribbon { display:block; }
+[data-course="sea"] .lx-ribbon { inset:15% 0 -15%; color:var(--lx-neon); }
+[data-course="mirage"] .lx-ribbon { inset:23% 0 -23%; color:var(--lx-neon); }
+@keyframes lx-ribbon {
+  from { transform:translate3d(-4%,-5%,0) skewY(-5deg); opacity:.13; }
+  to { transform:translate3d(8%,3%,0) skewY(5deg); opacity:.35; }
+}
+.lx-sparks { display:none; animation:lx-sparks 2300ms ease-in-out infinite; animation-delay:calc(-1 * var(--lx-age)); }
+[data-course="volcano"] .lx-sparks,[data-course="foundry"] .lx-sparks,[data-course="neon"] .lx-sparks { display:block; }
+@keyframes lx-sparks {
+  0% { transform:scale(.55); opacity:0; }
+  38% { opacity:.63; }
+  100% { transform:scale(1.55); opacity:0; }
+}
+.lx-vehicle { position:absolute; translate:-50% -50%; pointer-events:none; }
+.lx-vehicle img { display:block; width:100%; height:100%; }
+.lx-silhouette svg { position:absolute; inset:8% 19%; width:62%; height:84%; opacity:.9; }
+.lx-close { --lx-open-ms:310ms; }
+.lx-return.lx-close { --lx-open-ms:290ms; }
+.lx-return.lx-open { --lx-open-ms:420ms; }
+.lx-close .lx-wall { animation:lx-wall-in var(--lx-open-ms) ease-out both; }
+.lx-close .lx-flow { animation:lx-flow-in var(--lx-open-ms) cubic-bezier(.2,.7,.35,1) both; }
+.lx-close .lx-vehicle { animation:lx-arrival var(--lx-open-ms) ease-out both; }
+.lx-open { animation:lx-finish var(--lx-open-ms) both; pointer-events:none; }
+.lx-open .lx-wall {
+  mask-image:radial-gradient(ellipse farthest-corner at 50% 56%, transparent calc(var(--lx-hole,0%) - 21%), #000 var(--lx-hole,0%));
+  animation:lx-aperture var(--lx-open-ms) ease-in-out both;
+}
+.lx-open .lx-flow { animation:lx-flow-out var(--lx-open-ms) ease-out both; }
+.lx-open .lx-vehicle { animation:lx-car-away var(--lx-open-ms) ease-out both; }
+/* The center reveals the matching car first through a soft edge. */
+@keyframes lx-aperture {
+  0% { --lx-hole:0%; opacity:1; }
+  40% { --lx-hole:48%; opacity:.92; }
+  100% { --lx-hole:125%; opacity:0; }
+}
+@keyframes lx-wall-in {
+  0% { opacity:0; }
+  36% { opacity:.53; }
+  88%,100% { opacity:1; }
+}
+@keyframes lx-flow-in {
+  from { opacity:.16; transform:scale(.72); }
+  44% { opacity:1; }
+  to { opacity:1; transform:scale(1); }
+}
+@keyframes lx-flow-out { 0%,22% { opacity:1; } to { opacity:0; } }
+@keyframes lx-arrival { 0%,59% { opacity:0; } 93%,100% { opacity:1; } }
+@keyframes lx-car-away { 0%,22% { opacity:1; } 48%,100% { opacity:0; } }
+@keyframes lx-finish { from { opacity:1; } to { opacity:1; } }
+.lx-reduced :is(.lx-rib,.lx-rays,.lx-sparks,.lx-ribbon,.lx-flow,.lx-wall) { animation:none; }
+.lx-reduced .lx-flow { display:none; }
+.lx-reduced.lx-close { animation:lx-fade-in 130ms both; }
+.lx-reduced.lx-open { animation:lx-finish 145ms both; }
+.lx-reduced.lx-open .lx-wall { mask-image:none; animation:lx-flow-out 145ms both; }
+@keyframes lx-fade-in { from { opacity:0; } to { opacity:1; } }
+@media (prefers-reduced-motion:reduce) {
+  .lx-scene :is(.lx-rib,.lx-rays,.lx-sparks,.lx-ribbon) { animation:none; }
+}
+
+/* 같은 방의 출발이 예약되면 아래쪽의 그리드를 볼 수 있게 대기창을 위로 올려요. */
+#netRace .nr-wait.on:has(.st[data-fixed="1"]) {
+  align-items: start;
+  padding-top: clamp(12px, 5vh, 48px);
+  background: transparent;
+  backdrop-filter: none;
+}

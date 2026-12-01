@@ -8,6 +8,7 @@
 //     양옆에 보이지 않는 벽 + 유리 난간, 바깥에 유리 튜브
 //   - 뱅크 코너 (bank): 크레이터 테두리를 도는 기울어진 코너
 // 돌려주는 객체는 gpTrack.js와 같은 모양 (car.js, main.js, hud 미니맵, racingLineFx, gpCorners가 그대로 씀)
+import { drawStartingGrid } from './raceSystem.js';
 import * as THREE from 'three';
 import { computeRacingLine, edgeFraction } from './racingLine.js';
 
@@ -1230,28 +1231,7 @@ export function buildMoonTrack(data, scene) {
   }
   line.position.copy(s0.pos).addScaledVector(s0.up, 0.04);
   group.add(line);
-  // 출발 그리드 칸 (2줄, 8칸): 흰 ㄷ자 표시
-  {
-    const gridMat = new THREE.MeshBasicMaterial({ color: '#e9edf3', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-    const bars = [];
-    for (let k = 0; k < 8; k++) {
-      const back = 10 + k * 8.5;
-      const lat = (k % 2 ? 1 : -1) * 3.6;
-      const s = samples[wrapI(-mS(back))];
-      const p = surf(s, lat, 0.035);
-      bars.push({ p, s, w: 3.6, l: 0.35 });
-      for (const sd of [-1, 1]) bars.push({ p: surf(s, lat + sd * 1.75, 0.035).addScaledVector(s.tan3, -0.9), s, w: 0.3, l: 2.1 });
-    }
-    const geo = new THREE.PlaneGeometry(1, 1);
-    const im = new THREE.InstancedMesh(geo, gridMat, bars.length);
-    const m4 = new THREE.Matrix4();
-    bars.forEach((b, i) => {
-      const x = new THREE.Vector3().crossVectors(b.s.tan3, b.s.up);
-      m4.makeBasis(x.multiplyScalar(b.w), b.s.tan3.clone().multiplyScalar(b.l), b.s.up).setPosition(b.p);
-      im.setMatrixAt(i, m4);
-    });
-    group.add(im);
-  }
+  drawStartingGrid(group, { length, width: W, samples, sampleAt }, '#e9edf3');
 
   group.updateMatrixWorld(true);
 

@@ -72,12 +72,13 @@ export function loadRoomInfo(code) {
   }
 }
 
-/** 초대 링크: 지금 주소(localhost든 GitHub Pages든)에서 ?join=CODE 만 붙임 */
+/** 초대 링크: 방 코드를 붙이고 로컬 연결을 쓰는 경우 net=local도 전달 */
 export function inviteUrl(code) {
   const u = new URL(location.href);
   u.search = '';
   u.hash = '';
   u.searchParams.set('join', normCode(code));
+  if (useLocal()) u.searchParams.set('net', 'local');
   return u.toString();
 }
 

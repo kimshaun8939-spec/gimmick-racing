@@ -82,6 +82,7 @@ try {
   status?.parentElement.appendChild(retry);
   const tip = document.getElementById('ldTip');
   if (tip) tip.textContent = '기록과 설정은 그대로예요. 잠시 뒤 다시 눌러 보세요.';
+  document.querySelector('#loading[data-lx]')?.classList.add('lx-error');
   console.error('게임 불러오기 실패', err);
 } finally {
   observer?.disconnect();

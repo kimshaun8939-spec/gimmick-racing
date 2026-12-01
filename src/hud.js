@@ -6,6 +6,7 @@ import { metaResultsHtml, playMetaCelebration } from './metaUI.js';
 import { prepareRewards, rewardBandHtml, levelUpHtml, rewardDetailsHtml, mountRewards } from './rewardBand.js'; // 결과 화면 보상 띠·레벨 업 카드 (rewards1, 2026-11-15)
 // 화면 위 정보 표시 (랩, 시간, 속도, 미니맵, 안내 문구)
 import { academy, licenseChip } from './academyStore.js'; // 결과 화면 라이선스 배지 (드라이빙 아카데미, 2026-11-12)
+import { enterView, reducedMotion } from './viewFx.js';
 const $ = (id) => document.getElementById(id);
 // 표시 값이 같으면 DOM을 다시 만들지 않음. 다른 코드가 바꾼 값도 실제 DOM으로 확인.
 const writeText = (node, value) => { value = String(value); if (node.textContent !== value) node.textContent = value; };
@@ -111,7 +112,7 @@ function confetti(box, n = 70) {
 
 // 믹서의 효과음 버스를 사용하므로 음소거·전체/효과음 크기가 실시간으로 적용됨.
 let recordAudio, recordNotes = [];
-const reducedResultsMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reducedResultsMotion = reducedMotion;
 function stopRecordSound() {
   for (const note of recordNotes) { try { note.stop(); } catch {} }
   recordNotes = [];
@@ -420,9 +421,14 @@ export function createHud(track) {
       // 비행 정보: 날고 있을 때 높이와 실속 경고
       if (s.mode === 'fly') {
         writeStyle(el.flightInfo, 'display', 'block');
-        el.flightInfo.textContent = s.flying
-          ? `✈️ 높이 ${Math.max(0, s.altitude).toFixed(0)}m${s.speed / 3.6 < s.cfg.modes.fly.minSpeed ? ` · ⚠️ 실속! ${keybinds.label('dive')}로 기수를 내려요` : ''}`
-          : s.speed / 3.6 >= s.cfg.modes.fly.takeoffSpeed ? `🛫 ${keybinds.label('climb')}를 누르면 이륙!` : `이륙 속도 ${spd(s.cfg.modes.fly.takeoffSpeed * 3.6).toFixed(0)} ${unitName()}까지 가속`;
+        const flightLabel = (id, touchLabel, suffix) => {
+          const padLabel = usePad && gamepad.label(id);
+          if (!padLabel && touchWanted()) return touchLabel;
+          return (padLabel || keybinds.label(id)) + suffix;
+        };
+        writeText(el.flightInfo, s.flying
+          ? `✈️ 높이 ${Math.max(0, s.altitude).toFixed(0)}m${s.speed / 3.6 < s.cfg.modes.fly.minSpeed ? ` · ⚠️ 실속! ${flightLabel('dive', '⬇ 하강 버튼으로', '로')} 기수를 내려요` : ''}`
+          : s.speed / 3.6 >= s.cfg.modes.fly.takeoffSpeed ? `🛫 ${flightLabel('climb', '⬆ 상승 버튼을', '를')} 누르면 이륙!` : `이륙 속도 ${spd(s.cfg.modes.fly.takeoffSpeed * 3.6).toFixed(0)} ${unitName()}까지 가속`);
       } else writeStyle(el.flightInfo, 'display', 'none');
     },
     /**
@@ -627,7 +633,6 @@ export function createHud(track) {
         <div class="res-head">
         <div class="res-identity"><div class="res-title"><span class="flag">${info.position === 1 || (ch && ch.final) ? '🏆' : '🏁'}</span><h2>${title}</h2></div><div class="who">${esc(info.map || '')}${info.car ? ' · ' + esc(info.car) : ''} · ${modeName}${bld ? ` <span class="res-build" title="부품 조립: ${esc(bld.summary).replace(/"/g, '&quot;')}" style="display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;margin-left:4px;padding:0 8px;border-radius:999px;font-size:.86em;line-height:1.6;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16)">🔧 ${esc(bld.label || bld.short)}</span>` : ''}${academy.top() ? licenseChip(academy.top(), 20) : ''}</div></div>
         <div class="res-clock"><small>완주 시간</small><div class="total">${fmtTime(total)}</div></div>
-        ${rw ? rewardBandHtml(rw) : ''}
         <div class="badges">${badges.join('')}</div>
         <div class="online" data-online>${route.get('mode') === 'item' ? '파워업 레이스 기록은 내 기록·고스트·온라인 순위표에 안 남아요' : ''}</div>
         </div>
@@ -641,6 +646,7 @@ export function createHud(track) {
           ${cornerHtml(info.corners)}
         </div>
         </div>
+        ${rw ? '<div class="rc-result-rewards">' + rewardBandHtml(rw) + '</div>' : ''}
         <div class="btns">
           <div class="ra-main">
             ${info.noRestart ? '' : '<button class="gm-btn primary" data-res="restart">다시 하기 <kbd>Enter</kbd></button>'}
@@ -665,6 +671,7 @@ export function createHud(track) {
         cornerPanel.hidden = !open;
         cornerToggle.setAttribute('aria-expanded', String(open));
         if (open) {
+          enterView(cornerPanel, 'up', { distance: 10 });
           cornerPanel.scrollIntoView({ block: 'nearest' });
           cornerPanel.querySelector('button').focus({ preventScroll: true });
         } else cornerToggle.focus({ preventScroll: true });
@@ -701,6 +708,12 @@ export function createHud(track) {
         }),
       );
       el.results.classList.add('on');
+      const sections = ['.res-head', '.rw-levelup', '.res-rank', '.res-records', '.res-season', '.res-rewards',
+        '.rc-result-rewards', '.res-dashboard > .btns'].map(selector => el.results.querySelector(selector)).filter(Boolean);
+      if (reducedResultsMotion()) enterView(el.results.querySelector('.res'));
+      else sections.forEach((section, index) =>
+        enterView(section, 'up', { duration: 228, distance: 12, delay: Math.min(index * 20, 120) })
+      );
       if (rw) try { mountRewards(el.results, rw); } catch (err) { console.warn('보상 띠', err); }
       // 완주 보상은 결과 표에서 합계를 보여 줌. 별도의 XP·업적 알림은 겹치지 않게 정리.
       document.getElementById('xpPill')?.remove();

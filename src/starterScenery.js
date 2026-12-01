@@ -2,22 +2,14 @@ import { gfxSurface } from './gfxTextures.js';
 import { gfxEnabled } from './gfxConfig.js';
 import { buildVisualForest } from './gfxTrees.js';
 import { buildLandscapeRanges, landscapeMaterial } from './gfxTerrain.js';
-// 변신 연습장 풍경 (starterMap.js의 buildScenery) — 맑은 날의 놀이공원 같은 시험장 "TRANSFORM PARK"
-//   - 하늘: 파란 하늘 돔(해·해무리) + 뭉게구름(인스턴스 하나, 천천히 흘러감), 밝은 햇빛
-//   - 출발: 빨간불 5개 게이트(race.lights), 관중석 2개(바깥), 피트 건물(안쪽), 깃대·깃발 줄, 큰 "TRANSFORM PARK" 간판
-//   - 기믹 안내판(쉬운 한국어): 가속·물길·점프·활주로(직진=하늘길 / 오른쪽=땅길)·마지막 코너 (data.signs)
-//   - 석호: 물길 양옆 빨강·흰 부표(출렁임), 입구 "SPLASH" 아치, 큰 만에 도는 돛단배, 모래 해변·파라솔·부두·등대
-//   - 비행장: 격납고·관제탑·바람자루, 활주로 끝으로 달려가는 불빛, 열기구·비행선
-//   - 놀이공원(코스 안쪽): 도는 대관람차, 회전목마, 줄무늬 천막, 풍선 다발 / 언덕 위 풍차·집
-//   - 마지막 코너: 무지개 불빛 아치 터널 (불빛이 앞으로 달려감), 결승 뒤 꽃가루 (완주하면 터짐)
-//   - 나무·꽃: gpSky.js createFlora 인스턴스 (도로에서 떨어진 곳만, 비행 루트 아래는 낮은 꽃·덤불만)
-//   - 성능: 가만히 있는 것은 이름 없이 → staticBatch가 합침. 움직이는 것은 이름을 붙이고 묶음 하나로
-//   - 충돌: 원기둥 충돌체 격자 (collideCar, addCollider). 도로 가장자리(연석 끝)에서 3 m 안에는 두지 않음
+// 변신 연습장의 풍경과 기존 길가 충돌체.
 import * as THREE from 'three';
 import { canvasTexture, seededRandom, makeNoise } from './moonTrack.js';
 import * as A from './gpAssets.js';
 import { createFlora } from './gpSky.js';
 import { batchLocal } from './staticBatch.js';
+import { STARTER_COLORS as colors, starterPortal, starterSky, styleStarterWater } from './starterVisuals.js';
+import { addStarterGrounds } from './starterGrounds.js';
 
 const TAU = Math.PI * 2;
 const CAR_R = 1.3;
@@ -41,6 +33,7 @@ export function buildStarterScenery(track, scene) {
   const tmpV = new THREE.Vector3();
   const S = track.samples, NS = S.length - 1;
   const data = track.data || {};
+  styleStarterWater(track);
   const hwOf = (i) => S[i].hw ?? track.width / 2;
   const kerb = (i, sd) => track.kerbAt(i, sd);
   const edgeLat = (i, sd) => hwOf(i) + kerb(i, sd);
@@ -48,18 +41,18 @@ export function buildStarterScenery(track, scene) {
 
   lap('before:빛·안개:');
   // ---------------------------------------------------------------- 빛·안개: 맑은 낮
-  const HORIZON = new THREE.Color('#cfeaff');
+  const HORIZON = new THREE.Color('#cfe8f0');
   scene.background = HORIZON.clone();
-  scene.fog = new THREE.Fog(HORIZON.clone(), 420, 2300);
-  const SUN_DIR = new THREE.Vector3(0.45, 0.62, 0.35).normalize();
+  scene.fog = new THREE.Fog(HORIZON.clone(), 365, 1620);
+  const SUN_DIR = new THREE.Vector3(60, 110, 40).normalize();
   scene.traverse((o) => {
     if (o.isHemisphereLight) {
       o.color.set('#e6f4ff');
-      o.groundColor.set('#6a8f4c');
-      o.intensity = 1.2;
+      o.groundColor.set('#777e69');
+      o.intensity = 1.32;
     } else if (o.isDirectionalLight) {
-      o.color.set('#fff3dc');
-      o.intensity = 2.35;
+      o.color.set('#fff1dc');
+      o.intensity = 2.15;
     }
   });
 
@@ -168,74 +161,14 @@ export function buildStarterScenery(track, scene) {
   cz /= Math.ceil(NS / 4);
   const tb = track.terrainBox;
 
-  lap('before:하늘');
-  // ---------------------------------------------------------------- 하늘 돔 (카메라를 따라다님)
-  const skyMat = new THREE.ShaderMaterial({
-    uniforms: { top: { value: new THREE.Color('#2f86e6') }, mid: { value: new THREE.Color('#6fb6f4') }, hor: { value: HORIZON.clone() }, sun: { value: SUN_DIR.clone() } },
-    vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }',
-    fragmentShader:
-      'uniform vec3 top; uniform vec3 mid; uniform vec3 hor; uniform vec3 sun; varying vec3 vD;' +
-      'void main(){ vec3 d = normalize(vD); float h = d.y; vec3 c = mix(hor, mid, smoothstep(-0.02, 0.22, h)); c = mix(c, top, smoothstep(0.22, 0.85, h));' +
-      ' float s = max(dot(d, sun), 0.0); c += vec3(1.0,0.93,0.78) * (pow(s, 900.0) * 2.2 + pow(s, 40.0) * 0.22 + pow(s, 6.0) * 0.08);' +
-      ' gl_FragColor = vec4(c, 1.0); }',
-    side: THREE.BackSide,
-    depthWrite: false,
-    fog: false,
-  });
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(2600, 32, 16), skyMat);
-  dome.name = 'starterSky';
-  dome.renderOrder = -10;
-  dome.frustumCulled = false;
+  const dome = starterSky(SUN_DIR, HORIZON);
   group.add(dome);
   animators.push(() => {
-    const cam = window.game && window.game.camera;
+    const cam = window.game?.camera;
     if (cam) dome.position.copy(cam.position);
   });
-
-  lap('before:뭉게구름');
-  // ---------------------------------------------------------------- 뭉게구름 (구 7개를 합친 모양 하나 → 인스턴스)
-  {
-    const parts = [];
-    const cr = seededRandom(7);
-    for (let k = 0; k < 8; k++) {
-      const g = new THREE.IcosahedronGeometry(1, 1);
-      const r = 0.55 + cr() * 0.5;
-      g.scale(r * 1.25, r * 0.8, r);
-      g.translate((k - 3.5) * 0.55 + (cr() - 0.5) * 0.3, (cr() - 0.3) * 0.35, (cr() - 0.5) * 0.6);
-      parts.push(g);
-    }
-    const geo = mergeGeos(parts);
-    const mat = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#e8f2ff', emissiveIntensity: 0.55, flatShading: true });
-    const N = 26;
-    const im = new THREE.InstancedMesh(geo, mat, N);
-    im.name = 'starterClouds';
-    const clouds = [];
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = new THREE.Vector3(), pv = new THREE.Vector3();
-    for (let k = 0; k < N; k++) {
-      const a = (k / N) * TAU + R(-0.2, 0.2), d = R(500, 1500);
-      clouds.push({ x: cx + Math.cos(a) * d, z: cz + Math.sin(a) * d, y: R(150, 300), s: R(28, 60), ry: R(0, TAU), v: R(2, 5) });
-    }
-    const place = (time) => {
-      clouds.forEach((c, k) => {
-        const x = c.x + ((((time * c.v) % 3000) + 3000) % 3000) - 1500; // 3 km 흘러가면 처음으로
-        q.setFromAxisAngle(UP, c.ry);
-        m4.compose(pv.set(x, c.y, c.z), q, sv.set(c.s, c.s * 0.75, c.s * 0.8));
-        im.setMatrixAt(k, m4);
-      });
-      im.instanceMatrix.needsUpdate = true;
-    };
-    place(0);
-    im.frustumCulled = false;
-    group.add(im);
-    let acc = 0;
-    animators.push((time, dt) => {
-      acc += dt || 0;
-      if (acc > 0.25) {
-        acc = 0;
-        place(time);
-      }
-    });
-  }
+  // 기존 구름 배치가 소비하던 난수만 넘겨 뒤쪽 소품과 충돌체 위치를 유지한다.
+  for (let k = 0; k < 26 * 6; k++) rand();
 
   lap('before:출발');
   // ---------------------------------------------------------------- 출발 지역
@@ -288,6 +221,19 @@ export function buildStarterScenery(track, scene) {
     const s = track.sampleAt(t);
     const p = track.surf(s, edgeLat(s.i, 1) + 6, 0, new THREE.Vector3());
     const pb = A.pitBuilding({ length: 64 });
+    const recolored = new Map();
+    pb.obj.traverse((o) => {
+      const old = o.material;
+      if (!old?.color || old.map?.image?.height === 200) return;
+      const color = old.color.getHSL({});
+      if (color.s < .43) return;
+      if (!recolored.has(old)) {
+        const local = old.clone();
+        local.color.setHSL(color.h, color.s * .47, color.l * .72);
+        recolored.set(old, local);
+      }
+      o.material = recolored.get(old);
+    });
     add(pb.obj, p.x, p.y - 0.05, p.z, heading(s) + Math.PI);
     anim(pb);
     const c = track.surf(s, edgeLat(s.i, 1) + 14, 0, new THREE.Vector3());
@@ -386,15 +332,15 @@ export function buildStarterScenery(track, scene) {
   }
   const SG = data.signs || {};
   const tBack = (t, m) => ((t - m / track.length) % 1 + 1) % 1;
-  if (SG.accel != null) roadSign(SG.accel, 1, { title: '쭉 밟아요!', sub: '150 km/h 넘으면 가속 모드', bg: '#e8463a' });
+  if (SG.accel != null) roadSign(SG.accel, 1, { title: '01  가속', sub: '150 km/h부터 자동 변신', bg: '#734a1e' });
   if (SG.water != null) {
-    roadSign(SG.water, -1, { title: '물길', sub: '들어가면 배로 변신!', bg: '#1d8fd0' });
-    roadSign(tBack(SG.water, -60), 1, { title: 'SPLASH!', sub: '그대로 직진', bg: '#16a3b8', w: 10 });
+    roadSign(SG.water, -1, { title: '02  석호 물길', sub: '물에 닿으면 배로 변신', bg: colors.water });
+    roadSign(tBack(SG.water, -60), 1, { title: '배로 변신', sub: '부표 사이로 달려요', bg: colors.water, w: 10 });
   }
   if (SG.jump != null) roadSign(SG.jump, -1, { title: '점프대', sub: '핸들은 똑바로', bg: '#f08a1c', accent: '#1d2433' });
   if (SG.runway != null) {
-    roadSign(SG.runway, -1, { title: '직진 → 활주로', sub: '끝에서 날아올라요', bg: '#0f6fb8' });
-    roadSign(tBack(SG.runway, -70), 1, { title: '땅길은 오른쪽 →', sub: '날지 않아도 괜찮아요', bg: '#3c9a3c', w: 11 });
+    roadSign(SG.runway, -1, { title: '03  하늘길', sub: '활주로로 직진', bg: colors.flight });
+    roadSign(tBack(SG.runway, -70), 1, { title: '땅길은 오른쪽 →', sub: '도로를 따라 돌아가요', bg: colors.ink, w: 11 });
   }
   if (SG.final != null) roadSign(SG.final, 1, { title: '마지막 코너', sub: '기울어진 길 · 빠르게!', bg: '#7a3cff' });
 
@@ -405,7 +351,7 @@ export function buildStarterScenery(track, scene) {
     const want = track.surf(s, 60, 0, new THREE.Vector3());
     const sp = findSpot(want.x, want.z, 14, 20, 30, 80);
     if (sp) {
-      const b = textBoard({ title: 'TRANSFORM PARK', sub: '변신 연습장 · 처음 오신 걸 환영해요!', w: 30, h: 7.5, bg: '#ffffff', fg: '#1d2433', accent: '#e8463a' });
+      const b = textBoard({ title: 'TRANSFORM PARK', sub: '가속  ·  배  ·  비행', w: 30, h: 7.5, bg: '#ffffff', fg: '#1d2433', accent: '#e8463a' });
       add(b.obj, sp.x, sp.y - 0.2, sp.z, Math.atan2(s0.pos.x - sp.x, s0.pos.z - sp.z));
       circle(sp.x, sp.z, 12, sp.y, sp.y + 12);
       occupy(sp.x, sp.z, 18);
@@ -433,27 +379,26 @@ export function buildStarterScenery(track, scene) {
   }
 
   lap('before:석호:');
-  // ---------------------------------------------------------------- 석호: 부표 줄 · SPLASH 아치 · 돛단배 · 해변 · 등대
+  // ---------------------------------------------------------------- 석호: 부표 줄 · 물길 입구 · 돛단배 · 해변 · 등대
   const buoyList = [];
   for (const [a, b] of (track.waterRanges || []).map((w) => [Math.round(w.t0 * NS), Math.round(w.t1 * NS)])) {
     const step = Math.max(1, Math.round(12 / (track.length / NS)));
-    let n = 0;
-    for (let i = a + step; i < b - step; i += step, n++)
+    for (let i = a + step; i < b - step; i += step)
       for (const sd of [-1, 1]) {
         const s = S[i % NS];
         const p = track.surf(s, sd * (hwOf(i % NS) + 1.6), 0, new THREE.Vector3());
-        buoyList.push({ x: p.x, z: p.z, red: (n + (sd > 0 ? 1 : 0)) % 2 === 0, ph: rand() * TAU });
+        buoyList.push({ x: p.x, z: p.z, red: sd < 0, ph: rand() * TAU });
       }
   }
   if (buoyList.length) {
     const geo = mergeGeos([
-      new THREE.SphereGeometry(0.55, 10, 7).translate(0, 0.1, 0),
-      new THREE.CylinderGeometry(0.06, 0.08, 1.0, 6).translate(0, 0.9, 0),
-      new THREE.SphereGeometry(0.16, 8, 6).translate(0, 1.45, 0),
+      new THREE.CylinderGeometry(.56, .84, .56, 12).translate(0, .14, 0),
+      new THREE.CylinderGeometry(.18, .27, 1.34, 8).translate(0, .98, 0),
+      new THREE.CylinderGeometry(.22, .22, .12, 8).translate(0, 1.67, 0),
     ]);
     const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.45 }), buoyList.length);
     im.name = 'starterBuoys';
-    const cR = new THREE.Color('#ff3b2f'), cW = new THREE.Color('#ffffff');
+    const cR = new THREE.Color('#e66338'), cW = new THREE.Color('#e5f4e5');
     buoyList.forEach((b, k) => im.setColorAt(k, b.red ? cR : cW));
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), pv = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
     const pose = (time) => {
@@ -475,8 +420,8 @@ export function buildStarterScenery(track, scene) {
     // 물길 입구 아치 (다리는 물속 바닥까지)
     const s = track.sampleAt((w.t0 + 14 / track.length) % 1);
     const width = 2 * (hwOf(s.i) + 4);
-    const a = A.archBanner({ width, text: 'SPLASH ZONE', color: '#16a3b8' });
-    add(a.obj, s.pos.x, s.pos.y - 0.4, s.pos.z, heading(s));
+    const portal = starterPortal(width + 3, { title: '석호 물길', subtitle: 'BOAT MODE', color: colors.water, mark: '02' });
+    add(portal, s.pos.x, s.pos.y - 0.4, s.pos.z, heading(s));
     for (const sd of [-1, 1]) {
       const p = track.surf(s, sd * (width / 2 + 1.5), 0, new THREE.Vector3());
       circle(p.x, p.z, 1.8, p.y - 3, p.y + 9);
@@ -578,30 +523,21 @@ export function buildStarterScenery(track, scene) {
   }
 
   lap('before:점프대:');
-  // ---------------------------------------------------------------- 점프대: 노랑·검정 줄무늬 판 + JUMP 아치
+  // ---------------------------------------------------------------- 점프대: 양쪽 노란 띠와 안내 표지
   for (const j of track.jumps || []) {
     const kick = [];
     for (let k = -j.kickN; k <= 0; k++) kick.push(S[(j.lipI + k + NS) % NS]);
-    const tex = canvasTexture(64, 64, (c, w, h) => {
-      c.fillStyle = '#f2c230';
-      c.fillRect(0, 0, w, h);
-      c.fillStyle = '#1d2026';
-      for (let q = -2; q < 4; q++) {
-        c.beginPath();
-        c.moveTo(q * 22, h);
-        c.lineTo(q * 22 + 11, h);
-        c.lineTo(q * 22 + 11 + h, 0);
-        c.lineTo(q * 22 + h, 0);
-        c.fill();
-      }
-    });
-    tex.repeat.set(3, 1);
-    const mat = new THREE.MeshLambertMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-    track.strip(kick, (q) => [[-hwOf(q.i) + 0.6, 0.02], [hwOf(q.i) - 0.6, 0.02]], mat, { vScale: 4, parent: group });
+    const mat = new THREE.MeshLambertMaterial({ color: '#dcaa4c', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    for (const side of [-1, 1]) {
+      track.strip(kick, (q) => {
+        const edge = hwOf(q.i);
+        return [[side * (edge - 1.6), .035], [side * (edge - .64), .035]].sort((a, b) => a[0] - b[0]);
+      }, mat, { parent: group });
+    }
     const sa = S[(j.lipI - j.kickN - Math.round(8 / (track.length / NS)) + NS) % NS];
     const w = 2 * (Math.max(edgeLat(sa.i, -1), edgeLat(sa.i, 1)) + 3.5);
-    const a = A.archBanner({ width: w, text: 'JUMP!', color: '#f08a1c' });
-    add(a.obj, sa.pos.x, sa.pos.y - 0.05, sa.pos.z, heading(sa));
+    const portal = starterPortal(w + 3, { title: '점프대', subtitle: 'KEEP STRAIGHT', color: colors.accel, mark: '↑' });
+    add(portal, sa.pos.x, sa.pos.y - 0.05, sa.pos.z, heading(sa));
     for (const sd of [-1, 1]) {
       const p = track.surf(sa, sd * (w / 2 + 1.5), 0, new THREE.Vector3());
       circle(p.x, p.z, 1.8, p.y - 1, p.y + 9);
@@ -611,8 +547,8 @@ export function buildStarterScenery(track, scene) {
   if (track.runway) {
     const rw = track.runway, q = rw.samples[Math.min(rw.samples.length - 1, 58)];
     const w = 2 * rw.half + 5;
-    const a = A.archBanner({ width: w, text: '하늘길 TAKE OFF', color: '#0f6fb8' });
-    add(a.obj, q.pos.x, q.pos.y - 0.05, q.pos.z, Math.atan2(q.tan.x, q.tan.z));
+    const portal = starterPortal(w + 3, { title: '하늘길', subtitle: 'TAKE OFF', color: colors.flight, mark: '03' });
+    add(portal, q.pos.x, q.pos.y - 0.05, q.pos.z, Math.atan2(q.tan.x, q.tan.z));
     for (const sd of [-1, 1]) {
       const p = q.pos.clone().addScaledVector(q.right, sd * (w / 2 + 1.5));
       circle(p.x, p.z, 1.8, p.y - 1, p.y + 9);
@@ -627,8 +563,9 @@ export function buildStarterScenery(track, scene) {
     const dir = rw.end.pos.clone().sub(st.pos).setY(0).normalize();
     const left = new THREE.Vector3(dir.z, 0, -dir.x); // 진행 방향 왼쪽 (활주로는 왼쪽으로 갈라짐 → 그 바깥)
     const hangarMat = new THREE.MeshLambertMaterial({ color: '#dfe6ee', flatShading: true });
-    const roofMat = new THREE.MeshLambertMaterial({ color: '#2e6fd8', flatShading: true });
-    const doorMat = new THREE.MeshLambertMaterial({ color: '#5b6573' });
+    const roofMat = new THREE.MeshLambertMaterial({ color: '#52717c' });
+    const doorMat = new THREE.MeshLambertMaterial({ color: '#596b70' });
+    const glazing = new THREE.MeshLambertMaterial({ color: '#82a7b0' });
     for (const [along, out] of [[-10, 46], [32, 50]]) {
       const want = st.pos.clone().addScaledVector(dir, along).addScaledVector(left, out);
       const sp = findSpot(want.x, want.z, 13, 10, 28, 50);
@@ -636,16 +573,23 @@ export function buildStarterScenery(track, scene) {
       const g = new THREE.Group();
       const body = new THREE.Mesh(new THREE.BoxGeometry(22, 7, 18), hangarMat);
       body.position.y = 3.5;
-      const roof = new THREE.Mesh(new THREE.CylinderGeometry(11, 11, 18, 14, 1, false, 0, Math.PI), roofMat);
-      roof.rotation.set(Math.PI / 2, Math.PI / 2, 0);
-      roof.scale.set(1, 1, 0.45);
-      roof.position.y = 7;
       const door = new THREE.Mesh(new THREE.BoxGeometry(16, 6.2, 0.3), doorMat);
       door.position.set(0, 3.1, 9.05);
-      g.add(body, roof, door);
-      const label = textBoard({ title: 'HANGAR', w: 9, h: 2 });
+      g.add(body, door);
+      for (const side of [-1, 1]) {
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(12, .32, 19), roofMat);
+        roof.position.set(side * 5.7, 8.35, 0);
+        roof.rotation.z = -side * .20;
+        g.add(roof);
+      }
+      for (let k = -3; k <= 3; k++) {
+        const win = new THREE.Mesh(new THREE.BoxGeometry(1.7, .68, .19), glazing);
+        win.position.set(k * 2.05, 5.35, 9.29);
+        g.add(win);
+      }
+      const label = textBoard({ title: '정비 격납고', bg: colors.ink, w: 9, h: 2 });
       label.obj.children.forEach((c) => (c.position.y -= 3.2));
-      label.obj.position.set(0, 7.8, 9.2);
+      label.obj.position.set(0, 6.24, 9.2);
       label.obj.scale.setScalar(0.9);
       g.add(label.obj);
       add(g, sp.x, sp.y - 0.2, sp.z, Math.atan2(st.pos.x - sp.x, st.pos.z - sp.z));
@@ -707,32 +651,21 @@ export function buildStarterScenery(track, scene) {
       im.instanceColor.needsUpdate = true;
     });
   }
-  // 열기구·비행선 (비행 루트에서 떨어진 하늘)
+  // 비행 루트에서 떨어진 열기구 한 기
   for (let k = 0, n = 0; k < 40 && n < 6; k++) {
     const x = R(tb.min.x + 220, tb.max.x - 220), z = R(tb.min.y + 220, tb.max.y - 220), y = R(45, 110);
     tmpV.set(x, y, z);
     if (track.skyPath.some((p) => p.distanceTo(tmpV) < 70) || roadClear(x, z) < 20) continue;
-    const b = A.hotAirBalloon({ colors: pick([['#e8463a', '#ffcf3f'], ['#2e6fd8', '#ffffff'], ['#7a3cff', '#ff5fa2'], ['#19b3a6', '#ffcf3f'], ['#ff8a1f', '#ffffff']]) });
-    b.obj.name = 'starterBalloon';
-    add(b.obj, x, y, z, R(0, TAU));
-    const ph = R(0, TAU), sp = R(0.6, 1.4);
+    const palette = pick([['#b65c43', '#fff0c9'], ['#2e6fd8', '#ffffff'], ['#7a3cff', '#ff5fa2'], ['#19b3a6', '#ffcf3f'], ['#ff8a1f', '#ffffff']]);
+    const yaw = R(0, TAU), ph = R(0, TAU), sp = R(0.6, 1.4);
+    if (n++ !== 0) continue;
+    const balloon = A.hotAirBalloon({ colors: palette });
+    balloon.obj.name = 'starterBalloon';
+    add(balloon.obj, x, y, z, yaw);
     animators.push((t) => {
-      b.update(t);
-      b.obj.position.x = x + Math.sin(t * 0.02 * sp + ph) * 40;
-      b.obj.position.z = z + Math.cos(t * 0.017 * sp + ph) * 40;
-    });
-    n++;
-  }
-  {
-    const ship = A.airship({ color: '#ff5f5f', text: 'TRANSFORM PARK' });
-    group.add(ship.obj);
-    ship.obj.name = 'starterAirship';
-    const rx = Math.max(220, (tb.max.x - tb.min.x) / 2 - 260), rz = Math.max(200, (tb.max.y - tb.min.y) / 2 - 260);
-    animators.push((t) => {
-      const a = t * 0.016;
-      ship.obj.position.set(cx + Math.cos(a) * rx, 95, cz + Math.sin(a) * rz);
-      ship.obj.rotation.y = Math.atan2(-Math.sin(a) * rx, Math.cos(a) * rz);
-      ship.update(t);
+      balloon.update(t);
+      balloon.obj.position.x = x + Math.sin(t * 0.02 * sp + ph) * 40;
+      balloon.obj.position.z = z + Math.cos(t * 0.017 * sp + ph) * 40;
     });
   }
 
@@ -846,9 +779,7 @@ export function buildStarterScenery(track, scene) {
   if (data.sections && data.sections.FIN) {
     const [fa, fb] = data.sections.FIN;
     const n = 7;
-    const arches = [];
-    const bulbs = [];
-    const archGeos = [];
+    const archGeos = [], ribbons = [];
     for (let k = 0; k < n; k++) {
       const t = (fa + ((fb - fa + 1) % 1) * ((k + 0.5) / n)) % 1;
       const s = track.sampleAt(t);
@@ -863,40 +794,28 @@ export function buildStarterScenery(track, scene) {
         const lx = -Math.cos(a) * half, ly = Math.sin(a) * H;
         pts.push(new THREE.Vector3().copy(mid).addScaledVector(s.right, lx).setY(mid.y + ly + (u < 0.5 ? (pl.y - mid.y) * (1 - 2 * u) : (pr.y - mid.y) * (2 * u - 1))));
       }
-      archGeos.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 28, 0.5, 8, false));
-      for (let q = 1; q < 24; q += 1) bulbs.push({ p: pts[q].clone().addScaledVector(s.tan, -0.55), k, q });
+      const curve = new THREE.CatmullRomCurve3(pts);
+      archGeos.push(new THREE.TubeGeometry(curve, 32, 0.43, 8, false));
+      const ribbon = pts.map((p) => p.clone().addScaledVector(s.tan, -0.43));
+      ribbons.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ribbon), 36, 0.18, 6, false));
       for (const p of [pl, pr]) circle(p.x, p.z, 0.6, p.y - 1, p.y + 9);
-      arches.push(s);
     }
-    // 아치마다 무지개 색 → 꼭짓점 색으로 구워 메시 하나 (그림 호출 1번)
-    const colored = archGeos.map((g, k) => {
-      const col = new THREE.Color().setHSL(k / n, 0.85, 0.55);
-      const ng = g.toNonIndexed();
-      const cc = new Float32Array(ng.attributes.position.count * 3);
-      for (let q = 0; q < cc.length; q += 3) cc.set([col.r, col.g, col.b], q);
-      ng.setAttribute('color', new THREE.BufferAttribute(cc, 3));
-      return ng;
-    });
-    const mg = mergeGeos(colored);
-    let off = 0;
-    const allC = new Float32Array(mg.attributes.position.count * 3);
-    for (const g of colored) (allC.set(g.attributes.color.array, off), (off += g.attributes.color.array.length));
-    mg.setAttribute('color', new THREE.BufferAttribute(allC, 3));
-    group.add(new THREE.Mesh(mg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.1, emissive: '#222222' })));
-    const im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.42, 8, 5), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }), bulbs.length);
-    im.name = 'starterArchBulbs';
-    const m4 = new THREE.Matrix4(), c = new THREE.Color();
-    bulbs.forEach((b, i) => im.setMatrixAt(i, m4.makeTranslation(b.p.x, b.p.y, b.p.z)));
-    im.computeBoundingSphere();
-    group.add(im);
-    animators.push((time) => {
-      bulbs.forEach((b, i) => {
-        const wave = Math.sin(time * 6 - b.k * 0.9) * 0.5 + 0.5;
-        c.setHSL(((b.q / 24 + time * 0.08) % 1), 1, 0.45 + wave * 0.25);
-        im.setColorAt(i, c);
-      });
-      im.instanceColor.needsUpdate = true;
-    });
+    // 아치 뼈대 하나와 꼭짓점 색을 입힌 무지개 띠 하나로 그린다.
+    const archMaterial = new THREE.MeshStandardMaterial({ color: '#264151', roughness: .4, metalness: .12 });
+    group.add(new THREE.Mesh(mergeGeos(archGeos), archMaterial));
+    const ribbonGeo = mergeGeos(ribbons);
+    const palette = ['#ffc561', '#f59875', '#e6808b', '#bda8eb', '#8fbdee', '#66cdcc', '#a4db91'];
+    const lightColors = new Float32Array(ribbonGeo.attributes.position.count * 3);
+    let offset = 0;
+    for (const [k, geometry] of ribbons.entries()) {
+      const color = new THREE.Color(palette[k]);
+      for (let i = 0; i < geometry.index.count; i++) {
+        lightColors.set([color.r, color.g, color.b], offset);
+        offset += 3;
+      }
+    }
+    ribbonGeo.setAttribute('color', new THREE.BufferAttribute(lightColors, 3));
+    group.add(new THREE.Mesh(ribbonGeo, new THREE.MeshBasicMaterial({ vertexColors: true })));
     stats.finArches = n;
   }
 
@@ -962,8 +881,8 @@ export function buildStarterScenery(track, scene) {
    group.traverse(o=>{if(o.name==='flora:rock'){const geo=new THREE.SphereGeometry(1,10,6);geo.scale(1.5,.85,1.15);geo.translate(0,.65,0);o.geometry=geo;o.material=gfxSurface(new THREE.MeshLambertMaterial({color:'#8e8a75'}),'rock',{snow:false});o.castShadow=false;}});
    buildVisualForest(group,visualTrees,{near:115,far:850,snow:false});
    buildLandscapeRanges(group,{center:{x:cx,z:cz},radius:{x:(tb.max.x-tb.min.x)*.61,z:(tb.max.y-tb.min.y)*.61},noise,material:landscapeMaterial({grass:'#6c8a64',rock:'#89918b',waterLevel:-30}),height:110});
-   // Preserve the original sky palette.
   }
+  addStarterGrounds(track, group, roadClear, free, { x: cx, z: cz }, stats.ferris);
   stats.trees = nTree;
   stats.low = nLow;
 
@@ -1050,14 +969,20 @@ export function buildStarterScenery(track, scene) {
       c.textBaseline = 'middle';
       if (w === 1024 && h === 112) {
         // 출발 게이트 큰 배너
-        c.fillStyle = '#ffffff';
+        c.fillStyle = colors.ink;
         c.fillRect(0, 0, w, h);
-        c.fillStyle = '#e8463a';
-        c.fillRect(0, 0, w, 10);
-        c.fillRect(0, h - 10, w, 10);
-        fitText(c, 'TRANSFORM PARK · 변신 연습장', w * 0.86, 70);
-        c.fillStyle = '#1d2433';
-        c.fillText('TRANSFORM PARK · 변신 연습장', w / 2, h / 2 + 3);
+        c.fillStyle = colors.white;
+        fitText(c, '변신 연습장', w * 0.52, 79);
+        c.fillText('변신 연습장', w * .28, h / 2 + 2);
+        const modes = [['01  가속', colors.accel], ['02  배', colors.water], ['03  비행', colors.flight]];
+        for (const [i, [name, color]] of modes.entries()) {
+          const x = 572 + i * 145;
+          c.fillStyle = color;
+          c.fillRect(x, 17, 134, 78);
+          c.fillStyle = i === 0 ? colors.ink : colors.white;
+          fitText(c, name, 116, 43);
+          c.fillText(name, x + 67, 56);
+        }
       } else if (w === 128 && h === 768) {
         // 게이트 다리 (세로 글자)
         c.fillStyle = '#e8463a';
@@ -1105,7 +1030,7 @@ export function buildStarterScenery(track, scene) {
 
   // 움직이는 모델은 자기 좌표 안에서 먼저 묶는다. 세계 좌표 묶음에 섞이면
   // 첫 움직임마다 큰 묶음이 풀려 그림 호출과 로딩 때 만든 버퍼가 늘어난다.
-  const movingNames = new Set(['starterWindsock', 'starterBalloon', 'starterAirship', 'starterFerris', 'starterCarousel']);
+  const movingNames = new Set(['starterWindsock', 'starterBalloon', 'starterFerris', 'starterCarousel']);
   group.traverse((o) => {
     if (movingNames.has(o.name)) moving.add(o);
     if (o.userData.keep) o.userData.noBatch = true; // 깃발처럼 정점을 바꾸는 부품

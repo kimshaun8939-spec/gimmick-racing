@@ -7,6 +7,7 @@
 //   - 점프 (jumps): 립(lip)에서 도로가 끊기고 용암 협곡을 건너 착지 도로로 (낙하 점프는 착지가 12 m 아래)
 //   - 분화구 용암 호수 (craterLake), 경사 코너 (bank)
 // 돌려주는 객체는 moonTrack.js / gpTrack.js와 같은 모양 (car.js, main.js, hud 미니맵, racingLineFx, gpCorners가 그대로 씀)
+import { drawStartingGrid } from './raceSystem.js';
 import * as THREE from 'three';
 import { computeRacingLine, edgeFraction } from './racingLine.js';
 import { canvasTexture, seededRandom, makeNoise } from './moonTrack.js';
@@ -1009,27 +1010,7 @@ export function buildVolcanoTrack(data, scene) {
   }
   line.position.copy(s0.pos).addScaledVector(s0.up, 0.04);
   group.add(line);
-  {
-    const gridMat = new THREE.MeshBasicMaterial({ color: '#efe8dc', polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-    const bars2 = [];
-    for (let k = 0; k < 8; k++) {
-      const back = 10 + k * 8.5;
-      const lat = (k % 2 ? 1 : -1) * 3.6;
-      const s = samples[wrapI(-mS(back))];
-      const p = surf(s, lat, 0.035);
-      bars2.push({ p, s, w: 3.6, l: 0.35 });
-      for (const sd of [-1, 1]) bars2.push({ p: surf(s, lat + sd * 1.75, 0.035).addScaledVector(s.tan3, -0.9), s, w: 0.3, l: 2.1 });
-    }
-    const geo = new THREE.PlaneGeometry(1, 1);
-    const im = new THREE.InstancedMesh(geo, gridMat, bars2.length);
-    const m4 = new THREE.Matrix4();
-    bars2.forEach((b, i) => {
-      const x = new THREE.Vector3().crossVectors(b.s.tan3, b.s.up);
-      m4.makeBasis(x.multiplyScalar(b.w), b.s.tan3.clone().multiplyScalar(b.l), b.s.up).setPosition(b.p);
-      im.setMatrixAt(i, m4);
-    });
-    group.add(im);
-  }
+  drawStartingGrid(group, { length, width: W, samples, sampleAt });
 
   group.updateMatrixWorld(true);
 

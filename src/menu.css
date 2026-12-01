@@ -1,4 +1,5 @@
 ﻿/* 홈 화면 · ESC 메뉴 · 설정 · 결과 · 로딩 화면 (게임 HUD 스타일은 index.html) */
+@import url("./viewFx.css");
 :root {
   --gm-bg: #070b17;
   --gm-panel: rgba(13, 19, 36, 0.82);
@@ -104,8 +105,8 @@ kbd { display: inline-grid; place-items: center; min-width: 28px; height: 28px; 
 .gm-tip b { color: var(--gm-text); }
 
 /* ---------- 확인 창 ---------- */
-.gm-confirm { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(0, 0, 0, 0.45); animation: gmFade 0.15s ease-out; }
-.gm-confirm .box { background: #141b30; border: 1px solid var(--gm-line2); border-radius: 18px; padding: 24px 26px; width: min(420px, calc(100vw - 32px)); box-shadow: 0 20px 60px #000a; animation: gmPop 0.18s ease-out; }
+.gm-confirm { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(0, 0, 0, 0.45); }
+.gm-confirm .box { background: #141b30; border: 1px solid var(--gm-line2); border-radius: 18px; padding: 24px 26px; width: min(420px, calc(100vw - 32px)); box-shadow: 0 20px 60px #000a; }
 .gm-confirm h3 { margin: 0 0 6px; font-size: 20px; }
 .gm-confirm p { margin: 0 0 18px; color: var(--gm-dim); font-size: 14px; line-height: 1.5; }
 .gm-confirm .btns { display: flex; gap: 10px; justify-content: flex-end; }
@@ -147,8 +148,8 @@ kbd { display: inline-grid; place-items: center; min-width: 28px; height: 28px; 
 .h-top .h-icons { display: flex; gap: 8px; }
 
 #home .h-view { position: absolute; inset: 96px 34px 64px; display: none; z-index: 2; }
-#home .h-view.on { display: block; animation: hIn 0.28s ease-out; }
-@keyframes hIn { from { opacity: 0; transform: translateY(10px); } }
+#home .h-view.on { display: block; }
+.mx-map-art { display: none; }
 #home .h-foot { position: absolute; left: 34px; right: 34px; bottom: 18px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--gm-dim); z-index: 2; }
 .gm-hint { display: flex; gap: 14px; flex-wrap: wrap; }
 
@@ -355,8 +356,8 @@ kbd { display: inline-grid; place-items: center; min-width: 28px; height: 28px; 
    ===================================================================== */
 #pauseMenu { position: fixed; inset: 0; z-index: 60; display: none; place-items: center; color: var(--gm-text);
   background: radial-gradient(ellipse at 30% 50%, rgba(6, 10, 22, 0.55), rgba(3, 5, 12, 0.8)); backdrop-filter: blur(5px) saturate(0.7); }
-#pauseMenu.on { display: grid; animation: gmFade 0.16s ease-out; }
-.pm-wrap { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 22px; width: min(1120px, calc(100vw - 40px)); height: min(680px, calc(100vh - 40px)); animation: gmPop 0.2s ease-out; }
+#pauseMenu.on { display: grid; }
+.pm-wrap { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 22px; width: min(1120px, calc(100vw - 40px)); height: min(680px, calc(100vh - 40px)); }
 .pm-side { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
 .pm-head { display: flex; align-items: center; gap: 12px; }
 .pm-head .ic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.1); font-size: 20px; }
@@ -389,8 +390,8 @@ kbd { display: inline-grid; place-items: center; min-width: 28px; height: 28px; 
    결과 화면
    ===================================================================== */
 #results { position: fixed; inset: 0; z-index: 40; display: none; place-items: center; background: radial-gradient(ellipse at center, rgba(8, 10, 18, 0.45), rgba(4, 6, 12, 0.8)); }
-#results.on { display: grid; animation: gmFade 0.3s ease-out; }
-#results .res { width: min(520px, calc(100vw - 32px)); padding: 26px 28px 22px; border-radius: 22px; text-align: center; background: rgba(13, 19, 36, 0.95); border: 1px solid var(--gm-line2); box-shadow: 0 30px 80px #000b; animation: gmPop 0.35s ease-out; pointer-events: auto; }
+#results.on { display: grid; }
+#results .res { width: min(520px, calc(100vw - 32px)); padding: 26px 28px 22px; border-radius: 22px; text-align: center; background: rgba(13, 19, 36, 0.95); border: 1px solid var(--gm-line2); box-shadow: 0 30px 80px #000b; pointer-events: auto; }
 #results .flag { font-size: 34px; }
 #results h2 { margin: 2px 0 2px; font-family: var(--gm-title); font-weight: 400; font-size: 46px; font-style: italic; color: var(--gm-accent); }
 #results .who { color: var(--gm-dim); font-size: 13px; font-weight: 700; }
@@ -894,7 +895,6 @@ body.touch-on #toast { font-size: 22px; top: 18%; white-space: nowrap; }
 @media (orientation: portrait) {
   body.touch-on #leftCol { transform: scale(0.62); }
   body.touch-on #speedBox { bottom: auto; top: 128px; }
-  body.touch-on #startLights { top: 64px; }
   #touchCtl .tc-zone { width: 41vw; height: 46vh; }
   #touchCtl .tc-base { width: 124px; height: 124px; margin: -62px 0 0 -62px; left: calc(max(14px, env(safe-area-inset-left)) + 62px); top: calc(100% - 78px); }
   #touchCtl .tc-small { right: calc(max(10px, env(safe-area-inset-right)) + 118px); gap: 6px; }

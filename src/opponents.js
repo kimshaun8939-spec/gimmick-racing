@@ -163,7 +163,25 @@ function nameTag(color) {
   };
 }
 
-export function createOpponents(scene) {
+// 이동 거리로 바퀴 각도를 맞춰 프레임 수가 달라도 같은 만큼 굴러요.
+const gridWheels = new WeakMap();
+export function syncGridModel(model, view, dt, time) {
+  let pose = gridWheels.get(model);
+  if (pose?.pass !== view.gridPass) {
+    const wheels = [];
+    model.root.traverse(part => {
+      if (part.userData.wheelFeel) wheels.push({ part, angle: part.rotation.x, radius: part.userData.wheelFeel.r });
+    });
+    pose = { pass: view.gridPass, from: view.gridDistance, wheels };
+    gridWheels.set(model, pose);
+  }
+  model.sync(view, dt, time);
+  for (const { part, angle, radius } of pose.wheels) {
+    part.rotation.x = (angle + (view.gridDistance - pose.from) / radius) % (Math.PI * 2);
+  }
+}
+
+export function createOpponents(scene, gridDisplayView) {
   const entries = [];
   const changeFns = [];
   const _cam = new THREE.Vector3();
@@ -281,17 +299,19 @@ export function createOpponents(scene) {
     const tagUnit = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.max(1, innerHeight);
     for (const e of entries) {
       if (e.remote) steerRemote(e, dt);
-      const v = e.view;
+      const gridView = gridDisplayView?.(e.view, e.gridIndex, e.remote && e.target, e.model.normalBounds.front);
+      const v = gridView || e.view;
       const d = v.pos.distanceTo(_cam);
       const lod = d > HIDE_DIST ? 'none' : d > FULL_DIST ? 'proxy' : 'full';
       if (lod !== e.lod) {
         e.model.root.visible = lod === 'full';
         e.proxy.visible = lod === 'proxy';
-        if (lod === 'full') e.model.sync(v, 1, elapsed); // 다시 보일 때 바로 제자리
+        if (lod === 'full' && !gridView) e.model.sync(v, 1, elapsed); // 다시 보일 때 바로 제자리
         e.lod = lod;
       }
       if (lod === 'full') {
-        e.model.sync(v, dt, elapsed);
+        if (gridView) syncGridModel(e.model, v, dt, elapsed);
+        else e.model.sync(v, dt, elapsed);
         // 그림자 단계: 거리가 바뀌면 바로, 아니어도 1초마다 다시 (변신으로 부품이 풀려 새로 생긴 메시까지)
         let tier = shadowTierOf(d);
         if (e.shTier != null && tier !== e.shTier && shadowTierOf(d + (tier > e.shTier ? -2 : 2)) === e.shTier) tier = e.shTier; // 경계에서 2 m 여유 (깜빡임 방지)

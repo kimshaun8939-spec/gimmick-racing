@@ -7,6 +7,7 @@
 //   - 저중력 구역 (data.gravity [t0, t1, 배수]) → gravityAt(pos) (car.js가 씀)
 //   - 낭떠러지 쪽에는 가드레일(보이지 않는 충돌 벽 + 난간)이 자동으로 생김
 // buildTrack()과 같은 모양의 객체를 돌려줘서 차, HUD, main.js, gpCorners.js가 그대로 씁니다.
+import { drawStartingGrid } from './raceSystem.js';
 import * as THREE from 'three';
 import { canvasTexture, roadTexture, curbTexture, checkerTexture, plankTexture, stoneTexture, makeNoise, underTrackMaterials, causewayTexture } from './jungleUtil.js';
 import { computeRacingLine, edgeFraction } from './racingLine.js';
@@ -1125,6 +1126,7 @@ export function buildJungleTrack(data, scene) {
   }
   line.position.copy(s0.pos).addScaledVector(s0.up, 0.04);
   group.add(line);
+  drawStartingGrid(group, { length, width: W, samples, sampleAt });
 
   group.updateMatrixWorld(true);
 

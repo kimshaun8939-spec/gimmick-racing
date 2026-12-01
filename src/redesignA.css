@@ -1,0 +1,695 @@
+﻿/* 레이스 컨트롤. 차고에는 공용 메뉴 색과 레이아웃을 덮어쓰지 않는다. */
+:root {
+  --rc-bg: #101116;
+  --rc-panel: #191b22;
+  --rc-raised: #232630;
+  --rc-line: #3b3c47;
+  --rc-text: #f8f7fa;
+  --rc-muted: #aeb1bf;
+  --rc-red: #ff4e59;
+  --rc-ink: #15090c;
+  --rc-soft: #39232c;
+  --rc-amber: #f6a05d;
+  --rc-radius: 3px;
+  --rc-display: "Black Han Sans", "Pretendard", "Malgun Gothic", sans-serif;
+  --rc-stripes: repeating-linear-gradient(115deg, #fff 0, #fff 1px, transparent 1px, transparent 54px);
+}
+
+:is(#home:has(.h-view.on:not([data-view="car"])), #pauseMenu, #results, #lobby, .assist-intro),
+body:not(:has(#home [data-view="car"].on)) :is(.cm-root, .cm-tip) {
+  --gm-bg: var(--rc-bg);
+  --gm-panel: var(--rc-panel);
+  --gm-panel2: var(--rc-raised);
+  --gm-line: var(--rc-line);
+  --gm-line2: var(--rc-line);
+  --gm-text: var(--rc-text);
+  --gm-dim: var(--rc-muted);
+  --gm-accent: var(--rc-red);
+  --gm-accent2: var(--rc-amber);
+}
+:is(#home:has(.h-view.on:not([data-view="car"])), #pauseMenu, #results, #lobby, .assist-intro) :is(.gm-btn, .h-panel, .gm-tab, .gm-set-row) {
+  border-radius: var(--rc-radius);
+}
+:is(#home:has(.h-view.on:not([data-view="car"])), #pauseMenu, #results, #lobby, .assist-intro) .gm-btn.primary:not(:disabled) {
+  background: var(--rc-red);
+  color: var(--rc-ink);
+  border-color: var(--rc-red);
+  box-shadow: none;
+}
+:is(#home:has(.h-view.on:not([data-view="car"])), #pauseMenu, #results, #lobby, .assist-intro) .gm-btn:is(:hover, :focus-visible):not(:disabled) {
+  border-color: #ff929a;
+}
+#home:has(.h-view.on:not([data-view="car"])) {
+  color: var(--rc-text);
+  background: radial-gradient(ellipse at 93% 0, #2c202a, transparent 57%), var(--rc-bg);
+}
+#home:has(.h-view.on:not([data-view="car"])) > :is(.h-glow, .h-floor, .h-streaks) { display: none; }
+#home:has(.h-view.on:not([data-view="car"])) .h-logo .mark {
+  color: var(--rc-ink);
+  background: var(--rc-red);
+  border-radius: var(--rc-radius);
+  transform: skewX(-9deg);
+  box-shadow: none;
+}
+#home:has(.h-view.on:not([data-view="car"])) .h-logo .mark span { transform: skewX(9deg); }
+#home:has(.h-view.on:not([data-view="car"])) .h-logo .name em { color: var(--rc-text); }
+#home .h-view.on:not([data-view="car"]) :is(.hx-flow, .hx-flow button, .f3-ride, .gm-set-tabs) {
+  border-radius: var(--rc-radius);
+}
+#home .h-view.on:not([data-view="car"]) .hx-flow button.on {
+  background: var(--rc-red);
+  color: var(--rc-ink);
+  box-shadow: none;
+}
+#home .h-view.on:not([data-view="car"]) .head > div:first-child,
+#home .sx-season > header > div {
+  border-left: 4px solid var(--rc-red);
+  padding-left: clamp(9px, 1vw, 18px);
+  min-width: 0;
+}
+#home .h-view.on:not([data-view="car"]) .head h2,
+#home .sx-season > header h2 {
+  font-family: var(--rc-display);
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: -.025em;
+}
+
+/* 홈: 왼쪽에 현재 차와 플레이, 오른쪽에 움직임 없이 쉴 수 있는 3D 차. */
+#home:has([data-view="main"].on) .m3-backdrop {
+  inset: 10% 3.1% 22%;
+  border: 1px solid var(--rc-line);
+  background: radial-gradient(ellipse at 71% 69%, #485886 0, #222943 22%, transparent 53%),
+              linear-gradient(119deg, #11131b 34%, #090b16 77%);
+}
+#home:has([data-view="main"].on) .m3-backdrop::after {
+  background: var(--rc-stripes);
+  opacity: .045;
+}
+#home .hm-menu .m3-heading {
+  top: 14%;
+  text-shadow: none;
+}
+#home .hm-menu .m3-heading h1 {
+  color: var(--rc-text);
+  font: 400 clamp(45px, 7vw, 142px)/1.03 var(--rc-display);
+  letter-spacing: -.045em;
+  transform: skewX(-7deg);
+  transform-origin: left;
+}
+#home .hm-menu .m3-class {
+  display: inline-block;
+  padding: 4px 7px;
+  border: 1px solid #ff4e5970;
+  color: #ff9da4;
+  letter-spacing: .08em;
+}
+#home .hm-menu .m3-heading p { color: var(--rc-muted); }
+#home .hm-menu .gm-btn.hx-hero {
+  inset: 43% auto auto 4%;
+  width: min(25%, 370px);
+  height: clamp(64px, 10vh, 107px);
+  padding: 10px 20px;
+  padding-right: clamp(18px, 2.4vw, 46px);
+  clip-path: polygon(0 0, 100% 0, 95% 100%, 0 100%);
+}
+#home .hm-menu .hx-hero .big { font-size: clamp(27px, 3vw, 53px); color: var(--rc-ink); }
+#home .hm-menu .hx-hero .sel { margin-top: 4px; color: var(--rc-ink); }
+#home .hm-menu .hx-hero .go { color: var(--rc-ink); font-size: clamp(18px, 1.7vw, 30px); }
+#home .hm-menu .fg-chip:not([hidden]) { top: 61%; border-color: var(--rc-red); background: var(--rc-panel); }
+#home .hm-menu .hm-list {
+  inset: auto 3.1% 1.5%;
+  width: auto;
+  grid-template-columns: repeat(6, minmax(0,1fr));
+  grid-template-rows: none;
+  grid-auto-rows: minmax(68px, 10vh);
+  gap: 7px;
+}
+#home .hm-menu .gm-btn.hx-tile {
+  background: var(--rc-panel);
+  border: 1px solid var(--rc-line);
+  border-top: 3px solid #694451;
+  border-radius: var(--rc-radius);
+  box-shadow: none;
+  gap: clamp(5px, .7vw, 13px);
+  padding: 8px clamp(6px, .75vw, 15px);
+}
+#home .hm-menu .hx-tile .ic { color: var(--rc-amber); width: auto; font-size: clamp(15px, 1.5vw, 25px); }
+#home .hm-menu .hx-tile .t b { font-size: clamp(12px, 1.13vw, 20px); }
+#home .hm-menu .hx-tile .t small { font-size: clamp(10px, .79vw, 14px); color: var(--rc-muted); }
+
+/* 레이스 방식: 이미지가 있는 선택 목록과 선택한 방식의 설명·설정. */
+#home:has([data-view="mode"].on) .m3-backdrop { display: none; }
+#home .h-modes {
+  --rc-mode-gap: clamp(7px, 1vw, 16px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0,1fr);
+  gap: var(--rc-mode-gap);
+  max-width: none;
+  padding-bottom: 64px;
+}
+#home .h-modes > .head { display: block; grid-area: 1 / 1 / 2 / -1; }
+#home .h-modes .head > div:first-child { align-self: start; }
+#home .h-modes .head h2 { font-size: clamp(29px, 3.5vw, 67px); line-height: 1; }
+#home .h-modes .head .bar {
+  border-radius: var(--rc-radius);
+  border-color: var(--rc-line);
+  background: var(--rc-panel);
+  height: 54px;
+}
+#home .h-modes .h-modegrid {
+  grid-area: 2 / 1 / 3 / 2;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  grid-template-rows: repeat(3, minmax(0,1fr));
+  gap: var(--rc-mode-gap);
+  min-height: 0;
+}
+#home .h-modes .h-mode {
+  border-radius: var(--rc-radius);
+  border-color: var(--rc-line);
+  background: var(--rc-panel);
+  box-shadow: none;
+}
+#home .h-modes .h-mode.sel { border-color: var(--rc-red); box-shadow: inset 0 0 0 1px var(--rc-red); }
+#home .h-modes .h-modecard {
+  display: grid;
+  grid-template-columns: minmax(0,44%) minmax(0,1fr);
+  grid-template-rows: 1fr 1fr;
+  align-items: end;
+  gap: 3px 0;
+  background: none;
+  padding: 0 9px 0 0;
+  border-radius: var(--rc-radius);
+}
+#home .h-modes .h-modecard::before {
+  content: "";
+  grid-area: 1 / 1 / 3;
+  align-self: stretch;
+  background: linear-gradient(110deg, #10111612, #10111640), var(--mode-art) center / cover no-repeat;
+  border-right: 3px solid transparent;
+}
+#home .h-modes .h-mode.sel .h-modecard::before { border-color: var(--rc-red); }
+#home .h-modes .h-modecard :is(b, small) {
+  grid-column: 2;
+  min-width: 0;
+  max-width: 100%;
+  padding-left: 10px;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-shadow: none;
+}
+#home .h-modes .h-modecard b { align-self: end; font-size: clamp(14px, 1.45vw, 24px); }
+#home .h-modes .h-modecard small { align-self: start; color: var(--rc-muted); margin-top: 0; }
+#home .h-modes .h-modecard .chk { background: var(--rc-red); color: var(--rc-ink); box-shadow: none; }
+#home .rc-mode-detail {
+  grid-area: 2 / 2 / 3 / 3;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding-bottom: 65px;
+  border: 1px solid var(--rc-line);
+  border-top: 4px solid var(--rc-red);
+  background: var(--rc-panel);
+  border-radius: var(--rc-radius);
+}
+#home .rc-mode-art {
+  min-height: 64px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: clamp(8px, 1.35vw, 24px);
+  background: linear-gradient(0deg, #101116f2, #10111609 74%), var(--mode-art) center / cover no-repeat;
+}
+#home .rc-mode-art h3 { font-size: clamp(16px, 2vw, 34px); margin: 0; }
+#home .rc-mode-art p { margin: 2px 0 0; font-size: 12px; }
+#home .h-modes .h-modetip {
+  display: block;
+  min-height: 0;
+  max-height: 5em;
+  margin: 0;
+  padding: 9px 10px;
+  color: var(--rc-muted);
+  white-space: normal;
+  overflow: auto;
+  word-break: keep-all;
+  border-radius: 0;
+}
+#home .h-modes :is(.h-mode.sel .opts, .h-champ) {
+  left: auto;
+  right: 7px;
+  width: calc((100% - var(--rc-mode-gap)) / 2.65 - 14px);
+  bottom: 70px;
+  gap: 5px;
+  padding: 0 5px;
+  background: var(--rc-raised);
+  border-color: var(--rc-line);
+  border-radius: var(--rc-radius);
+}
+#home .h-modes .h-mopt .v { gap: 3px; }
+#home .h-modes .h-mopt { max-width: none; }
+#home .h-modes .h-mopt button { min-width: 33px; }
+#home .h-modes :is(.h-champ:empty,.h-mode:not(.sel) .h-champ) { display: none; }
+#home .h-modes:has(.h-mode.running.sel) .rc-mode-detail { padding-bottom: 90px; }
+#home .h-modes .h-mode.running.sel .h-champ {
+  grid-template-columns: minmax(0,1fr) auto;
+  grid-template-areas: "progress actions" "next actions";
+  align-items: center;
+  height: auto;
+  max-height: 79px;
+  padding: 5px;
+  border: 1px solid var(--rc-line);
+}
+#home .h-modes .h-champ .prog { grid-area: progress; }
+#home .h-modes .h-champ .nx { grid-area: next; }
+#home .h-modes .h-champ .b { grid-area: actions; }
+
+/* 맵 선택과 시즌 편성. 스크롤은 목록이나 상세 칸 안에서만 일어난다. */
+#home#home :is(.h-maps,.sx-season) [data-act="start"] {
+  background: var(--rc-red);
+  color: var(--rc-ink);
+  border-color: var(--rc-red);
+  border-radius: var(--rc-radius);
+  box-shadow: none;
+}
+#home#home:has(:is([data-view="map"], [data-view="season"]).on) .p3-scenery { display: none; }
+#home#home :is(.mp-list, .mp-info, .h-maps .head .bar, .sx-season) {
+  background: var(--rc-panel);
+  border-color: var(--rc-line);
+  border-radius: var(--rc-radius);
+  backdrop-filter: none;
+}
+#home#home .h-maps .head h2 {
+  font: 400 clamp(27px, 3.6vw, 67px)/1 var(--rc-display);
+}
+#home#home .h-maps .head .who { display: block; color: var(--rc-muted); }
+#home#home .mp-layout { gap: clamp(8px, 1.2vw, 22px); }
+#home#home .mp-list { padding: 0; border: 0; background: none; }
+#home#home .mp-list .h-mapgrid { gap: 5px; grid-auto-rows: minmax(64px,1fr); padding: 1px; }
+#home#home .mp-list .h-map {
+  display: grid;
+  grid-template-columns: minmax(0, 26%) minmax(0,1fr);
+  align-items: stretch;
+  min-height: 0;
+  border: 1px solid var(--rc-line);
+  border-radius: var(--rc-radius);
+  background: var(--rc-panel);
+}
+#home#home .mp-list .h-map .mx-map-art {
+  display: block;
+  position: relative;
+  background: var(--rc-map-art) center / cover no-repeat, var(--rc-raised);
+}
+#home .mx-map-art > span, #home .mx-map-reveal {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+:root[data-menu-artwork="map"] #home :is(.mx-map-art > span, .mx-map-reveal) {
+  background: inherit;
+}
+#home#home .mp-list .h-map.sel {
+  background: var(--rc-soft);
+  border-color: var(--rc-red);
+  box-shadow: inset 0 0 0 1px var(--rc-red);
+}
+#home#home .mp-list .h-map .body { align-self: center; gap: 3px; padding: 5px 7px; min-width: 0; }
+#home#home .mp-list .h-map .t { flex-wrap: wrap; row-gap: 1px; justify-content: flex-start; }
+#home#home .mp-list .h-map .t b { overflow-wrap: anywhere; }
+#home#home .mp-list .h-map .meta { gap: 2px; }
+#home#home .mp-list .h-map .stars { color: var(--rc-amber); }
+#home#home .mp-info { padding: 0 12px 10px; gap: 8px; border-top: 4px solid var(--rc-red); }
+#home#home .mp-info .mp-pic {
+  display: block;
+  position: relative;
+  margin-inline: -12px;
+  height: clamp(100px, 25vh, 350px);
+  min-height: 0;
+  background: var(--rc-map-art) center / cover no-repeat, var(--rc-raised);
+  border-bottom: 1px solid var(--rc-line);
+}
+#home#home .h-panel.mp-info { border-top-color: var(--rc-red); }
+#home#home .mp-info .mp-pic canvas {
+  position: absolute;
+  display: block;
+  right: 8px;
+  bottom: 8px;
+  width: min(24%, 142px);
+  height: auto;
+  border: 1px solid #ffffff66;
+  border-radius: var(--rc-radius);
+}
+#home#home .mp-info .mp-diff {
+  position: absolute;
+  left: 8px;
+  top: auto;
+  bottom: 8px;
+  padding: 4px 6px;
+  background: #101116eb;
+  color: #ffc49b;
+  border-radius: var(--rc-radius);
+  letter-spacing: 0;
+}
+#home#home .mp-info .mp-head h3 { font-size: clamp(21px, 2.65vw, 46px); margin-bottom: 3px; letter-spacing: -.035em; }
+#home#home .mp-info .mp-facts { padding: 0; gap: 4px; }
+#home#home .mp-facts > span { min-width: 0; padding: 6px; background: var(--rc-raised); }
+#home#home .mp-facts b { font-size: clamp(13px, 1.45vw, 25px); }
+#home#home .mp-info .mp-desc { line-height: 1.5; }
+#home#home .mp-tags > span { border-radius: var(--rc-radius); padding: 3px 7px; }
+#home#home .sx-season > header h2 { font-size: clamp(24px, 2.7vw, 46px); }
+#home .sx-season :is(.sx-note, .sx-order, .sx-pool, .sx-map, .sx-order li) {
+  border-color: var(--rc-line);
+  border-radius: var(--rc-radius);
+  background: var(--rc-raised);
+}
+#home .sx-season :is(.sx-map.on, .sx-kinds .on) { border-color: var(--rc-red); background: var(--rc-soft); }
+#home .sx-season .sx-num { border-radius: var(--rc-radius); color: #ffacb1; background: var(--rc-soft); }
+#home .sx-season [data-season-thumb] {
+  background: var(--rc-map-art) center / cover no-repeat, var(--rc-raised);
+  border-radius: var(--rc-radius);
+}
+/* 경기 정보는 항상 짙은 판 위에 둬서 밝은 코스에서도 읽을 수 있게 한다. */
+body :is(#topLeft, #raceBox, #speedBox, #minimap, #forms, #menuBtn, #startLights) {
+  background: #171820ee;
+  border-color: #535460;
+  border-radius: var(--rc-radius);
+  box-shadow: none;
+}
+body :is(#topLeft, #minimap) { border-top: 3px solid var(--rc-red); }
+body :is(#raceBox, #speedBox) { border-left: 4px solid var(--rc-red); }
+body #minimap { clip-path: inset(0 round var(--rc-radius)); }
+body :is(#racePos, #time, #speed, #gear) {
+  font-family: "Pretendard", "Malgun Gothic", sans-serif;
+  font-weight: 950;
+  font-variant-numeric: tabular-nums;
+}
+body #menuBtn > span { color: #ff9ba2; }
+body #menuBtn kbd { border-radius: var(--rc-radius); }
+body #racePos { color: var(--rc-text); }
+body #racePos.up { color: #8df1b8; }
+body #racePos.down { color: #ff9a9f; }
+body #tower .tw.me { background: var(--rc-soft); }
+body #forms .mode { border-radius: var(--rc-radius); background: var(--rc-raised); }
+body #forms .mode.on {
+  color: var(--rc-ink);
+  border-color: var(--rc-red);
+  background: var(--rc-red);
+  box-shadow: none;
+}
+body #forms .mode.on :is(.top,.hint) { color: inherit; }
+body :is(#banner, #toast, #draftBox, #towBox, #rookieHint) {
+  border-radius: var(--rc-radius);
+}
+@media (min-width: 1150px) and (min-height: 620px) {
+  body:not(.touch-on) #speed { font-size: clamp(52px, 3.75vw, 78px); }
+  body #racePos { font-size: clamp(32px, 2.55vw, 49px); }
+  body #time { font-size: clamp(27px, 2.1vw, 41px); }
+}
+
+/* 일시정지: 원래 버튼과 방향키 탐색을 유지하고 계속하기에 가장 넓은 자리를 준다. */
+#pauseMenu {
+  background: linear-gradient(90deg, #101116f5 4%, #101116d9 45%, #10111638 100%);
+  backdrop-filter: none;
+}
+#pauseMenu:not(.pm-detail) { justify-items: start; }
+#pauseMenu .pm-wrap {
+  background: #191b22f5;
+  border: 1px solid var(--rc-line);
+  border-left: 5px solid var(--rc-red);
+  border-radius: var(--rc-radius);
+  box-sizing: border-box;
+  padding: clamp(10px, 1.7vw, 28px);
+  box-shadow: none;
+}
+#pauseMenu:not(.pm-detail) .pm-wrap {
+  margin-left: clamp(12px, 6vw, 125px);
+  width: min(1020px, calc(100vw - clamp(24px,12vw,250px)));
+}
+#pauseMenu .pm-head h2 {
+  font: 400 clamp(28px, 3.3vw, 62px)/1.05 var(--rc-display);
+  margin: 0;
+  transform: skewX(-7deg);
+  transform-origin: left;
+}
+#pauseMenu .pm-info { background: var(--rc-bg); border: 0; padding: 0; gap: 5px; }
+#pauseMenu .pm-info .r { background: var(--rc-raised); padding: 8px 10px; }
+#pauseMenu .pm-info .r span:first-child { color: var(--rc-muted); }
+#pauseMenu .pm-info .r span:last-child { font-weight: 850; font-variant-numeric: tabular-nums; }
+#pauseMenu .pm-list .gm-btn {
+  border-radius: var(--rc-radius);
+  border-color: var(--rc-line);
+  background: var(--rc-raised);
+  box-shadow: none;
+}
+#pauseMenu .pm-list .gm-btn[data-act="resume"] { background: var(--rc-red); color: var(--rc-ink); border-color: var(--rc-red); }
+#pauseMenu .pm-list .gm-btn.danger { color: #ffb0a2; border-color: #79505b; }
+#pauseMenu:not(.pm-detail) .pm-list .gm-btn { min-height: clamp(56px, 9vh, 88px); }
+#pauseMenu:not(.pm-detail) .pm-list .gm-btn:not([data-act="resume"]):not([data-act="restart"]) {
+  min-height: clamp(51px,8vh,80px);
+  flex-direction: row;
+  justify-content: flex-start;
+  text-align: left;
+}
+#pauseMenu.pm-detail .pm-page { background: var(--rc-panel); backdrop-filter: none; }
+#pauseMenu .gm-set-foot { flex-wrap: wrap; gap: 6px 12px; }
+#pauseMenu .gm-set-foot > span { flex-basis: 100%; min-width: 0; order: 1; }
+#pauseMenu .gm-pad-panel .pad-status { flex-wrap: wrap; gap: 8px 12px; }
+#pauseMenu .gm-pad-panel .pad-txt { min-width: 0; }
+
+/* 완주: 순위와 바퀴 기록 옆에 완주 시간을, 보상과 버튼은 아래에 배치한다. */
+#results { background: linear-gradient(145deg, #101116dc, #11121be8); }
+#results .res.res-dashboard {
+  width: min(1800px, calc(100vw - clamp(20px, 6vw, 120px)));
+  max-width: none;
+  border: 0;
+  border-radius: var(--rc-radius);
+  background: transparent;
+  box-shadow: none;
+  gap: 7px;
+}
+#results .res-dashboard .res-head {
+  border: 1px solid var(--rc-line);
+  border-top: 4px solid var(--rc-red);
+  border-radius: var(--rc-radius);
+  background: linear-gradient(145deg, var(--rc-soft), var(--rc-panel) 65%);
+  box-shadow: none;
+}
+#results .res-dashboard .res-title h2 {
+  font-family: var(--rc-display);
+  font-weight: 400;
+  transform: skewX(-7deg);
+  transform-origin: left;
+}
+#results .res-dashboard .res-clock .total {
+  color: var(--rc-text);
+  font-variant-numeric: tabular-nums;
+}
+#results .res-dashboard.new-record .res-clock .total { color: #ffe39a; }
+#results .res-dashboard.new-lap .res-clock .total { color: #dfd0ff; }
+#results .res-dashboard .res-scroll { border: 0; padding: 0; }
+#results .res-dashboard .res-grid { gap: 7px; }
+#results .res-dashboard :is(.res-panel,.res-corners,.rw-levelup) {
+  border: 1px solid var(--rc-line);
+  border-top: 3px solid var(--rc-red);
+  border-radius: var(--rc-radius);
+  background: var(--rc-panel);
+  box-shadow: none;
+}
+#results .res-dashboard .res-panel h3 > small { color: var(--rc-muted); }
+#results .res-dashboard .res-season .cst tr.hd td { white-space: nowrap; }
+#results .res-dashboard .stand tr.me td { background: var(--rc-soft); color: var(--rc-text); }
+#results .res-dashboard .rc-result-rewards {
+  grid-column: 1 / -1;
+  flex-shrink: 0;
+  min-width: 0;
+}
+#results .res-dashboard .rc-result-rewards .rw-band {
+  border: 1px solid var(--rc-line);
+  border-left: 3px solid var(--rc-amber);
+  border-radius: var(--rc-radius);
+  background: var(--rc-panel);
+}
+#results .res-dashboard .rc-result-rewards .ms-result-medal {
+  margin: 0 0 6px;
+  padding: 5px 8px;
+  border-radius: var(--rc-radius);
+}
+#results .res-dashboard .btns { grid-column: 1 / -1; padding: 0; }
+#results .res-dashboard .btns .gm-btn { border-radius: var(--rc-radius); }
+#results .res-dashboard .btns .gm-btn.sub { border-color: var(--rc-line); background: var(--rc-panel); }
+@media (min-width: 1000px) and (min-height: 620px) {
+  #results .res.res-dashboard {
+    display: grid;
+    grid-template-columns: minmax(245px,1fr) minmax(0,2.75fr);
+    grid-template-rows: minmax(0,1fr) auto auto;
+    height: min(72vh, 780px);
+  }
+  #results .res-dashboard .res-head {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: clamp(10px, 2vh, 25px);
+    overflow: auto;
+    padding: clamp(14px, 2vw, 38px);
+  }
+  #results .res-dashboard .res-title { flex-direction: column; align-items: flex-start; }
+  #results .res-dashboard .res-title h2 { font-size: clamp(34px, 4vw, 75px); }
+  #results .res-dashboard.final .res-title h2 { font-size: clamp(27px, 2.7vw, 53px); }
+  #results .res-dashboard :is(.res-clock,.res-identity) { text-align: left; }
+  #results .res-dashboard .res-clock .total { font-size: clamp(32px, 3.75vw, 72px); }
+  #results .res-dashboard .badges { justify-content: flex-start; }
+  #results .res-dashboard.has-rivals .res-grid { grid-template-columns: minmax(0,1.65fr) minmax(0,1fr); }
+  #results .res-dashboard:not(.has-rivals) .res-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #results .res-dashboard .res-grid { align-content: start; }
+  #results .res-dashboard .res-rank { grid-column: 1; grid-row: 1 / span 2; }
+  #results .res-dashboard.has-rivals :is(.res-records,.res-rewards) { grid-column: 2; }
+  #results .res-dashboard .res-grid > .res-season { grid-column: 1 / -1; grid-row: 3; }
+}
+/* 주행 준비와 나머지 화면에는 같은 색과 판을 쓰고 기존 배치를 유지한다. */
+#home [data-view="records"] :is(.h-panel,.h-olrow),
+#home#home [data-view="meta"] :is(.mt-content,.mt-completion,.mt-wallet,.mt-ach,.mt-goal,.mt-product,.mt-next-card,.mt-ledger,.mt-checkin),
+#home [data-view="academy"] :is(.h-panel,.ac-card,.ac-hero),
+#home :is([data-view="settings"],[data-view="controls"]) :is(.h-panel,.gm-set-row,.gm-set-tabs,.gm-section-tabs),
+#lobby#lobby :is(.lb-card,.lb-chip,.lb-map) {
+  background: var(--rc-panel);
+  border-color: var(--rc-line);
+  border-radius: var(--rc-radius);
+  box-shadow: none;
+}
+#home .h-view.on:not([data-view="car"]) :is(.gm-tab,.mt-tabs > button,.hx-step)[aria-pressed="true"],
+#home .h-view.on:not([data-view="car"]) :is(.gm-tab,.mt-tabs > button,.hx-step).on {
+  border-color: var(--rc-red);
+  color: #ffadb2;
+  background: var(--rc-soft);
+}
+#lobby#lobby .lb-bg { background: linear-gradient(125deg, #101116f5, #242029f2); backdrop-filter: none; }
+#lobby#lobby .lb-bg::after { background: var(--rc-stripes); opacity: .035; }
+#lobby#lobby .lb-title .globe { background: var(--rc-soft); border-left: 4px solid var(--rc-red); border-radius: var(--rc-radius); box-shadow: none; }
+#lobby#lobby .lb-title b { font-style: normal; }
+#loading.ls { --ls-gold: #ff9aa2; }
+#loading.ls:not(.out) { background: var(--rc-bg); }
+#loading.ls .ls-card { border-color: var(--rc-line); border-top: 3px solid var(--rc-red); border-radius: var(--rc-radius); background: #191b22ed; }
+#loading.ls .ls-heading h1 { font-family: var(--rc-display); font-weight: 400; }
+#home:has(.h-view.on:not([data-view="car"])) .gx-newsbox,
+body:not(:has(#home [data-view="car"].on)) .mt-notice {
+  border-color: var(--rc-line);
+  border-left: 4px solid var(--rc-red);
+  border-radius: var(--rc-radius);
+  background: var(--rc-panel);
+  box-shadow: 0 7px 24px #0006;
+}
+#home:has(.h-view.on:not([data-view="car"])) .gx-newsbox h3 { color: #ff9aa2; }
+#home:has(.h-view.on:not([data-view="car"])) .gx-newsbox li { border-radius: var(--rc-radius); }
+body:not(:has(#home [data-view="car"].on)) :is(.cm-bubble,.cm-tip,.assist-intro .ai-box) {
+  border-color: #ff4e5980;
+  border-left: 4px solid var(--rc-red);
+  border-radius: var(--rc-radius);
+  background: var(--rc-panel);
+  box-shadow: 0 7px 24px #0006;
+}
+body:not(:has(#home [data-view="car"].on)) .cm-ring {
+  animation: none;
+  border: 2px solid var(--rc-red);
+  border-radius: var(--rc-radius);
+  box-shadow: 0 0 0 3px #ff4e5950;
+}
+body:not(:has(#home [data-view="car"].on)) .cm-bubble .cm-n { color: #ff9aa2; }
+body:not(:has(#home [data-view="car"].on)) :is(.cm-bubble,.cm-tip) .gm-btn.primary {
+  background: var(--rc-red);
+  color: var(--rc-ink);
+  border-color: var(--rc-red);
+  border-radius: var(--rc-radius);
+  box-shadow: none;
+}
+.assist-intro :is(.ai-badge,.ai-row) { background: var(--rc-raised); border-color: var(--rc-line); border-radius: var(--rc-radius); }
+
+@media (max-width: 599px) {
+  #home:has([data-view="main"].on) .m3-backdrop { inset: 16% 3.1% 36%; }
+  #home .hm-menu .m3-heading { top: 2%; }
+  #home .hm-menu .m3-heading h1 { font-size: clamp(31px, 11vw, 56px); margin: 7px 0; }
+  #home .hm-menu .m3-heading p { max-width: none; }
+  #home .hm-menu .gm-btn.hx-hero { inset: 45% auto auto 4%; width: 91%; min-height: 64px!important; }
+  #home .hm-menu .fg-chip:not([hidden]) { top: 34%; }
+  #home .hm-menu .hm-list {
+    inset: auto 3.1% 2%;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    grid-auto-rows: minmax(56px,8.2vh);
+  }
+  #home .h-modes { grid-template-columns: 1fr; grid-template-rows: auto minmax(204px, 1fr) minmax(116px, .76fr); gap: 6px; padding-bottom: 59px; }
+  #home .h-modes .h-modecard { grid-template-columns: minmax(0, 32%) minmax(0,1fr); padding-right: 4px; }
+  #home .h-modes .h-modecard :is(b,small) { padding-left: 5px; }
+  #home [data-view="mode"] .h-modes .h-modecard b { font-size: 12px; }
+  #home [data-view="mode"] .h-modes .h-modecard small { font-size: 9px; }
+  #home .h-modes .h-modegrid { grid-area: 2 / 1 / 3 / 2; }
+  #home .h-modes .h-modecard .chk { top: 3px; right: 3px; width: 15px; height: 15px; font-size: 10px; }
+  #home .rc-mode-detail { grid-area: 3 / 1 / 4 / 2; padding-bottom: 47px; overflow: hidden; }
+  #home .rc-mode-art { min-height: 24px; padding: 5px 8px; }
+  #home .rc-mode-art p { display: none; }
+  #home .h-modes .h-modetip { font-size: 11px; padding: 4px 7px; max-height: 3.5em; }
+  #home .h-modes :is(.h-mode.sel .opts,.h-champ) { bottom: 61px; width: calc(100% - 14px); height: 44px; }
+  #home .h-modes .h-mopt button { min-width: 36px; width: 36px; min-height: 40px; }
+  #home#home .mp-layout { grid-template-rows: minmax(0,.85fr) minmax(0,1.15fr); }
+  #home#home .mp-list .h-mapgrid { grid-auto-rows: minmax(86px,1fr); }
+  #home#home .mp-list .h-map .body { padding: 4px 5px; }
+  #home#home .mp-list .h-map .t b { font-size: 12px; }
+  #home#home .mp-info .mp-pic { height: 88px; }
+  #pauseMenu:not(.pm-detail) .pm-wrap { margin-left: 10px; width: calc(100vw - 20px); }
+  #pauseMenu .pm-info .r { padding: 5px 7px; }
+  #results .res-dashboard .btns .gm-btn { min-height: 40px; }
+}
+@media (max-height: 480px) and (min-width: 600px) {
+  #home:has([data-view="main"].on) .m3-backdrop { inset: 17% 3.1% 29%; }
+  #home .hm-menu .m3-heading { top: 2%; }
+  #home .hm-menu .m3-heading h1 { font-size: clamp(29px, 6vw, 51px); margin: 5px 0; }
+  #home .hm-menu .gm-btn.hx-hero { inset: 40% auto auto 4%; width: 36%; height: 55px; padding: 5px 22px 5px 12px; }
+  #home .hm-menu .fg-chip:not([hidden]) { top: 21%; left: auto; right: 4%; }
+  #home .hm-menu .hm-list { inset: auto 3.1% 0; grid-auto-rows: minmax(48px, 13vh); gap: 4px; }
+  #home .hm-menu .gm-btn.hx-tile { display: flex; padding: 3px 4px; }
+  #home .hm-menu .hx-tile .t small { font-size: 9px; line-height: 1.15; }
+  #home .h-modes { grid-template-rows: minmax(0,1fr); gap: 6px; padding-bottom: 49px; }
+  #home .h-modes > .head { display: contents; }
+  #home .h-modes .head .bar { height: 43px; padding-block: 2px; }
+  #home .h-modes .h-modegrid { grid-area: 1 / 1 / 2 / 2; grid-template-rows: repeat(3,minmax(0,1fr)); gap: 5px; }
+  #home .h-modes .h-modecard b { font-size: 13px; }
+  #home .h-modes .h-modecard small { display: block; font-size: 9px; }
+  #home .rc-mode-detail { grid-area: 1 / 2 / 2 / 3; padding-bottom: 47px; }
+  #home .rc-mode-art { min-height: 34px; padding: 5px 8px; }
+  #home .rc-mode-art p { display: none; }
+  #home .h-modes .h-modetip { padding: 3px 6px; font-size: 10px; line-height: 1.25; max-height: 3.6em; }
+  #home .h-modes :is(.h-mode.sel .opts, .h-champ) { bottom: 50px; height: 44px; }
+  #home .h-modes .opts .h-mopt { flex-wrap: nowrap; padding: 0 3px; gap: 3px; font-size: 10px; }
+  #home .h-modes .h-mopt .v { margin: 0; gap: 1px; }
+  #home .h-modes .h-mopt .v b { min-width: 25px; font-size: 10px; }
+  #home .h-modes .h-mopt button { width: 26px; min-width: 26px; height: 36px; min-height: 36px; }
+  #home .h-modes:has(.h-mode.running.sel) .rc-mode-detail { padding-bottom: 66px; }
+  #home .h-modes .h-mode.running.sel .h-champ { max-height: 64px; font-size: 10px; }
+  #home .h-modes .h-champ .dots { display: none; }
+  #home#home .mp-info .mp-pic { height: 60px; }
+  #home#home .mp-info .mp-pic canvas { width: 64px; right: 5px; bottom: 4px; }
+  #pauseMenu .pm-wrap { padding: 9px; }
+  #results .res.res-dashboard { gap: 4px; }
+  #results .res-dashboard .res-head .badges { position: static; }
+  #results .res-dashboard .res-head .online:not(:empty) { display: block; }
+  #results .res-dashboard .rc-result-rewards .rw-band {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+    gap: 6px;
+  }
+  #results .res-dashboard .rc-result-rewards .rw-next {
+    display: flex;
+    grid-column: auto;
+    padding: 0 5px;
+    border-left: 1px solid var(--rc-line);
+  }
+  #results .res-dashboard .rc-result-rewards .rw-art { display: none; }
+}
+#pauseMenu .pm-side .pm-welcome { display: block; text-align: left; padding: 0; font-size: 12px; }
+#pauseMenu .pm-side .pm-welcome[hidden],
+#pauseMenu.pm-detail .pm-side .pm-welcome { display: none; }
+#pauseMenu .pm-side .pm-welcome .laps { display: flex; gap: 4px; flex-wrap: wrap; }
+#pauseMenu .pm-side .pm-welcome .laps > span { padding: 3px 6px; background: var(--rc-raised); border-radius: var(--rc-radius); }

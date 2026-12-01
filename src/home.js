@@ -37,13 +37,15 @@ import { PART_VIEW } from './partThumbs.js';
 import { createGarageLift } from './garageLift.js';
 import { nextRewards, rewardsBetween } from './rewardPath.js';
 import { touchWanted } from './touch.js';
-import { go as wheelGo } from './wheelTransition.js'; // 게임으로 갈 때 바퀴 화면 전환 (관제탑 부탁 2026-11-15)
+import { go as wheelGo, ready as wheelReady } from './wheelTransition.js'; // 게임으로 갈 때 바퀴 화면 전환 (관제탑 부탁 2026-11-15)
 import * as gate from './featureGate.js'; // 레벨별 기능 해금 (작업 C, 2026-11-15)
 import { createCoach, lockTip, closeLockTip } from './coachMarks.js'; // 해금 안내 (코치 마크)
+import { enterView, enterList, shareView, finishViewTransition, tabDirection, reducedMotion } from './viewFx.js';
 
 export const VERSION = 'v0.9 · 2026.11';
 /** 운전 도움을 켜고 낸 기록 표시 */
 const ASSIST_TAG = '<span class="h-assist" title="운전 도움을 켜고 낸 기록">🛟 도움</span>';
+const mapArt = id => new URL(`./art/maps/${encodeURIComponent(id)}.webp`, import.meta.url).href;
 const STAT_NAMES = [['speed', '최고 속도'], ['accel', '가속'], ['handling', '핸들링'], ['grip', '접지력'], ['brake', '브레이크'], ['offroad', '험한 길'], ['boat', '배 성능']]; // 부스터는 꺼 둠 (car.json booster.enabled)
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -224,7 +226,7 @@ export async function runHome() {
   try { completedFirst = !!localStorage.getItem('gimmick.firstComplete'); completedTutorial = localStorage.getItem(TUT_KEY) === 'done'; } catch {}
   views.main.innerHTML = `
     <div class="h-main hx hm-menu">
-      <div class="hx-tagline m3-heading"><small class="m3-class">MY MACHINE</small><h1></h1><p></p></div>
+      <div class="hx-tagline m3-heading"><small class="m3-class"></small><h1></h1><p></p></div>
       <button class="fg-chip" data-act="coachChip" data-coach="home.coachChip" data-nav hidden><i>🎓</i><span>새 안내</span></button>
       <button class="gm-btn primary h-start hx-hero" data-act="start" data-coach="home.play" data-nav>
         <span class="hx-thumb"><img alt="" draggable="false" hidden><span class="ph">🏎️</span></span>
@@ -299,13 +301,26 @@ export async function runHome() {
       </div>
     </div>`;
   let carDetail = false;
-  function garageDetail(detail, focus = true) {
+  function garageDetail(detail, focus = true, id = carId) {
+    const update = () => {
+      if (detail && id !== carId) selectCar(id, true);
+      updateGarageDetail(detail, focus);
+    };
+    if (view !== 'car' || carDetail === detail || coach.running || changingView) return update();
+    const photo = () => carList.querySelector(`[data-car="${id}"] .pic img`);
+    const direction = detail ? 'right' : 'left';
+    const enter = () => enterView(views.car.querySelector(detail ? '.h-carinfo' : '.h-carlist'), direction);
+    shareView(detail ? photo() : preview.canvas, update, detail ? () => preview.canvas : photo, { direction, enter, artwork: 'car' });
+  }
+  function updateGarageDetail(detail, focus) {
     carDetail = detail;
     views.car.querySelector('.h-car').classList.toggle('g2-list', !detail);
     views.car.querySelector('.h-car').classList.toggle('g2-detail', detail);
     home.classList.toggle('g2-catalog', view === 'car' && !detail);
     preview.setView(view);
-    requestAnimationFrame(() => { if (view === 'car') { startThumbs(); if (detail && carTab === 'custom') costumePicker.refresh(); else costumePicker.suspend(); } });
+    if (view === 'car' && detail) preview.snap?.();
+    scheduleViewThumbs();
+    requestAnimationFrame(() => { if (view === 'car' && carDetail === detail) { if (detail && carTab === 'custom') costumePicker.refresh(); else costumePicker.suspend(); } });
     if (focus) (detail ? views.car.querySelector('[data-act=pickCar]') : views.car.querySelector('.h-carcard.sel'))?.focus({preventScroll:true});
   }
   const costumePicker = createCostumePicker(views.car.querySelector('.mt-costume-box'), {
@@ -324,7 +339,8 @@ export async function runHome() {
   function setCarTab(id, { focus = false, sound = false, save = true } = {}) {
     if (!CAR_TABS.includes(id)) id = 'info';
     if (id === 'parts' && !G('parts')) id = 'info'; // 부품 조립은 Lv3부터 (탭은 잠금 표시)
-    const changed = id !== carTab;
+    const previous = carTab;
+    const changed = id !== previous;
     carTab = id;
     carInfoEl.dataset.tab = id;
     carInfoEl.querySelectorAll('.ct-tab').forEach((b) => {
@@ -343,6 +359,7 @@ export async function runHome() {
     if (save) try { localStorage.setItem('gimmick.carTab', id); } catch {}
     if (sound && changed) uiSound('toggle');
     if (focus) carInfoEl.querySelector(`.ct-tab[data-ct="${id}"]`)?.focus({ preventScroll: true });
+    if (changed && !changingView && !coach.running) enterView(body.querySelector('.ct-pane:not([hidden])'), tabDirection(CAR_TABS, previous, id), { distance: 12 });
   }
   function stepCarTab(dir, focus = false, arrow = false) {
     // partslock 2026-11-15: [ ] = 잠긴 조립 탭 건너뜀, 탭 위 ←→ = 잠긴 조립 탭에 멈추고 말풍선만 (들어가지 않음)
@@ -493,7 +510,7 @@ export async function runHome() {
         btn.innerHTML = `<span class="pic">${url ? `<img src="${url}" alt="" draggable="false">` : '<span class="ph"></span>'}${k ? `<i class="cl">${esc(k.name.replace(/^[ABC]\s*/, ''))}</i>` : ''}<span class="chk">✓</span>${locked ? (st.buy ? `<span class="gx-lock gx-buy" title="⬡ ${priceT} 피트 조각으로 살 수 있어요 · 눌러서 보기">⬡ ${priceT}</span>` : `<span class="gx-lock" title="레벨 ${st.level}부터 살 수 있어요 · 눌러서 미리 보기">🔒 Lv.${st.level}</span>`) : '<span class="p3-owned">보유</span>'}</span><span class="nm"><b>${esc(c.name)}</b><small>${esc(locked ? (st.buy ? `⬡ ${priceT} 구매` : `Lv.${st.level}부터`) : ko || en)}</small></span>`;
         btn.classList.toggle('gx-locked', locked);
         btn.classList.toggle('sel', c.id === carId);
-        btn.addEventListener('click', () => { selectCar(c.id, true); garageDetail(true); });
+        btn.addEventListener('click', () => garageDetail(true, true, c.id));
 
         btn.addEventListener('focus', () => selectCar(c.id));
         const tile = document.createElement('div');
@@ -514,7 +531,7 @@ export async function runHome() {
       e.textContent = cx.find ? `'${cx.find}'에 맞는 차가 없어요` : '이 등급에는 차가 없어요';
       carList.appendChild(e);
     }
-    requestAnimationFrame(() => { if (view === 'car') startThumbs(); });
+    if (view === 'car') scheduleViewThumbs();
   }
   /** 안내 이름표: 지금 고른 차 카드 = garage.card, 그 옆 ⚖ = garage.compare */
   function markCoachCar() {
@@ -598,6 +615,10 @@ export async function runHome() {
     thumbJob.done.then((st) => window.home && (window.home.thumbStats = st)).catch((e) => console.warn('차 사진', e));
   };
   let thumbScrollTimer;
+  function scheduleViewThumbs() {
+    clearTimeout(thumbScrollTimer);
+    thumbScrollTimer = setTimeout(startThumbs, 370);
+  }
   const scheduleThumbs = () => { clearTimeout(thumbScrollTimer); if (view === 'car' && !carDetail) { thumbJob?.cancel(); thumbJob = null; thumbScope = ''; } thumbScrollTimer = setTimeout(startThumbs, 500); };
   carList.addEventListener('scroll', scheduleThumbs, {passive:true});
   addEventListener('resize', () => { if (view === 'car') scheduleThumbs(); });
@@ -607,6 +628,7 @@ export async function runHome() {
   });
   function setClassTab(id, sound = false) {
     if (!classTabs.some((k) => k.id === id)) id = 'all';
+    const previous = classFilter;
     classFilter = id;
     const help = views.car.querySelector('.nm-classhelp');
     if (help) help.textContent = (classMeaning[id] || '다른 스타일') + ' · ' + cars.filter(c => inTab(c,id)).length + '대';
@@ -618,6 +640,7 @@ export async function runHome() {
     if (vis.length && !vis.some((c) => c.id === carId)) selectCar(vis[0].id);
     const card = carList.querySelector('.h-carcard.sel');
     if (card && view === 'car') scrollCard(card, false);
+    if (previous !== id && view === 'car' && !carDetail && !coach.running) enterList(carList.querySelectorAll('.h-carcard'));
   }
   function stepClass(dir) {
     if (!classTabs.length) return;
@@ -652,7 +675,10 @@ export async function runHome() {
   }
   const compare = createCarCompare({ host: home, cars, classOf: classOfId, isOpen,
     onPick(id) { selectCar(id, true); nextCar(); },
-    onVisibility(open) { preview.setView(open ? 'compare' : view); },
+    onVisibility(open) {
+      preview.setView(open ? 'compare' : view);
+      if (!open && view === 'car' && !coach.running) enterView(carDetail ? carInfoEl : carList, 'left', { distance: 12 });
+    },
   });
   views.car.querySelector('.ns-compare').addEventListener('click', () => compare.open(carId));
 
@@ -826,7 +852,7 @@ export async function runHome() {
   //   오른쪽 = 고른 맵 자세히 (큰 코스 그림 · 난이도 · 설명 · 태그 · 길이 · 내 기록 · 온라인 1~3등)
   views.map.innerHTML = `
     <div class="h-maps">
-      <div class="head"><div><span class="p3-eyebrow">READY TO RACE</span><h2>어디로 떠날까요?</h2><div class="who"></div></div>
+      <div class="head"><div><h2>맵 고르기</h2><div class="who"></div></div>
         <div class="bar"><button class="gm-btn" data-go="mode" data-nav>‹ 방식 <kbd>Backspace</kbd></button><button class="gm-btn primary" data-act="start" data-nav>출발! <kbd>Enter</kbd></button></div></div>
       <div class="mp-layout">
         <div class="h-panel mp-list"><div class="mp-ltitle">코스 · ${maps.length}개</div><div class="h-mapgrid"></div></div>
@@ -839,13 +865,16 @@ export async function runHome() {
   const starsOf = (m) => '★'.repeat(m.difficulty || 1) + '☆'.repeat(Math.max(0, 3 - (m.difficulty || 1))); // 4 = 아주 어려움 (화산)
   let mapClickFrom = null;
   grid.addEventListener('pointerdown', () => { mapClickFrom = mapId; });
+  grid.addEventListener('pointercancel', () => { mapClickFrom = null; });
+  grid.addEventListener('pointerup', () => setTimeout(() => { mapClickFrom = null; }, 0));
   for (const m of maps) {
     const info = mapInfo[m.id];
     const card = document.createElement('button');
     card.className = 'gm-btn h-map';
     card.dataset.nav = '';
     card.dataset.map = m.id;
-    card.innerHTML = `<canvas width="320" height="180"></canvas>
+    card.style.setProperty('--rc-map-art', `url("${mapArt(m.id)}")`);
+    card.innerHTML = `<span class="mx-map-art" aria-hidden="true"><span></span></span><canvas width="320" height="180"></canvas>
       <div class="body">
         <div class="t"><b>${esc(m.title)}</b><span class="stars" title="난이도">${starsOf(m)}</span></div>
         <div class="meta"><span class="len">${!info.ok ? '🚧 준비 중' : info.free ? '자유 주행' : `${info.km >= 10 ? info.km.toFixed(0) : info.km.toFixed(1)} km · ${info.laps}바퀴`}</span><span class="rec"></span></div>
@@ -853,10 +882,10 @@ export async function runHome() {
     drawTrackThumb(card.querySelector('canvas'), info.pts, m.theme);
     card.addEventListener('click', (e) => {
       if (mapId === m.id && (e.detail === 0 || mapClickFrom === m.id)) start();
-      else selectMap(m.id, true);
+      else chooseMap(m.id, true);
       mapClickFrom = null;
     });
-    card.addEventListener('focus', () => selectMap(m.id));
+    card.addEventListener('focus', () => { if (mapClickFrom === null) chooseMap(m.id); });
     card.addEventListener('dblclick', () => start());
     if (!info.ok) card.classList.add('soon');
     grid.appendChild(card);
@@ -887,18 +916,29 @@ export async function runHome() {
     const card = grid.querySelector('.h-map.sel');
     if (card && views.map.classList.contains('on')) card.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
+  function chooseMap(id, sound = false) {
+    if (id === mapId || changingView || coach.running || view !== 'map') return selectMap(id, sound);
+    const direction = tabDirection(maps.map(m => m.id), mapId, id);
+    const source = grid.querySelector(`[data-map="${id}"] .mx-map-art > span`);
+    shareView(source, () => selectMap(id, sound), () => mapInfoBox.querySelector('.mx-map-reveal'), {
+      direction,
+      artwork: 'map',
+      enter: () => enterList(mapInfoBox.querySelectorAll('.mp-diff, .mp-desc, .mp-tags')),
+    });
+  }
   /** 오른쪽 자세히 패널 */
   const olTop = new Map(); // 맵 → 온라인 1~3등 (한 번 받으면 이 홈에서 다시 안 받음)
   function renderMapInfo() {
     const m = mapOf(mapId), info = mapInfo[m.id];
     mapInfoBox.dataset.map = m.id;
+    mapInfoBox.style.setProperty('--rc-map-art', `url("${mapArt(m.id)}")`);
     setPrepScenery(m.id);
     const mine = records.get(m.id, carId);
     const best = records.bestRaceOfMap(m.id);
     const bestRec = best ? records.get(m.id, best.car) : null;
     const d = m.difficulty || 1;
     const len = !info.ok ? '준비 중' : info.free ? '자유 주행' : `${info.km >= 10 ? info.km.toFixed(0) : info.km.toFixed(1)} km`;
-    mapInfoBox.innerHTML = `<div class="mp-pic"><canvas width="760" height="330"></canvas><span class="mp-diff d${d}">${starsOf(m)} ${DIFF_WORD[d] || ''}</span></div>
+    mapInfoBox.innerHTML = `<div class="mp-pic"><span class="mx-map-reveal" aria-hidden="true"></span><canvas width="760" height="330"></canvas><span class="mp-diff d${d}">${starsOf(m)} ${DIFF_WORD[d] || ''}</span></div>
       <div class="mp-head"><h3>${esc(m.title)}</h3><div class="sub">${esc(m.subtitle || '')}</div></div>
       <div class="mp-facts"><span><small>길이</small><b>${len}</b></span><span><small>바퀴</small><b>${info.free ? '—' : `${info.laps}바퀴`}</b></span>
         <span><small>내 기록 · ${esc(carOf(carId).name)}</small><b class="${mine && mine.race ? 'gold' : 'none'}">${mine && mine.race ? fmtTime(mine.race) + (mine.raceAssist ? ' 🛟' : '') : '없음'}</b></span>
@@ -926,14 +966,14 @@ export async function runHome() {
     else box.innerHTML = rows.map((r, i) => `<span class="r${i + 1}"><i>${['🥇', '🥈', '🥉'][i]}</i><b>${esc(r.nickname)}</b><em>${fmtTime(r.total)}</em></span>`).join('');
   }
   function refreshRecords() {
+    const medals = meta.get().medals;
+    const carClass = carOf(carId).class;
     grid.querySelectorAll('.h-map').forEach((card) => {
       const id = card.dataset.map;
-      // 최고 기록 = 완주 기록 (여러 바퀴 맵은 모든 바퀴 합) (사용자 요청 2026-11-10)
-      const best = records.bestRaceOfMap(id);
       const el = card.querySelector('.rec');
-      el.textContent = mapInfo[id].free ? '자유 주행' : best ? `내 기록 ${fmtTime(best.race)}` : '내 기록 · 아직 없음';
       el.title = '이 맵 내 최고 기록 (완주 시간, 어느 차든)';
-      if(!mapInfo[id].free)el.innerHTML=medalHtml(id,meta.get().medals?.[id]?.tier||0,carOf(carId).class);
+      if (mapInfo[id].free) el.textContent = '자유 주행';
+      else el.innerHTML = medalHtml(id, medals?.[id]?.tier || 0, carClass);
     });
     renderMapInfo(); // 차가 바뀌었을 수 있음 (내 기록 · 차 이름)
   }
@@ -1163,11 +1203,12 @@ export async function runHome() {
   // ------------------------------------------------------------------ 드라이빙 아카데미 (2026-11-12, ?menu=academy)
   //   레슨 카드(그림·내 메달) + 라이선스 시험 C → B → A → S. 진행은 게임 쪽 src/academy.js, 저장은 academyStore.js
   function renderAcademy() {
+    const progress = academy.all();
     const sum = academy.summary();
     const top = academy.top();
     const mapName = (id) => (mapOf(id) && mapOf(id).title) || id;
     const lessonCard = (l) => {
-      const md = academy.medalOf(l.id);
+      const md = progress.lessons[l.id]?.medal || 0;
       return `<button class="gm-btn ax-card m${md}" data-act="acLesson" data-id="${l.id}" data-nav>
         <span class="ax-art">${academyArt(l.art)}</span>
         <span class="ax-tx"><b>${esc(l.name)}</b><small>${esc(l.short)}</small><em>${esc(mapName(l.map))}${l.extra && l.extra.bots ? ' · 연습 상대' : ''} · 약 ${l.mins}분</em></span>
@@ -1178,12 +1219,12 @@ export async function runHome() {
       return ls.length ? `<section class="ax-group"><h3>${esc(g.name)}</h3><div class="ax-grid">${ls.map(lessonCard).join('')}</div></section>` : '';
     }).join('');
     const licCard = (lv, i) => {
-      const have = academy.hasLicense(lv.id);
+      const have = !!progress.licenses[lv.id];
       const can = academy.canTake(lv.id);
       const tasks = lv.tasks
         .map((t) => {
           const lm = lessonMeta(t);
-          const md = LESSONS.some((x) => x.id === t) ? academy.medalOf(t) : 0;
+          const md = LESSONS.some((x) => x.id === t) ? progress.lessons[t]?.medal || 0 : 0;
           return `<span title="${esc(lm.name)}${md ? ` · 내 레슨 ${MEDAL_NAMES[md]}` : ''}">${lm.icon}<small>${esc(lm.name)}</small>${md ? `<i>${MEDALS[md]}</i>` : ''}</span>`;
         })
         .join('');
@@ -1213,40 +1254,78 @@ export async function runHome() {
 
   // ------------------------------------------------------------------ 화면 바꾸기
   let view = 'main';
+  let changingView = false;
+  let metaHomeCar;
+  const homeCards = new Map();
   // 준비 화면은 방식 → 맵(시즌 구성), 차고는 들어온 화면으로 돌아가요.
   const backView = () => view === 'car' ? garageReturn : ({mode:'main',map:G('time') ? 'mode' : 'main',season:'mode'}[view] || 'main');
   /** 플레이: 방식 화면부터 (Lv1은 방식이 봇 레이스 하나라 맵 고르기로 바로) */
   const playView = () => (G('time') ? 'mode' : 'map');
   /** 화면 바꾸기. sub: 설정 화면의 탭 ('general' | 'keys') */
-  function show(name, focus = true, sub) {
+  function show(name, focus = true, sub, { source, after, immediate = false } = {}) {
+    finishViewTransition();
     if (!views[name]) name = 'main';
+    const previous = view;
+    const update = () => {
+      changingView = true;
+      try { showNow(name, focus, sub); after?.(); }
+      finally { changingView = false; }
+    };
+    if (name === previous || immediate || coach.running || !views[previous].classList.contains('on')) return update();
+    const isBack = name === backView() || (previous === 'settings' && name === 'controls');
+    const direction = isBack ? 'left' : name === 'car' && previous !== 'main' ? 'up' : 'right';
+    const card = source || document.activeElement;
+    const title = (id) => views[id].querySelector('.head h2, .h-title, .ax-title, .sx-season h2');
+    let from, to;
+    if (previous === 'main' && card?.matches('.h-start, .h-item') && views.main.contains(card)) {
+      from = card.querySelector('.big, .t > b') || card;
+      homeCards.set(name, from);
+      to = () => title(name);
+    } else if (name === 'main' && homeCards.has(previous)) {
+      from = title(previous);
+      to = () => homeCards.get(previous);
+    }
+    const enter = () => {
+      enterView(views[name], direction);
+      enterList(views[name].querySelectorAll({
+        main: '.h-item', mode: '.h-mode', map: '.h-map', season: '.sx-order li',
+        car: '.h-carcard', academy: '.ax-card', meta: '.mt-ach, .mt-product', records: '.hr-mchip',
+      }[name] || '[data-menu-list-item]'));
+    };
+    if (from) shareView(from, update, to, { direction, enter });
+    else { update(); enter(); }
+  }
+  function showNow(name, focus, sub) {
+    if (!views[name]) name = 'main';
+    const restorePreview = name === 'main' && view === 'car' && carDetail;
     if (view === 'car' && name !== 'car') { costumePicker.restore(); costumePicker.suspend(); }
     if (view === 'car' && name !== 'car' && !isOpen(carId) && isOpen(openCarId)) selectCar(openCarId);
     if (view !== name) uiSound(name === 'main' ? 'back' : 'select');
     view = name;
     if (name === 'main' && thumbJob) { thumbJob.cancel(); thumbJob = null; thumbScope = ''; }
-    if (name === 'settings') setPanel.showTab(sub || 'general');
-    if (name === 'mode') { garageOnly = false; refreshModes(); refreshModeSummary(); startThumbs(); }
+    if (name === 'settings') setPanel.showTab(sub || 'general', false);
+    if (name === 'mode') { garageOnly = false; refreshModes(); refreshModeSummary(); }
     for (const [k, v] of Object.entries(views)) v.classList.toggle('on', k === name);
     home.classList.toggle('dim', !['main', 'car'].includes(name));
     home.classList.toggle('calm', name !== 'main');
     preview.setView(name);
-    if (name === 'mode') views.mode.querySelectorAll('[data-art]').forEach(el => el.style.setProperty('--mode-art', `url("${new URL(`./art/modes/${el.dataset.art}.webp`, import.meta.url).href}")`));
     if (name === 'records') {
       renderRecords();
       renderOnline();
-      setTimeout(startThumbs, 300); // 범위가 바뀌었을 때만 추가 사진 준비
     }
     if (name === 'map') refreshRecords();
     home.classList.toggle('g2-catalog', name === 'car' && !carDetail);
-    if (name === 'car') { startThumbs(); showGarage(carOf(carId));partsUI.show(carOf(carId),isOpen(carId));preview.setParts?.(parts.getBuild(carId)); }
+    if (restorePreview || name === 'car' && carDetail) preview.snap?.();
+    if (name === 'car') { showGarage(carOf(carId));partsUI.show(carOf(carId),isOpen(carId));preview.setParts?.(parts.getBuild(carId)); }
     if (name === 'season') renderSeason();
-    if (name === 'map' || name === 'season') { renderRideCard(); startThumbs(); }
+    if (name === 'map' || name === 'season') renderRideCard();
+    if (['mode', 'car', 'map', 'season', 'records'].includes(name)) scheduleViewThumbs();
     if (name === 'car') { const back = views.car.querySelector('.hm-catalog-home'); back.hidden = false; back.dataset.go = garageReturn; back.textContent = garageReturn === 'main' ? '‹ 홈' : '‹ 맵'; views.car.classList.toggle('p3-fromhome', garageReturn === 'main'); }
     refreshFlow();
     if (name === 'academy') renderAcademy();
-    if (name === 'meta') metaPage.render();
-    refreshMetaHome();
+    if (name === 'meta') sub ? metaPage.showTab(sub, false) : metaPage.render();
+    if (metaHomeCar !== carId) refreshMetaHome();
+    else applyGate();
     refreshSummary();
     padHint();
     if (focus) {
@@ -1269,7 +1348,7 @@ export async function runHome() {
     home.style.setProperty('--m3-map', `url("${new URL(`./art/maps/${m.id}.webp`, import.meta.url).href}")`);
     views.main.querySelector('.m3-heading h1').textContent = c.name;
     views.main.querySelector('.m3-heading p').textContent = `오늘의 코스, ${m.title}`;
-    views.main.querySelector('.m3-class').textContent = `MY MACHINE / ${classOfId(c.class)?.name?.replace(/^[ABC]\s*/, '') || ''}`;
+    views.main.querySelector('.m3-class').textContent = classOfId(c.class)?.name || '';
     views.main.querySelector('.h-start .sel').textContent = `${m.title} · ${rm?.name || '봇 레이스'} · ${c.name}`;
     {
       // 큰 시작 버튼: 고른 맵·차·방식 딱지 + 차 사진
@@ -1305,6 +1384,7 @@ export async function runHome() {
   }
   /** 드라이버 카드: 티어 아이콘 · 레벨 · XP 막대 · 레이스/우승 수 */
   function refreshMetaHome() {
+    metaHomeCar = carId;
     const s = meta.get();
     const wl = walletNow(); // 조각 3종 (⬡ 피트 · ◆ 강화 · ✿ 커스텀)
     for (const b of home.querySelectorAll('[data-wallet]')) b.textContent = (wl[b.dataset.wallet] || 0).toLocaleString('ko-KR');
@@ -1391,7 +1471,7 @@ export async function runHome() {
       if (!b && e.target !== el) return;
       close();
       if (b && b.dataset.gx === 'coach') { if (firstCoach === 'upgrade') setCarTab('parts'); coach.run(firstCoach); }
-      if (b && b.dataset.gx === 'car') {garageReturn = 'main'; garageOnly = true; show('car');setCarTab(rewardTab);garageDetail(true);}
+      if (b && b.dataset.gx === 'car') {garageReturn = 'main'; garageOnly = true; show('car', true, undefined, { after: () => {setCarTab(rewardTab);garageDetail(true);} });}
     });
     el.addEventListener('keydown', (e) => {
       if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); views.main.querySelector('.h-start')?.focus({ preventScroll: true }); }
@@ -1481,7 +1561,7 @@ export async function runHome() {
       el.remove();
       gate.markSeenAll(!see);
       refreshCoachChip();
-      if (see) { show('settings', false); setPanel.showPage('coach'); setTimeout(() => views.settings.querySelector('[data-coach-replay]:not([disabled])')?.focus({ preventScroll: true }), 120); }
+      if (see) { show('settings', false, undefined, { after: () => { setPanel.showPage('coach'); setTimeout(() => views.settings.querySelector('[data-coach-replay]:not([disabled])')?.focus({ preventScroll: true }), 120); } }); }
     };
     el.addEventListener('click', (e) => {
       const b = e.target.closest('[data-fg]');
@@ -1520,7 +1600,10 @@ export async function runHome() {
           <button class="gm-btn h-modecard" data-art="${m.id}" data-nav data-pick="${m.id}" data-coach="mode.${m.id}"${m.id !== 'race' ? ` data-gate="${gate.MODE_FEATURE[m.id] || 'play'}"` : ''}><b>${esc(m.id === 'champ' ? '그랑프리 · 시즌' : m.name)}</b><small>${esc(m.id === 'item' ? '아이템과 부스터로 순위 경쟁' : m.id === 'time' ? '고스트와 최고 기록 경쟁' : m.desc)}</small><span class="chk">✓</span></button>
           <div class="opts"></div></div>`,
       ).join('')}</div>
-      <div class="h-modetip"></div>
+      <section class="rc-mode-detail">
+        <div class="rc-mode-art"><h3></h3><p></p></div>
+        <p class="h-modetip"></p>
+      </section>
       <div class="h-modesum">
         <canvas width="360" height="170"></canvas>
         <div class="i"><small>맵</small><b data-s="mt"></b><span data-s="mm"></span></div>
@@ -1541,6 +1624,8 @@ export async function runHome() {
     champ: '🏆 같은 봇들과 여러 맵을 차례로 달려요. 1~8위는 25·18·15·12·10·8·6·4점! 합계가 높으면 우승해요. 동점이면 우승 횟수 → 가장 높은 순위로 비교해요. 진행은 자동 저장돼요',
   };
   for (const box of views.mode.querySelectorAll('.h-mode')) {
+    const card = box.querySelector('.h-modecard');
+    card.style.setProperty('--mode-art', `url("${new URL(`./art/modes/${card.dataset.art}.webp`, import.meta.url).href}")`);
     const opts = box.querySelector('.opts');
     const keys = MODE_OPTS[box.dataset.mode] || [];
     if (box.dataset.mode === 'champ') box.querySelector('.h-modecard').insertAdjacentHTML('afterend', '<div class="h-champ"></div>');
@@ -1577,6 +1662,10 @@ export async function runHome() {
     });
     refreshChamp();
     const m = RACE_MODES.find((x) => x.id === raceMode);
+    const art = views.mode.querySelector('.rc-mode-art');
+    art.style.setProperty('--mode-art', `url("${new URL(`./art/modes/${m.id}.webp`, import.meta.url).href}")`);
+    art.querySelector('h3').textContent = m.id === 'champ' ? '그랑프리 · 시즌' : m.name;
+    art.querySelector('p').textContent = m.desc;
     // 봇 실력 설명 (사용자 요청: 쉬움 = 처음 해도 이김, 중간 = 처음엔 어려움, 어려움 = 잘하는 사람과 비슷)
     const LEVEL_TIP = { easy: '봇 쉬움: 처음 해도 이길 수 있어요', normal: '봇 중간: 처음 하는 사람은 이기기 어려워요', hard: '봇 어려움: 잘하는 사람과 비슷한 실력이에요', master: '봇 마스터: 어려움보다 훨씬 빨라요. 아주 잘해야 이겨요' };
     let lvTip = raceMode === 'race' || raceMode === 'item' || raceMode === 'champ' ? LEVEL_TIP[settings.get('botLevel') || 'normal'] || '' : '';
@@ -1702,12 +1791,17 @@ export async function runHome() {
       '<footer><div class="sx-total" role="status"><b>' + seasonMaps.length + '경기 · 총 약 ' + totalKm.toFixed(1) + ' km</b><small>' + (seasonMaps.length ? '예상 주행 시간 약 ' + minutes + '분 · 차와 실력에 따라 달라요' : '맵을 하나 이상 골라 주세요') + '</small></div><div><button class="gm-btn" data-go="mode" data-nav>‹ 방식</button><button class="gm-btn primary" data-act="start" data-nav ' + (!seasonMaps.length ? 'disabled' : '') + '>🏁 시즌 출발!</button></div></footer></section>';
     if (oldFlow) views.season.prepend(oldFlow);
     renderRideCard();
-    views.season.querySelectorAll('[data-season-thumb]').forEach(canvas => { const id = canvas.dataset.seasonThumb; drawTrackThumb(canvas, mapInfo[id].pts, mapOf(id).theme); });
+    views.season.querySelectorAll('[data-season-thumb]').forEach(canvas => {
+      const id = canvas.dataset.seasonThumb;
+      canvas.style.setProperty('--rc-map-art', `url("${mapArt(id)}")`);
+      drawTrackThumb(canvas, mapInfo[id].pts, mapOf(id).theme);
+    });
   }
   views.season.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b || b.disabled || b.dataset.go || b.dataset.act) return;
     const key = b.dataset.seasonKey;
+    const previous = seasonKind;
     if (b.dataset.seasonKind) seasonKind = b.dataset.seasonKind;
     else if (b.dataset.seasonCount) { seasonCount = +b.dataset.seasonCount; shuffleSeason(); }
     else if (b.hasAttribute('data-season-shuffle')) shuffleSeason();
@@ -1724,6 +1818,8 @@ export async function runHome() {
     } else return;
     uiSound('select');
     renderSeason();
+    if (previous !== seasonKind) enterView(views.season.querySelector('.sx-layout'),
+      tabDirection(['default', 'random', 'custom'], previous, seasonKind), { distance: 12 });
     const target = [...views.season.querySelectorAll('[data-season-key]')].find(el => el.dataset.seasonKey === key && !el.disabled);
     (target || views.season.querySelector('[data-season-kind].on')).focus({ preventScroll: true });
   });
@@ -1801,6 +1897,12 @@ export async function runHome() {
   }
 
   let launching = false;
+  addEventListener('pageshow', event => { if (event.persisted) launching = false; });
+  function launchTo(url, options) {
+    const id = new URL(url, location.href).searchParams.get('car') || 'f1';
+    if (id === preview.carId) options.preview = preview.launch;
+    return wheelGo(url, options);
+  }
   /** 출발: 고른 맵·차·방식으로 게임 주소를 불러옴 (멀티플레이는 대기실 창) */
   function start(mode = raceMode) {
     if (launching) return;
@@ -1819,7 +1921,7 @@ export async function runHome() {
     const m = mapOf(mapId), c = carOf(carId), rm = RACE_MODES.find((x) => x.id === mode);
     $('#hLaunch').innerHTML = `<div class="logo">트랜스폼 레이서</div><div class="map">${esc(m.title)}</div><div class="car">${esc(c.name)}</div><div class="mode">${rm ? `${rm.icon} ${esc(rm.name)}` : ''}</div>`;
     const extra = mode === 'race' || mode === 'time' || mode === 'item' ? { mode } : {};
-    wheelGo(raceUrl(mapId, carId, extra), { title: m.title, sub: c.name });
+    launchTo(raceUrl(mapId, carId, extra), { title: m.title, sub: c.name });
   }
   /** 다른 주소로 출발 (챔피언십 등): 출발 화면을 보여 주고 이동 */
   function launch(url, title, sub = '') {
@@ -1827,7 +1929,7 @@ export async function runHome() {
     launching = true;
     uiSound('select');
     $('#hLaunch').innerHTML = `<div class="logo">트랜스폼 레이서</div><div class="map">${esc(title)}</div><div class="car">${esc(sub)}</div>`;
-    wheelGo(url, { title, sub });
+    launchTo(url, { title, sub });
   }
   function firstRace() {
     settings.set('racingLine', true);
@@ -1843,7 +1945,7 @@ export async function runHome() {
       localStorage.setItem(TUT_KEY, localStorage.getItem(TUT_KEY) || 'asked');
     } catch {}
     $('#hLaunch').innerHTML = `<div class="logo">트랜스폼 레이서</div><div class="map">🎓 튜토리얼</div><div class="car">구름섬 그랑프리 · ${esc(carOf(carId).name)}</div>`;
-    wheelGo(tutorialUrl(carId, { quick: 1, intro: 0, bots: 0 }), { title: '튜토리얼', sub: carOf(carId).name });
+    launchTo(tutorialUrl(carId, { quick: 1, intro: 0, bots: 0 }), { title: '튜토리얼', sub: carOf(carId).name });
   }
   /** 멀티플레이 대기실 (net 담당이 만드는 lobby.js). 없거나 실패하면 알림만 */
   function openLobby(opts) {
@@ -1874,22 +1976,22 @@ export async function runHome() {
     if (b.dataset.go) {
       if(b.dataset.go === 'car' && b.dataset.carSection) { garageOnly = true; garageReturn = 'main'; }
       if(b.dataset.shopCarId)selectCar(b.dataset.shopCarId);
-      show(b.dataset.go);
       // 샵의 코스튬 구경은 성능표 아래를 다시 찾지 않아도 바로 보여 줌.
-      if (b.dataset.go === 'car' && ['costume','parts'].includes(b.dataset.carSection)) {
+      const after = b.dataset.go === 'car' && ['costume','parts'].includes(b.dataset.carSection) ? () => {
         garageDetail(true);
         setCarTab(b.dataset.carSection === 'parts' ? 'parts' : 'custom');
         requestAnimationFrame(() => views.car.querySelector(b.dataset.carSection==='parts'?'[data-slot]':'.mt-costume-box .mt-costume.on, .mt-costume-box .mt-costume')?.focus({ preventScroll: true }));
-      }
+      } : undefined;
+      show(b.dataset.go, true, undefined, { source: b, after });
       return;
     }
     const act = b.dataset.act;
-    if (act === 'start') view === 'main' ? show(playView()) : start();
+    if (act === 'start') view === 'main' ? show(playView(), true, undefined, { source: b }) : start();
     else if (act === 'coachChip') { closeLockTip(); coach.queue(); }
     else if (act === 'prepGarage') openPrepGarage();
-    else if (act === 'garage') { garageReturn = 'main'; garageOnly = true; garageDetail(false, false); show('car'); }
+    else if (act === 'garage') { garageReturn = 'main'; garageOnly = true; garageDetail(false, false); show('car', true, undefined, { source: b }); }
     else if (act === 'nextMode') nextMode();
-    else if (act === 'metaShop' || act === 'metaGoals') { show('meta'); metaPage.showTab(act === 'metaShop' ? 'shop' : 'goals'); }
+    else if (act === 'metaShop' || act === 'metaGoals') show('meta', true, act === 'metaShop' ? 'shop' : 'goals', { source: b });
     else if (act === 'tutorial') startTutorial();
     else if (act === 'acLesson') {
       const lm = lessonMeta(b.dataset.id);
@@ -1907,7 +2009,7 @@ export async function runHome() {
       const lm = lessonMeta(lv.tasks[0]);
       launch(raceUrl(lm.map, carId, { academy: 'exam', lic: lv.id, task: 0, ...(lm.extra || {}) }), `🎓 ${lv.name} 시험`, `${lv.sub} · ${carOf(carId).name}`);
     }
-    else if (act === 'multi') openLobby({ map: mapId, car: carId });
+    else if (act === 'multi') openLobby({ map: mapId, car: carId, source: b.querySelector('.t > b') || b });
     else if (act === 'mute') {
       settings.set('muted', !settings.get('muted'));
       showMute();
@@ -1945,6 +2047,7 @@ export async function runHome() {
         views.records.querySelectorAll('.hr-mchip').forEach((c) => c.classList.toggle('sel', c.dataset.map === olMap));
         renderMine();
         renderOnline();
+        enterView(views.records.querySelector('.hm-card'), 'up', { distance: 10 });
       }
       revealRecMap();
     }
@@ -2155,7 +2258,7 @@ export async function runHome() {
   if (menuLocked) setTimeout(() => toast(`${gate.lockText(MENU_GATE[menuParam])} · 레이스를 달리면 '${gate.featureOf(MENU_GATE[menuParam]).name}' 기능이 열려요`), 300);
   if (startView === 'car' && (params.has('carTab') || params.has('car'))) garageDetail(true, false);
   if (startView === 'keys' || startView === 'pad') show('settings', true, startView);
-  else if (['achievements', 'goals', 'shop'].includes(startView)) { show('meta'); metaPage.showTab(startView === 'achievements' ? 'achievements' : startView); }
+  else if (['achievements', 'goals', 'shop'].includes(startView)) show('meta', true, startView);
   else show(['meta', 'car', 'map', 'settings', 'controls', 'records', 'mode', 'academy'].includes(startView) ? startView : startView === 'ranking' ? 'records' : 'main');
   // 레이스 방식 → 맵 / 시즌 구성. 차고는 별도 왕복 화면이에요.
   function refreshFlow() {
@@ -2207,7 +2310,10 @@ export async function runHome() {
   setTimeout(levelNews, 2500); // 서버가 느리면 기다리지 않음
   setTimeout(startThumbs, 2800); // 메인 화면에 있어도 미리 찍어 둠 (다음부터는 저장된 사진을 바로 씀). wheelfx2: 1.5→2.8초 = 바퀴가 굴러 나간 뒤에 (겹치면 바퀴가 끊김)
   const ld = document.getElementById('loading');
-  if (ld) {
+  if (ld?.dataset.lx) {
+    if (view === 'main') preview.snap?.();
+    wheelReady();
+  } else if (ld) {
     ld.classList.add('out');
     setTimeout(() => ld.remove(), 450);
   }
@@ -2261,7 +2367,7 @@ export async function runHome() {
   }
   padHint();
   pad.onConnect(padHint);
-  window.home = { show, selectCar, selectMap, start, startTutorial, openLobby, preview, coach, gate, applyGate, welcome: welcomeDialog, champ: champStart, get mode() { return raceMode; }, get view() { return view; }, get carId() { return carId; }, get mapId() { return mapId; } };
+  window.home = { show: (name, focus, sub) => show(name, focus, sub, { immediate: true }), selectCar, selectMap, start, startTutorial, openLobby, preview, coach, gate, applyGate, welcome: welcomeDialog, champ: champStart, get mode() { return raceMode; }, get view() { return view; }, get carId() { return carId; }, get mapId() { return mapId; } };
 }
 
 /** 3D 차 미리보기 (턴테이블 위에서 빙글빙글, 마우스로 끌어서 돌리기) */
@@ -2285,6 +2391,8 @@ function createPreview(home) {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 200);
+  const returningThroughTunnel = !!document.querySelector('#loading[data-lx] .lx-return:not(.lx-reduced)');
+  let roomFade = null;
   // 반짝이는 차 페인트용 주변 반사 (방 조명) — 불러오기 실패해도 그냥 진행
   import('three/addons/environments/RoomEnvironment.js')
     .then(({ RoomEnvironment }) => {
@@ -2292,6 +2400,15 @@ function createPreview(home) {
       scene.environment = pm.fromScene(new RoomEnvironment(renderer), 0.04).texture;
       scene.environmentIntensity = 0.55;
       pm.dispose();
+      if (returningThroughTunnel) {
+        const materials = new Map();
+        scene.traverse(o => {
+          for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+            if (m && !m.envMap && Number.isFinite(m.envMapIntensity)) materials.set(m, m.envMapIntensity);
+          }
+        });
+        roomFade = { t: 0, materials };
+      }
       wake();
     })
     .catch(() => {});
@@ -2380,7 +2497,7 @@ function createPreview(home) {
   // homeperf: 변신/카메라가 자리를 잡은 뒤에는 마지막 프레임을 그대로 보관.
   const wake = (ms = 2200) => { dirty = true; settleLeft = ms; };
   let renderHolds = 0;
-  const api = { carId: null, invalidate: wake, hold() { renderHolds++; let released = false; return () => { if (!released) { released = true; renderHolds--; wake(); } }; } };
+  const api = { canvas, carId: null, invalidate: wake, snap: () => draw(performance.now(), true), hold() { renderHolds++; let released = false; return () => { if (!released) { released = true; renderHolds--; wake(); } }; } };
 
   function disposeModel(m, h) {
     if (!m) return;
@@ -2473,14 +2590,118 @@ function createPreview(home) {
       const r = st && st.getBoundingClientRect();
       if (r && r.width > 40) { return [(r.left + r.width / 2) / w, (r.top + r.height * 0.45) / h, Math.min(r.width * 0.95, r.height * 1.5)]; }
     }
-    // M3: 풍경 앞 왼쪽에 내 차를 세워요.
+    if (viewName === 'main') {
+      if (w < 600) return [.53, .39, Math.min(w * .82, h * .40)];
+      if (h < 480) return [.70, .48, Math.min(w * .45, h * 1.0)];
+      return [.66, .45, Math.min(w * .52, h * 1.08)];
+    }
     if (w < 600) return [.5,.34,Math.min(w*.76,h*.40)];
     if (h < 480) return [.35,.50,Math.min(w*.48,h*1.05)];
     return [.36,.53,Math.min(w*.57,h*1.22)];
   }
 
+  // 카메라 구도를 게임과 맞춰 찍고, 홈에서 보이던 차는 같은 자리에서 움직이기 시작해요.
+  let launchPhoto, photoModel, photoPending = false;
+  const launchStyle = new URLSearchParams(location.search).get('launch');
+  api.launch = {
+    capture() {
+      const image = home.classList.contains('dim') ? home.querySelector('[data-view].on .f3-ride img') : canvas;
+      const rect = image?.getBoundingClientRect();
+      const live = image === canvas && spot && canvas.checkVisibility();
+      let moving;
+      if (live && !renderer.getContext().isContextLost()) {
+        renderer.render(scene, camera);
+        moving = document.createElement('canvas');
+        moving.width = Math.min(960, canvas.width);
+        moving.height = Math.round(moving.width * rect.height / rect.width);
+        moving.getContext('2d').drawImage(canvas, 0, 0, moving.width, moving.height);
+      } else if (image?.naturalWidth) moving = image.cloneNode();
+      const photo = model === photoModel ? launchPhoto : captureLaunchPhoto();
+      return { photo, play(layer, vehicle, duration) {
+        if (!vehicle || !moving || !rect?.width) return;
+        const x = live ? spot[0] * innerWidth : rect.left + rect.width / 2;
+        const y = live ? spot[1] * innerHeight : rect.top + rect.height / 2;
+        const width = live ? spot[2] * .62 : rect.width * .76;
+        const dest = vehicle.getBoundingClientRect();
+        const dx = dest.x + dest.width / 2 - x;
+        const dy = dest.y + dest.height / 2 - y;
+        const scale = THREE.MathUtils.clamp(dest.width * .5 / width, .3, 2.5);
+        const layout = getComputedStyle(image);
+        const originX = (x - rect.x) / rect.width * 100;
+        const originY = (y - rect.y) / rect.height * 100;
+        Object.assign(moving.style, { position: 'absolute', left: rect.left+'px', top: rect.top+'px',
+          width: rect.width+'px', height: rect.height+'px', objectFit: layout.objectFit, objectPosition: layout.objectPosition,
+          maskImage: 'radial-gradient(ellipse farthest-side at '+originX+'% '+originY+'%, #000 62%, transparent)',
+          zIndex: 2, transformOrigin: (x - rect.x)+'px '+(y - rect.y)+'px', pointerEvents: 'none' });
+        layer.append(moving);
+        const oldVisibility = image.style.visibility;
+        image.style.visibility = 'hidden';
+        moving.animate([
+          { transform: 'translate3d(0,0,0) scale(1)', opacity: 1 },
+          { transform: 'translate3d(0,4px,0) scale(1.035,.965)', opacity: 1, offset: .19 },
+          { transform: `translate3d(${dx * .66}px,${dy * .66}px,0) scale(${1 + (scale - 1) * .66})`, opacity: 1, offset: .57 },
+          { transform: `translate3d(${dx}px,${dy}px,0) scale(${scale})`, opacity: 0 },
+        ], { duration, easing: 'cubic-bezier(.52,0,.25,1)', fill: 'forwards' });
+        return () => { image.style.visibility = oldVisibility; };
+      } };
+    },
+  };
+  function captureLaunchPhoto() {
+    const rig = window.__launchFx?.rig;
+    if (!rig || !holder || renderer.getContext().isContextLost()) return null;
+    const [x, y, w, h] = rig.crop;
+    const width = Math.round(490 * w), height = Math.round(490 * h);
+    const target = new THREE.WebGLRenderTarget(width, height, { colorSpace: THREE.SRGBColorSpace });
+    const shot = new THREE.PerspectiveCamera(rig.fov, innerWidth / innerHeight, .1, 100);
+    const cropWidth = innerHeight * w, cropHeight = innerHeight * h;
+    shot.setViewOffset(innerWidth, innerHeight, innerWidth * x - cropWidth / 2, innerHeight * y - cropHeight / 2, cropWidth, cropHeight);
+    shot.position.set(0, rig.height, -rig.back);
+    shot.lookAt(0, rig.aim, rig.ahead);
+    const yaw = table.rotation.y, liftHeight = holder.position.y, mode = fake.mode;
+    const previous = renderer.getRenderTarget();
+    const hidden = [...table.children.filter(el => el !== holder), ring, glow].filter(el => el.visible);
+    const environment = scene.environment;
+    const lights = [key, rimBlue, rimWarm];
+    const power = lights.map(light => light.intensity);
+    try {
+      for (const el of hidden) el.visible = false;
+      // 전시실 반사와 강한 테두리 조명을 빼고 출발선 조명에 맞춰요.
+      scene.environment = null;
+      lights.forEach((light, i) => { light.intensity = power[i] * .65; });
+      table.rotation.y = 0;
+      holder.position.y = 0;
+      model.sync({ ...fake, mode: 'normal', form: null, flying: false }, 1, 0);
+      renderer.setRenderTarget(target);
+      renderer.render(scene, shot);
+      const rgba = new Uint8Array(width * height * 4);
+      renderer.readRenderTargetPixels(target, 0, 0, width, height, rgba);
+      const picture = document.createElement('canvas');
+      picture.width = width;
+      picture.height = height;
+      const brush = picture.getContext('2d');
+      const pixels = brush.createImageData(width, height);
+      const stride = width * 4;
+      for (let row = 0; row < height; row++) {
+        pixels.data.set(rgba.subarray(row * stride, (row + 1) * stride), (height - 1 - row) * stride);
+      }
+      brush.putImageData(pixels, 0, 0);
+      return picture.toDataURL('image/webp', .92);
+    } catch { return null; }
+    finally {
+      renderer.setRenderTarget(previous);
+      target.dispose();
+      table.rotation.y = yaw;
+      holder.position.y = liftHeight;
+      scene.environment = environment;
+      lights.forEach((light, i) => { light.intensity = power[i]; });
+      for (const el of hidden) el.visible = true;
+      if (mode !== 'normal') model.sync(fake, 1, 0);
+    }
+  }
+
   // 마우스·터치로 수동 회전, 손을 떼면 정지
   let angle = -0.6, dragging = false, lastX = 0, lastY=0, pitch=.27, zoom=1;
+  let detailCar;
   home.addEventListener('pointerdown', (e) => {
     if(lift.active || e.target.closest('button,input,select,.h-carinfo,.h-carlist,.h-top,[data-nav],.h-page,.gx-news'))return; // 설정 줄 같은 버튼 아닌 칸도 눌리게 (예전엔 홈이 포인터를 잡아 click이 #home에서 났음)
     const stage=home.querySelector('.g2-detail .h-carstage')?.getBoundingClientRect();
@@ -2520,15 +2741,17 @@ function createPreview(home) {
     dirty = true;
   }
 
-  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let last = performance.now(), time = 0, nextFrame = 0;
   function loop(now) {
     requestAnimationFrame(loop);
+    draw(now);
+  }
+  function draw(now, snap = false) {
     if (!home.isConnected || document.hidden || renderHolds) { last = now; return; }
     if (window.__wf?.busy?.()) return; // wheelfx2: 바퀴가 덮으며 다른 화면으로 가는 중엔 3D 미리 보기를 쉼 (가만히 서 있는 차라 멈춰도 티 안 남)
     // 홈의 3D 미리보기도 사용자가 고른 프레임 제한을 따름 (고주사율 화면 발열/배터리).
     const cap = settings.get('fpsCap');
-    if (cap) {
+    if (cap && !snap) {
       const interval = 1000 / cap;
       if (now < nextFrame - 2) return;
       nextFrame = now - nextFrame > interval ? now + interval : nextFrame + interval;
@@ -2538,14 +2761,19 @@ function createPreview(home) {
     // 흐리게 깔리는 화면(맵·설정 등)에서는 그리지 않음 (노트북 발열 줄이기)
     const dim = home.classList.contains('dim');
     if (dim || viewName === 'compare' || home.classList.contains('g2-catalog')) { last = now; return; }
-    if (!dirty && !dragging && !lift.active && !restoreTurn && settleLeft <= 0) { last = now; return; }
+    if (!dirty && !dragging && !lift.active && !restoreTurn && settleLeft <= 0 && !roomFade) { last = now; return; }
+    if (snap && viewName === 'car' && detailCar !== api.carId) {
+      detailCar = api.carId;
+      // Match the garage photo's 3/4 angle on the first look at each car.
+      angle = .7;
+    }
     resize();
     time += dt;
     // 손을 떼면 그 자리에서 멈춤.
     if(lift.active || restoreTurn){table.rotation.y=THREE.MathUtils.lerp(table.rotation.y,lift.active?0:angle,1-Math.exp(-10*dt));if(!lift.active&&Math.abs(table.rotation.y-angle)<.001)restoreTurn=false;}else table.rotation.y=angle;
     // 새 차가 살짝 위에서 내려앉음
     if (holder) {
-      drop = reduceMotion.matches ? 1 : Math.min(1, drop + dt / 0.45);
+      drop = snap || reducedMotion() ? 1 : Math.min(1, drop + dt / 0.45);
       const e = 1 - Math.pow(1 - drop, 3);
       holder.position.y = holder.userData.baseY + 0.7 * (1 - e) + Math.sin(drop * Math.PI) * 0.03;
     }
@@ -2556,7 +2784,7 @@ function createPreview(home) {
 
     // 화면 속 차 위치: 카메라 투영을 옆으로 밀어서(setViewOffset) 원하는 자리에
     const spotT = targetSpot();
-    if (!spot) spot = [...spotT];
+    if (!spot || snap) spot = [...spotT];
     for (let i = 0; i < 3; i++) spot[i] = THREE.MathUtils.lerp(spot[i], spotT[i], 1 - Math.exp(-6 * dt));
     // 차+원판 가운데 부분(약 6.4 m)이 spot[2] 픽셀 너비로 보이는 거리: 화면 높이 H 픽셀 = 2·거리·tan(시야/2)
     const dist = (6.4 * H) / (2 * Math.tan(THREE.MathUtils.degToRad(28 / 2)) * Math.max(120, spot[2]));
@@ -2564,11 +2792,31 @@ function createPreview(home) {
     const dest = fitting ? new THREE.Vector3(...fitting.pos).multiplyScalar(Math.max(1,dist/9)) : new THREE.Vector3(0,dist*pitch*zoom,dist*zoom);
     const aim = fitting ? new THREE.Vector3(...fitting.look) : new THREE.Vector3(0,.45,0);
     if(fitting){const liftY=(holder?.userData.baseY || 0)+.3;dest.y+=liftY;aim.y+=liftY;}
-    camera.position.lerp(dest,1-Math.exp(-8*dt));cameraLook.lerp(aim,1-Math.exp(-8*dt));
-    camera.fov=THREE.MathUtils.lerp(camera.fov,fitting?.fov || 28,1-Math.exp(-8*dt));
+    const blend = snap ? 1 : 1 - Math.exp(-8 * dt);
+    camera.position.lerp(dest,blend);cameraLook.lerp(aim,blend);
+    camera.fov=THREE.MathUtils.lerp(camera.fov,fitting?.fov || 28,blend);
     camera.lookAt(cameraLook);
     camera.setViewOffset(W, H, (0.5 - spot[0]) * W + drawRect.left, (0.5 - spot[1]) * H + drawRect.top, drawRect.width, drawRect.height);
+    // 홈이 열린 뒤 전시실의 반사가 도착해도 차 색이 한 번에 밝아지지 않게 해요.
+    if (roomFade) {
+      const u = Math.min(1, roomFade.t / .2);
+      for (const [m, intensity] of roomFade.materials) m.envMapIntensity = intensity * u * u * (3 - 2 * u);
+      roomFade.t += dt;
+      if (u === 1) roomFade = null;
+    }
     renderer.render(scene, camera);
+    if (launchStyle !== '0' && !reducedMotion() && model !== photoModel && !photoPending) {
+      photoPending = true;
+      const preparePhoto = () => {
+        photoPending = false;
+        if (!model || window.__wf?.busy?.() || document.hidden) return;
+        photoModel = model;
+        launchPhoto = captureLaunchPhoto();
+      };
+      if (window.requestIdleCallback) requestIdleCallback(preparePhoto, { timeout: 600 });
+      else setTimeout(preparePhoto, 30);
+    }
+    if (snap) settleLeft = 0;
     // 실제로 진행한 변신 시간만 센다. 느린 PC에서도 중간 모습으로 멈추지 않음.
     settleLeft = Math.max(0, settleLeft - dt * 1000);
     dirty = false;
@@ -2824,7 +3072,7 @@ function firstDriveDialog(onMode) {
     let form = 0;
     const showForm = () => { onMode(forms[form][0]); wrap.querySelector('.nf-form').textContent = forms[form][1]; form = (form + 1) % forms.length; };
     showForm();
-    const timer = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : setInterval(showForm, 3200);
+    const timer = reducedMotion() ? null : setInterval(showForm, 3200);
     function finish() {
       setNick(cleanNick(input.value) || randomNick());
       keybinds.selectPreset(select.value);

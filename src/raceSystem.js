@@ -20,6 +20,75 @@ import { createDrs } from './drs.js';
 const RESTITUTION = 0.25;
 const SIDE_SCRUB = 0.0003; // 옆으로 비빌 때 닿은 스텝마다 두 차가 잃는 앞 속도 비율 (100스텝 ≈ 0.8초 = 3%)
 
+// 출발선 뒤 8 m 간격으로 두 줄을 엇갈리게 놓아요.
+function gridSlot(track, k) {
+  const t = 1 - (9 + 8 * k) / track.length;
+  return { t: t - Math.floor(t), lat: (k % 2 ? 1 : -1) * Math.min(3.4, (track.width || 16) * 0.21) };
+}
+
+export function drawStartingGrid(group, track, color = '#efe8dc') {
+  const positions = [], indices = [];
+  const { samples } = track;
+  const count = samples.at(-1).t === 1 ? samples.length - 1 : samples.length;
+  // 칸은 차가 바라보는 방향에 맞추고, 페인트는 도로의 경사·뱅크를 따라가요.
+  function paint(s, lat, x0, x1, z0, z1, steps) {
+    let prev = positions.length / 3;
+    for (let i = 0; i <= steps; i++) {
+      const z = THREE.MathUtils.lerp(z0, z1, i / steps);
+      for (const x of [x0, x1]) {
+        const p = s.pos.clone().addScaledVector(s.right, lat + x).addScaledVector(s.tan, z);
+        let a, b, best = Infinity, mix = 0;
+        for (let j = -7; j < 7; j++) {
+          const u = samples[(s.i + j + count) % count];
+          const v = samples[(s.i + j + 1 + count) % count];
+          const dx = v.pos.x - u.pos.x, dz = v.pos.z - u.pos.z;
+          const k = THREE.MathUtils.clamp(((p.x - u.pos.x) * dx + (p.z - u.pos.z) * dz) / (dx * dx + dz * dz), 0, 1);
+          const d = (p.x - u.pos.x - dx * k) ** 2 + (p.z - u.pos.z - dz * k) ** 2;
+          if (d < best) { a = u; b = v; best = d; mix = k; }
+        }
+        const height = q => q.pos.y - ((p.x - q.pos.x) * q.up.x + (p.z - q.pos.z) * q.up.z) / q.up.y;
+        positions.push(p.x, THREE.MathUtils.lerp(height(a), height(b), mix) + 0.045, p.z);
+      }
+      if (i > 0) { indices.push(prev, prev + 1, prev + 2, prev + 1, prev + 3, prev + 2); prev += 2; }
+    }
+  }
+  const rear = -3.85, stripe = .16;
+  // 폭이 좁은 코스에서는 중앙의 혼자 출발 자리에 칸 선이 닿지 않게 해요.
+  const half = Math.min(1.78, Math.abs(gridSlot(track, 0).lat) - 1.32);
+  const sideStripe = Math.min(stripe, half - 1.33);
+  // 최대 8명과 봇 7대가 함께 들어올 수 있어요.
+  const slots = Array.from({ length: 15 }, (_, i) => gridSlot(track, i));
+  const geo = new THREE.BufferGeometry();
+  function paintSlots(bumpers = []) {
+    positions.length = indices.length = 0;
+    slots.forEach(({ t, lat }, i) => {
+      const s = track.sampleAt(t);
+      const front = bumpers[i] == null ? 3.55 : bumpers[i] + .28;
+      paint(s, lat, -half, half, front, front + stripe, 1);
+      paint(s, lat, -half, -half + sideStripe, rear, front, 8);
+      paint(s, lat, half - sideStripe, half, rear, front, 8);
+    });
+    const attr = geo.getAttribute('position');
+    if (attr) {
+      attr.array.set(positions);
+      attr.needsUpdate = true;
+    } else {
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setIndex(indices);
+    }
+    geo.computeBoundingSphere();
+  }
+  paintSlots();
+  const paintMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+    color, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+  }));
+  paintMesh.name = 'starting-grid';
+  paintMesh.userData.noBatch = true; // 주차 위치는 그대로 두고 차 길이에 맞춰 앞줄만 맞춰요.
+  paintMesh.userData.paintSlots = paintSlots;
+  group.add(paintMesh);
+  return paintMesh;
+}
+
 export async function createRaceSystem(o) {
   const { track, car, scenery, opponents, laps, carId } = o;
   const L = track.length;
@@ -112,13 +181,15 @@ export async function createRaceSystem(o) {
   const all = () => [me, ...opponents.entries];
 
   // --- 출발 그리드 ---
-  // 칸 k: 9 + 8k m, 엇갈린 두 열. 사용자가 되돌린 실제 그리드 유지.
   const halfW = (track.width || 16) / 2; // checkStuck의 도로 바깥 판정에도 사용
-  function slot(k) {
-    const dist = 9 + 8 * k; // 그려진 그리드 칸과 같게 (pack2의 4.2m 촘촘한 배치는 되돌림, 사용자 요청 2026-11-13 '그리드 박스에는 있어야지')
-    let t = 1 - dist / L;
-    t -= Math.floor(t);
-    return { t, lat: (k % 2 === 0 ? -1 : 1) * Math.min(3.4, halfW * 0.42) };
+  const slot = k => gridSlot(track, k);
+  const gridPaint = track.group?.getObjectByName('starting-grid')?.userData.paintSlots;
+  const remoteBumpers = [];
+  let gridBumpers = [];
+  function alignRemoteGridFront(index, bumper) {
+    if (!gridPaint || index < 0 || index >= 15 || gridBumpers[index] === bumper) return;
+    gridBumpers[index] = remoteBumpers[index] = bumper;
+    gridPaint(gridBumpers);
   }
   let mySlot = null; // 온라인: 호스트가 정해 주는 칸
   let gridTotal = null;
@@ -130,9 +201,14 @@ export async function createRaceSystem(o) {
     const pIdx = mySlot != null ? mySlot : bots.length ? Math.min(total - 1, Math.ceil(total * 0.6) - 1) : 0;
     const p = slot(pIdx);
     car.placeAt(p.t, p.lat);
+    me.gridIndex = pIdx;
+    gridBumpers = remoteBumpers.slice();
+    gridBumpers[pIdx] = o.gridPlayerFront;
     let k = humanSlots;
     for (const b of bots) {
       while (k === pIdx || k < humanSlots) k++;
+      b.gridIndex = k;
+      gridBumpers[k] = b.model.normalBounds.front;
       const s = slot(k++);
       b.car.placeAt(s.t, s.lat);
       b.car.trackInfo = track.nearest(b.car.pos);
@@ -148,6 +224,7 @@ export async function createRaceSystem(o) {
       b.marks.fill(NaN);
       b.nextMark = 0;
     }
+    gridPaint?.(gridBumpers);
     Object.assign(me, { finished: false, finishTime: null, bestLap: null, lapTimes: [], progress: p.t - 1, draft: 0 });
     for (const e of [me, ...bots]) Object.assign(e, { draft: 0, _pullSrc: null, _pullT: 0, slip: 0, slipSrc: null, slings: 0, tow: 0, towUsed: 0, towMax: 0, slingFx: false });
     for (const b of bots) b.car.draft = b.car.assistDraft = b.car.tow = b.car.slingT = 0;
@@ -370,6 +447,51 @@ export async function createRaceSystem(o) {
     }
     return out;
   }
+  const RF = NOSPIN && QS.get('rearfix') !== '0' ? CC.rearFix : null; // 2026-12-02 기본 켬 (&rearfix=0 = 예전)
+  const _rearDir = new THREE.Vector3(), _rearGap = new THREE.Vector3();
+  const rearPairs = RF ? new Map() : null;
+  let rearAudio;
+  function playRearBump(closing) {
+    if (settings.values.muted || globalThis.game?.paused) return;
+    const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
+    if (!Audio) return;
+    if (!rearAudio || rearAudio.state === 'closed') rearAudio = new Audio();
+    if (rearAudio.state !== 'running') return;
+    const t = rearAudio.currentTime;
+    const tone = rearAudio.createOscillator(), gain = rearAudio.createGain();
+    tone.type = 'triangle';
+    tone.frequency.setValueAtTime(135, t);
+    tone.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(RF.bumpVolume * Math.min(1, closing / 6), t + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    tone.connect(gain).connect(rearAudio.destination);
+    tone.start(t);
+    tone.stop(t + 0.16);
+  }
+
+  // 같은 방향으로 달리는 두 차의 범퍼끼리 넓게 겹칠 때만 앞차를 찾는다.
+  function rearLead(a, b, normal) {
+    if (!a.grounded || !b.grounded || a.up.y < 0.7 || b.up.y < 0.7 ||
+        a.speed < 0 || b.speed < 0 || a.fwd.dot(b.fwd) < RF.headingDot) return null;
+    _rearDir.set(a.fwd.x + b.fwd.x, 0, a.fwd.z + b.fwd.z).normalize();
+    const normalAlong = normal.dot(_rearDir);
+    if (Math.abs(normalAlong) < RF.normalDot) return null;
+    const along = _rearGap.subVectors(a.pos, b.pos).dot(_rearDir);
+    if (normalAlong * along <= 0) return null;
+    const ah = hitboxFor(a), bh = hitboxFor(b);
+    const reaches = along > 0 ? ah.back + bh.front : bh.back + ah.front;
+    if (Math.abs(along) < reaches * RF.bumperReach) return null;
+    const across = Math.abs(_rearGap.x * _rearDir.z - _rearGap.z * _rearDir.x);
+    const maxAcross = ah.half + bh.half - 2 * Math.min(ah.half, bh.half) * RF.overlap;
+    if (across > maxAcross) return null;
+    return along > 0 ? a : b;
+  }
+
+  function rearClosing(a, lead, va, vb) {
+    return (vb.dot(_rearDir) - va.dot(_rearDir)) * (lead === a ? 1 : -1);
+  }
+
   /** c가 받는 속도 변화 _n × j → 진행 방향은 speed, 옆은 cNudge. latOnly = 옆 성분만 (나란히·비스듬히 비빔: 앞 속도는 안 뺏김) */
   function kick(c, j, latOnly) {
     const f = flatDir(c, _fa);
@@ -399,6 +521,14 @@ export async function createRaceSystem(o) {
     if (bStatic) _vb.copy(b.fwd).multiplyScalar(b.speed || 0);
     else velN(b, _vb);
     const rel = _va.dot(_n) - _vb.dot(_n);
+    let rear = null, closing = 0;
+    if (RF && !bStatic && !sideHit && rel < 0) {
+      rear = rearLead(a, b, _n);
+      if (rear) {
+        closing = rearClosing(a, rear, _va, _vb);
+        if (closing < RF.minClosing) rear = null;
+      }
+    }
     // 들이받은 쪽이 더 많이 밀려남: 닿는 쪽으로 움직이던 몫(ca, cb)만큼 몫을 옮김 (contact.aggr, 0.5면 ±25%p)
     //   → 비스듬히 파고들면 파고든 차가 옆으로 미끄러지듯 밀려나고, 맞은 차는 살짝만 밀림 (예전엔 맞은 차가 길 밖까지 밀려났음)
     //   (앞뒤 방향 = 두 차 앞 방향의 평균 d. d 방향 속도는 빼고 봄 → 뒤에서 박는 경우는 거의 안 바뀜)
@@ -411,6 +541,12 @@ export async function createRaceSystem(o) {
       const ca = Math.max(0, -(_va.x * _n.x + _va.z * _n.z - (_va.x * dx + _va.z * dz) * nd));
       const cb = Math.max(0, _vb.x * _n.x + _vb.z * _n.z - (_vb.x * dx + _vb.z * dz) * nd);
       if (ca + cb > 0.5) share = Math.min(0.9, Math.max(0.1, share + (ca / (ca + cb) - 0.5) * (CC.aggr ?? 0.5)));
+    }
+    if (rear) {
+      let partners = rearPairs.get(a);
+      if (!partners) rearPairs.set(a, partners = new Set());
+      partners.add(b);
+      share = rear === a ? RF.leadShare : 1 - RF.leadShare;
     }
     // 2 cm 여유: 거의 같은 면에 매 스텝 재진입하며 밀림·마찰을 반복하지 않게 한다.
     const separate = depth + (CC.separationGap ?? 0.02);
@@ -443,18 +579,26 @@ export async function createRaceSystem(o) {
       }
       const latOnly = par && (sideHit || nf < 0.7);
       const jAll = -(1 + (latOnly ? CC.rest ?? 0.15 : CC.restRear ?? 0)) * rel;
-      kick(a, jAll * share, latOnly);
-      if (!bStatic) kick(b, -jAll * (1 - share), latOnly);
-      if (rel < -6) {
+      kick(a, jAll * share, latOnly || !!rear);
+      if (!bStatic) kick(b, -jAll * (1 - share), latOnly || !!rear);
+      if (rear) {
+        const hitter = rear === a ? b : a;
+        const rebound = Math.min(closing * RF.rebound, RF.maxRebound);
+        hitter.speed = Math.max(0, hitter.speed - closing - rebound);
+        hitter.moveDirTo(hitter.vel).multiplyScalar(hitter.speed);
+      }
+      if (rel < -6 || (rear && closing >= RF.bumpClosing)) {
         // 흔들림·소리는 0.4초에 한 번만 (계속 비비면 스텝마다 울렸음)
         if (!(a._bumpT > a.simT - 0.4)) {
-          stats.hard++;
+          if (rel < -6) stats.hard++;
           a.events.push('bump');
           a._bumpT = a.simT;
+          if (rear && a === car) playRearBump(closing);
         }
         if (!bStatic && !(b._bumpT > b.simT - 0.4)) {
           b.events.push('bump');
           b._bumpT = b.simT;
+          if (rear && b === car) playRearBump(closing);
         }
       }
     }
@@ -790,6 +934,7 @@ export async function createRaceSystem(o) {
       for (const b of bots) if (!b.finished) stepBodies.push(b.car);
     }
     const bodies = stepBodies;
+    rearPairs?.clear();
     for(const c of bodies)c._hitboxPeers=bodies;
     for (const e of opponents.entries) if (e.remote && e.target) {
       e.view.look=e.look;e.view._hitboxPeers=bodies;
@@ -813,7 +958,14 @@ export async function createRaceSystem(o) {
         if(a.pos.distanceToSquared(b.pos)>(contactRadius(a)+contactRadius(b))**2)return;
         const h=obbOverlap(a,b);if(!h.hit||h.depth<.0001)return;
         remaining=Math.max(remaining,h.depth);
-        const amount=h.depth+.002,share=staticB?1:.5;
+        const amount=h.depth+.002;
+        let share=staticB?1:.5;
+        if (RF && !staticB) {
+          const lead = rearLead(a, b, h.normal);
+          if (lead && (rearPairs.get(a)?.has(b) || rearClosing(a, lead, velOf(a, _va), velOf(b, _vb)) >= RF.minClosing)) {
+            share = lead === a ? RF.leadShare : 1 - RF.leadShare;
+          }
+        }
         a._hitboxMoved=true;if(!staticB)b._hitboxMoved=true;
         a.pos.addScaledVector(h.normal,amount*share);
         if(!staticB)b.pos.addScaledVector(h.normal,-amount*(1-share));
@@ -1080,7 +1232,7 @@ export async function createRaceSystem(o) {
       return fastest;
     },
     active: () => bots.length > 0 || opponents.entries.length > 0, hasGrid: () => bots.length > 0 || gridTotal != null,
-    placeGrid, step, update, standings, hudInfo, results, playerFinished, playerLap, dots, gapText, fmtTime,
+    placeGrid, gridSlot: slot, alignRemoteGridFront, get playerGridIndex() { return me.gridIndex; }, step, update, standings, hudInfo, results, playerFinished, playerLap, dots, gapText, fmtTime,
     /** 온라인: 내 그리드 칸 (0 = 맨 앞)과 전체 수 */
     setGrid(index, total, humans = 0) {
       mySlot = index;

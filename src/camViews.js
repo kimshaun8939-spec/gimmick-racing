@@ -8,6 +8,7 @@
 //   - 리플레이·그리드 소개·결과 화면·튜토리얼 시범·테스트 카메라(cameraOverride)에서는 늘 '기본' 모습 (레이어 모두 보임)
 //   - 설정 camView (settings.js)에 저장
 import * as THREE from 'three';
+import { legacyCockpitEye } from './carBody_cockpit.js';
 
 /** 시점 목록 (순서 = V 키 순서)
  *  back·up·look·lookUp: 추격 카메라 거리 배율 / fov: 기본 시야에 더하는 각도 / fovSpeed: 빠를 때 넓어지는 정도 배율
@@ -17,7 +18,7 @@ export const CAM_VIEWS = [
   { id: 'near', name: '가까운 추격', icon: '🎥', back: 0.78, up: 0.9, look: 0.9, lookUp: 0.92, fov: 2 },
   { id: 'far', name: '먼 추격', icon: '🎥', back: 1.6, up: 1.55, look: 1.3, lookUp: 1.2, fov: -5, fovSpeed: 0.9 },
   { id: 'bonnet', name: '보닛', icon: '🏎️', fp: true, fov: -3, fovSpeed: 0.75, shake: 0.45, buzz: 0.7 },
-  { id: 'cockpit', name: '운전석', icon: '🧑‍✈️', fp: true, fov: 0, fovSpeed: 0.6, shake: 0.35, buzz: 0.5 },
+  { id: 'cockpit', name: '운전석', icon: '🧑‍✈️', fp: true, fovSpeed: 0.24, shake: 0.28, buzz: 0.2 },
 ];
 const BY = Object.fromEntries(CAM_VIEWS.map((v) => [v.id, v]));
 const LAYER = { all: 5, noCock: 6, noBon: 7, none: 8 };
@@ -50,11 +51,27 @@ function subsetGeo(g, tris) {
   return out;
 }
 
+// 앞유리 밑을 가로지르는 긴 외판 삼각형에서 운전석에 보여 줄 앞쪽만 뽑는다.
+function noseGeometry(source, cuts) {
+  const out = new THREE.BufferGeometry();
+  for (const [name, attribute] of Object.entries(source.attributes)) {
+    const data = new Float32Array(cuts.length * attribute.itemSize);
+    for (const [index, [a,b,t]] of cuts.entries()) for (let c = 0; c < attribute.itemSize; c++) {
+      data[index * attribute.itemSize + c] = lerp(attribute.getComponent(a,c),attribute.getComponent(b,c),t);
+    }
+    out.setAttribute(name, new THREE.BufferAttribute(data, attribute.itemSize));
+  }
+  out.computeBoundingSphere();
+  return out;
+}
+
 /**
  * @param o { camera, model(내 차 모델), car, sun(그림자 빛), cfg: () => CAM (main.js 속도감 카메라 값) }
  */
 export function createCamViews(o) {
   const { camera, model, car } = o;
+  const cockpit = model.fp?.cockpit;
+  cockpit?.drawInstruments(car, 0, o.unit);
   const eyeC = new THREE.Vector3(0, 1.0, -0.2); // 운전석 눈 (차 기준: x 왼쪽+, y 위, z 앞)
   const eyeB = new THREE.Vector3(0, 0.85, 1.2); // 보닛 카메라
   let bonnetLookDown = 0.7;
@@ -65,16 +82,17 @@ export function createCamViews(o) {
     const root = model.root;
     root.updateMatrixWorld(true);
     const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
-    const A = model.fp && model.fp.A;
-    const h = (A && A.helmet) || [0, 0.93, -0.3];
-    if (model.fp?.eye) eyeC.copy(model.fp.eye);
-    else eyeC.set(h[0], h[1] + 0.1, h[2] + 0.22); // 헬멧 가운데보다 조금 위·앞 (눈)
+    const legacyEye = legacyCockpitEye(model.fp.A, model.look.style);
+    eyeC.copy(cockpit?.eye || legacyEye);
     const list = [];
     const v = new THREE.Vector3(), m4 = new THREE.Matrix4();
     root.traverse((m) => {
       if (!m.isMesh || !m.geometry || !m.geometry.attributes.position || m.userData.fpInterior) return;
-      let vis = true;
-      for (let q = m; q && q !== root; q = q.parent) if (!q.visible) vis = false;
+      let vis = true, covered = false;
+      for (let q = m; q && q !== root; q = q.parent) {
+        if (!q.visible) vis = false;
+        if (q === model.fp.helmet || q.userData.fpCockpitCovered) covered = true;
+      }
       const mats = Array.isArray(m.material) ? m.material : [m.material];
       const fx = mats.some((x) => x && x.transparent && (x.blending === THREE.AdditiveBlending || x.opacity < 0.5 || !x.depthWrite));
       m4.multiplyMatrices(inv, m.matrixWorld);
@@ -87,7 +105,7 @@ export function createCamViews(o) {
         box.expandByPoint(v);
         pts.push(v.x, v.y, v.z);
       }
-      list.push({ m, vis, fx, box, pts });
+      list.push({ m, vis, fx, box, pts, covered });
     });
     // 지붕 있는 차: 눈 앞 대시보드·보닛 끝(카울)이 높으면 눈을 그 위 16 cm로 (낮으면 보닛이 화면 절반을 가림)
     let cowl = -Infinity;
@@ -100,26 +118,25 @@ export function createCamViews(o) {
       }
     }
     info.cowl = isFinite(cowl) ? +cowl.toFixed(2) : null;
-    if (!model.fp?.eye && isFinite(cowl)) eyeC.y = Math.max(eyeC.y, Math.min(cowl + 0.16, h[1] + 0.3));
     // 보닛 카메라 기본 자리: 운전석과 앞끝 사이 가운데쯤, 그 자리 차체 꼭대기 + 22 cm
     // 앞끝은 실제 꼭짓점으로 따로 재야 짧은 밴에 가짜 1.5 m 노즈가 생기지 않음.
     let frontZ = -Infinity;
     for (const it of list) if (it.vis && !it.fx) for (let i = 0; i < it.pts.length; i += 3) if (Math.abs(it.pts[i]) < 1.2 && it.pts[i + 2] > frontZ) frontZ = it.pts[i + 2];
-    if (!isFinite(frontZ)) frontZ = eyeC.z + 1.5;
-    const noseLength = Math.max(0, frontZ - eyeC.z);
+    if (!isFinite(frontZ)) frontZ = legacyEye.z + 1.5;
+    const noseLength = Math.max(0, frontZ - legacyEye.z);
     const shortNose = 1 - smoothK(noseLength, 1.6, 2.3);
     // 긴 차의 기존 자리는 유지. 짧은 차는 실제 앞끝을 써서 지붕/코가 눈앞에 남도록 뒤로.
-    const zb = eyeC.z + 0.5 * Math.max(1.5, noseLength);
+    const zb = legacyEye.z + 0.5 * Math.max(1.5, noseLength);
     let hoodY = -Infinity;
     for (const it of list) {
       if (!it.vis || it.fx) continue;
       const p = it.pts;
       for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i]) < 0.5 && Math.abs(p[i + 2] - zb) < 0.4 && p[i + 1] > hoodY) hoodY = p[i + 1];
     }
-    if (!isFinite(hoodY)) hoodY = eyeC.y - 0.35;
+    if (!isFinite(hoodY)) hoodY = legacyEye.y - 0.35;
     eyeB.set(0, hoodY + 0.22, zb);
     if (shortNose > 0) {
-      eyeB.z = eyeC.z + 0.5 * noseLength - 0.45 * shortNose;
+      eyeB.z = legacyEye.z + 0.5 * noseLength - 0.45 * shortNose;
       eyeB.y += 0.03 * shortNose;
       // 뒤로 옮긴 자리의 지붕·핸들·짐 위로 여유 확보 (차 기준 18 cm 반경, 위로 22 cm).
       // 꼭짓점만 재면 큰 지붕 판의 가운데를 놓칠 수 있으므로 실제 면에 아래로 레이를 쏨.
@@ -148,25 +165,45 @@ export function createCamViews(o) {
     //   한 부품 안에서 갈리면(F1 몸통 = 낮은 노즈 + 높은 운전석 테두리) 가리는 삼각형만 떼어 자식 메시로 만들어 다른 레이어에
     const CLASS_LAYER = [LAYER.all, LAYER.noCock, LAYER.noBon, LAYER.none];
     const blocks = (x, y, z, e, top, back, r) => (y > e.y - top && z > e.z - back) || (x - e.x) ** 2 + (y - e.y) ** 2 + (z - e.z) ** 2 < r * r;
-    const cockBlock = (x,y,z) => blocks(x,y,z,eyeC,.23,.25,.32) || (z > eyeC.z-.4 && z < eyeC.z+.9 && y > eyeC.y-.47);
-    const triClass = (p, a, b, c) => {
-      let hc = false, hb = false;
+    const cockBlock = (x,y,z) => blocks(x,y,z,legacyEye,.23,.25,.32) ||
+      (z > legacyEye.z-.4 && z < legacyEye.z+.9 && y > legacyEye.y-.47);
+    const triClass = (p, a, b, c, covered, floor, behindCowl) => {
+      let hc = covered, hb = false;
       for (const i of [a, b, c]) {
         const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2];
-        if (!hc && cockBlock(x,y,z)) hc = true;
+        if (!hc && behindCowl === null && cockBlock(x,y,z)) hc = true;
         if (!hb && blocks(x, y, z, eyeB, 0.04, 0.1, 0.18)) hb = true;
       }
-      return (hc ? 1 : 0) + (hb ? 2 : 0);
+      // 차체 바닥의 긴 삼각형은 꼭짓점이 운전실 앞뒤로 멀리 떨어져 있을 수 있다.
+      if (!hc && floor && behindCowl === null) {
+        const zs = a * 3 + 2, zt = b * 3 + 2, zu = c * 3 + 2;
+        const highest = Math.max(p[zs-1], p[zt-1], p[zu-1]);
+        hc = highest > eyeC.y - .40 && Math.min(p[zs], p[zt], p[zu]) < eyeC.z + .58 &&
+          Math.max(p[zs], p[zt], p[zu]) > eyeC.z - .23;
+      }
+      return ((behindCowl ?? hc) ? 1 : 0) + (hb ? 2 : 0);
     };
     info.split = 0;
     for (const it of list) {
       const m = it.m, g = m.geometry;
+      const { min, max } = it.box;
+      // 운전실을 가리는 면을 떼어 낼 때 아래쪽 보닛과 펜더는 함께 잘리지 않게 한다.
+      const lowNose = cockpit?.noseRoom != null && !it.covered && it.vis && m.parent === model.fp.body &&
+        !m.userData.dynamic && max.y <= eyeC.y - cockpit.noseRoom &&
+        min.z < cockpit.cowlZ && max.z > cockpit.cowlZ &&
+        max.x - min.x >= .26 && max.z - min.z >= .30;
+      // 운전실 바깥에 있는 별도 앞 펜더는 바퀴를 덮는 면을 통째로 살린다.
+      const outsideCabin = lowNose && cockpit.keepSidePods && (min.x > .33 || max.x < -.33) &&
+        min.z > eyeC.z + .35;
+      const floor = cockpit?.cutFloor && max.z - min.z > 2.8 && max.x - min.x > 1.2 &&
+        min.z < eyeC.z - .55 && min.y < eyeC.y - .62 && max.y < eyeC.y - .14;
       info.meshes++;
       let cls = null;
       if (it.fx || m.userData.accelMoving) cls = 3; // 전개 뒤 눈앞으로 올라오는 부품은 양쪽 1인칭에서 숨김
       else if (Array.isArray(m.material) || (g.groups && g.groups.length) || g.morphAttributes.position || Object.values(g.attributes).some((a) => a.isInterleavedBufferAttribute)) {
         const b = it.box; // 통째로만
-        cls = (b.max.y > eyeC.y - 0.1 && b.max.z > eyeC.z - 0.15 ? 1 : 0) + (b.max.y > eyeB.y - 0.04 && b.max.z > eyeB.z - 0.1 ? 2 : 0);
+        cls = (it.covered || (b.max.y > legacyEye.y - 0.1 && b.max.z > legacyEye.z - 0.15) ? 1 : 0) +
+          (b.max.y > eyeB.y - 0.04 && b.max.z > eyeB.z - 0.1 ? 2 : 0);
       }
       if (cls != null) {
         m.layers.set(CLASS_LAYER[cls]);
@@ -181,9 +218,39 @@ export function createCamViews(o) {
       }
       const idx = g.index, triN = idx ? idx.count / 3 : n / 3;
       const tris = [[], [], [], []];
+      const cuts = [];
       for (let t = 0; t < triN; t++) {
         const a = idx ? idx.getX(t * 3) : t * 3, b = idx ? idx.getX(t * 3 + 1) : t * 3 + 1, c = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
-        tris[triClass(P, a, b, c)].push(t);
+        let behindCowl = null;
+        if (outsideCabin) behindCowl = false;
+        else if (lowNose) {
+          const z = [P[a*3+2],P[b*3+2],P[c*3+2]];
+          const seam = cockpit.cowlZ;
+          behindCowl = z.some(value => value < seam);
+          if (behindCowl && z.some(value => value >= seam)) {
+            const vertices = [a,b,c], front = [];
+            for (let i = 0; i < 3; i++) {
+              const j = (i+1) % 3;
+              if (z[i] >= seam) front.push([vertices[i],vertices[i],0]);
+              if ((z[i] >= seam) !== (z[j] >= seam)) {
+                front.push([vertices[i],vertices[j],(seam-z[i])/(z[j]-z[i])]);
+              }
+            }
+            for (let i = 1; i < front.length-1; i++) cuts.push(front[0],front[i],front[i+1]);
+          }
+        }
+        tris[triClass(P, a, b, c, it.covered, floor, behindCowl)].push(t);
+      }
+      if (cuts.length) {
+        const nose = new THREE.Mesh(noseGeometry(g,cuts),m.material);
+        nose.position.copy(m.position);
+        nose.quaternion.copy(m.quaternion);
+        nose.scale.copy(m.scale);
+        nose.receiveShadow = m.receiveShadow;
+        nose.renderOrder = m.renderOrder;
+        nose.layers.set(9);
+        nose.userData.fpInterior = true;
+        m.parent.add(nose);
       }
       const used = [0, 1, 2, 3].filter((k) => tris[k].length);
       if (used.length <= 1) {
@@ -227,7 +294,25 @@ export function createCamViews(o) {
   const pA = { pos: new THREE.Vector3(), look: new THREE.Vector3(), up: new THREE.Vector3() };
   const pB = { pos: new THREE.Vector3(), look: new THREE.Vector3(), up: new THREE.Vector3() };
   const _q = new THREE.Quaternion(), _f = new THREE.Vector3(), _u = new THREE.Vector3(), _e = new THREE.Vector3();
+  const head = { side: 0, fore: 0, roll: 0, peek: 0, bump: 0, phase: 0 };
+  const clamp = THREE.MathUtils.clamp;
   let buzzT = 0;
+
+  function moveHead(dt, shake, active) {
+    const ground = active && car.grounded && !car.flying && car.mode !== 'boat';
+    const lat = ground ? clamp((car.latG || 0) / 18, -1, 1) : 0;
+    const lon = ground ? clamp((car.lonG || 0) / 15, -1, 1) : 0;
+    const speed = Math.abs(car.forwardSpeed || 0);
+    const steer = ground && speed > 3 ? (car.steerIn || 0) * .10 + (car.yawRate || 0) * .075 : 0;
+    const motion = cockpit?.headMotion ?? 1;
+    const k = 1 - Math.exp(-dt * 7);
+    head.side = lerp(head.side, .035 * lat * shake, k);
+    head.fore = lerp(head.fore, -.046 * lon * shake, k);
+    head.roll = lerp(head.roll, .058 * lat * shake * motion, k);
+    head.peek = lerp(head.peek, clamp(steer, -.12, .12) * motion, 1 - Math.exp(-dt * 5));
+    head.bump = lerp(head.bump, ground ? (.009 * (car.kerbK || 0) + .003 * (car.offK || 0)) * shake : 0, k);
+    head.phase = (head.phase + Math.min(32, speed * 2.5) * dt) % 1;
+  }
 
   function setMask(hide) {
     camera.layers.mask = ((camera.layers.mask | CAR_BITS) & ~hide) & ~COCKPIT_BIT;
@@ -237,13 +322,22 @@ export function createCamViews(o) {
   function fpPose(id, p) {
     const r = model.root;
     _q.copy(r.quaternion);
-    _e.copy(id === 'cockpit' ? eyeC : eyeB);
-    if (model.fp && model.fp.body) _e.y += model.fp.body.position.y; // 변신할 때 차체가 들썩이면 같이
+    const driving = id === 'cockpit';
+    _e.copy(driving ? eyeC : eyeB);
+    const body = model.fp?.body;
+    if (driving) {
+      _e.x += head.side;
+      _e.y += (cockpit?.lift || 0) + Math.sin(head.phase * 2 * Math.PI) * head.bump;
+      _e.z += head.fore;
+      if (body) _e.applyQuaternion(body.quaternion);
+    }
+    if (body) _e.y += body.position.y;
     p.pos.copy(_e).applyQuaternion(_q).add(r.position);
-    _f.set(0, 0, 1).applyQuaternion(_q);
+    _f.set(driving ? -Math.sin(head.peek) : 0, driving ? -(cockpit?.lookDown ?? .073) : 0, driving ? Math.cos(head.peek) : 1).applyQuaternion(_q);
     _u.set(0, 1, 0).applyQuaternion(_q);
-    p.up.copy(_u);
-    p.look.copy(p.pos).addScaledVector(_f, 20).addScaledVector(_u, id === 'cockpit' ? -0.9 : -bonnetLookDown);
+    p.up.set(driving ? Math.sin(head.roll) : 0, driving ? Math.cos(head.roll) : 1, 0).applyQuaternion(_q);
+    p.look.copy(p.pos).addScaledVector(_f, 20);
+    if (!driving) p.look.addScaledVector(_u, -bonnetLookDown);
   }
   function famTarget() {
     return BY[eff].fp ? BY.chase : BY[eff];
@@ -297,6 +391,7 @@ export function createCamViews(o) {
       prev = eff;
       t = BLEND;
       snapDist();
+      head.side = head.fore = head.roll = head.peek = head.bump = 0;
     },
     /** 리플레이·그리드 소개 등: 기본 모습으로, 내 차 부품 모두 보이게 */
     neutral() {
@@ -321,6 +416,10 @@ export function createCamViews(o) {
       t = Math.min(BLEND, t + dt);
       const e = smooth(t / BLEND);
       const P = BY[prev], C = BY[eff];
+      const useCockpit = eff === 'cockpit';
+      const cockpitFov = cockpit?.fov ?? -5;
+      if (useCockpit || prev === 'cockpit') moveHead(dt, ctx.shake ?? 1, useCockpit && !ctx.lock);
+      if (useCockpit) cockpit?.drawInstruments(car, dt, ctx.unit);
       // 추격 거리 배율 (기본·가까이·멀리끼리는 이것만 부드럽게 바뀜)
       const f = famTarget(), k = 1 - Math.exp(-6 * dt);
       dist.back = lerp(dist.back, (f.back ?? 1) * carScale, k);
@@ -328,7 +427,7 @@ export function createCamViews(o) {
       dist.look = lerp(dist.look, f.look ?? 1, k);
       dist.lookUp = lerp(dist.lookUp, f.lookUp ?? 1, k);
       // 시야·흔들림 값 섞기
-      out.fovAdd = lerp(P.fov ?? 0, C.fov ?? 0, e);
+      out.fovAdd = lerp(prev === 'cockpit' ? cockpitFov : P.fov ?? 0, useCockpit ? cockpitFov : C.fov ?? 0, e);
       out.fovSpeedK = lerp(P.fovSpeed ?? 1, C.fovSpeed ?? 1, e);
       out.shakeMul = lerp(P.shake ?? 1, C.shake ?? 1, e);
       const fpk = lerp(P.fp ? 1 : 0, C.fp ? 1 : 0, e);

@@ -61,14 +61,16 @@ export function buildTruck({ add, body, M, look }) {
     deco(dark, 0.012, 0.56, 0.014, side * 0.89, y0 + 0.34, -0.5);
     deco(pickup ? chrome : dark, 0.025, 0.03, 0.14, side * 0.895, y0 + 0.52, -0.3);
     // 백미러 (다리 + 거울)
-    T([side * 0.86, y0 + 0.72, 0.6], [side * 1.0, y0 + 0.8, 0.6], 0.016, pickup ? chrome : carbon);
+    T([side * 0.86, y0 + 0.72, 0.6], [side * 1.0, y0 + 0.8, 0.6], 0.016, pickup ? chrome : carbon).userData.fpCockpitCovered = true;
     if (pickup) {
-      add(new THREE.CylinderGeometry(0.08, 0.08, 0.03, 14).rotateX(Math.PI / 2), chrome, side * 1.04, y0 + 0.82, 0.6);
+      add(new THREE.CylinderGeometry(0.08, 0.08, 0.03, 14).rotateX(Math.PI / 2), chrome, side * 1.04, y0 + 0.82, 0.6).userData.fpCockpitCovered = true;
     } else {
-      box(carbon, 0.14, 0.16, 0.06, side * 1.05, y0 + 0.82, 0.6);
+      box(carbon, 0.14, 0.16, 0.06, side * 1.05, y0 + 0.82, 0.6).userData.fpCockpitCovered = true;
     }
     // 와이퍼
-    T([side * 0.3 - 0.25, y0 + 0.68, 0.71], [side * 0.3 + 0.1, y0 + 0.86, 0.6], 0.012, dark).castShadow = false;
+    const wiper = T([side * 0.3 - 0.25, y0 + 0.68, 0.71], [side * 0.3 + 0.1, y0 + 0.86, 0.6], 0.012, dark);
+    wiper.castShadow = false;
+    wiper.userData.fpCockpitCovered = true;
   }
   // ---------------- 짐칸: 바닥 + 양옆 벽(윗테) + 뒷문
   box(pickup ? dark : carbon, 1.72, 0.05, 1.85, 0, y0 + 0.2, -1.62);
@@ -225,7 +227,9 @@ export function buildTruck({ add, body, M, look }) {
       box(chrome, 0.2, 0.035, 1.3, side * 0.99, y0 - 0.02, 0.08);
       deco(dark, 0.14, 0.012, 1.2, side * 0.99, y0 + 0.002, 0.08);
       // 펜더 위 작은 깜빡이
-      add(new THREE.SphereGeometry(0.04, 8, 6), lampYellow, side * wx, 2 * r + 0.19, 1.95).castShadow = false;
+      const marker = add(new THREE.SphereGeometry(0.04, 8, 6), lampYellow, side * wx, 2 * r + 0.19, 1.95);
+      marker.castShadow = false;
+      marker.userData.fpCockpitCovered = true;
       // 보닛 옆 통풍 줄 3개
       for (let i = 0; i < 3; i++) deco(chrome, 0.012, 0.02, 0.34, side * 0.885, y0 + 0.4 + i * 0.05, 1.2);
     }

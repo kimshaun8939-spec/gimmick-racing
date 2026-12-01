@@ -28,7 +28,7 @@ import { createPauseMenu } from './pauseMenu.js';
 import { records, fmtTime } from './records.js';
 import { recKey } from './mapVer.js';
 import { loadMaps, loadRoster, setLast, raceUrl, homeUrl } from './gameData.js';
-import { createOpponents, lookColor } from './opponents.js';
+import { createOpponents, lookColor, syncGridModel } from './opponents.js';
 import { createRaceSystem } from './raceSystem.js';
 import { createGhost } from './ghost.js';
 import { createSectors } from './sectors.js';
@@ -59,6 +59,8 @@ async function loadJSON(url) {
 // 새 맵 3개 (2026-11-10 밤샘 작업): neon 네온 시티 / moon 달 중력 기지 / jungle 정글 유적 (차원 이동)
 const MAPS = { starter: 'data/starter.json', glacier: 'data/glacier.json', sea: 'data/sea.json', jungle: 'data/jungle.json', neon: 'data/neon.json', quarry: 'data/quarry.json', mirage: 'data/mirage.json', foundry: 'data/foundry.json', moon: 'data/moon.json', gp: 'data/grandprix.json', volcano: 'data/volcano.json' };
 const MAP_ORDER = Object.keys(MAPS);
+// 새 맵 만드는 중 시험용 (2026-12-01): ?map=<id>&devmap=<id> 이면 data/<id>.json을 등록 없이 불러옴 (홈·시즌 목록에는 안 나옴)
+{ const dv = new URLSearchParams(location.search).get('devmap'); if (dv && /^[a-z0-9]+$/.test(dv) && !MAPS[dv]) MAPS[dv] = 'data/' + dv + '.json'; }
 const params = new URLSearchParams(location.search);
 const mapParam = params.get('map');
 // 레이스 방식: ?mode=race (AI 봇과 레이스) / ?mode=time (혼자 타임 어택 + 고스트) / 없음 = 예전처럼 혼자 달리기 (테스트가 그대로 돌게)
@@ -303,9 +305,9 @@ if (params.get('nearestindex') !== '0' && ['starter', 'gp', 'sea', 'neon', 'moon
 
 // 차는 땅 찾기 레이를 삼각형 격자로 빠르게 하는 트랙을 씀 (fastTrack.js, 결과는 원래와 똑같음. ?fastray=0 이면 원래 방식)
 const car = new Car(carCfg, params.get('fastray') === '0' ? track : fastTrack(track));
-const model = createCarModel(carCfg.look || '#e8463a'); // 차마다 모양·색 (carRoster.js의 look)
+const model = createCarModel(carCfg.look || '#e8463a', { cockpit: true }); // 내 차에만 실내를 붙임
 // 시점 바꾸기 (camViews.js): 1인칭에서 앞을 가리는 내 차 부품을 레이어로 나눠 둠 → 꼭 batchLocal 전에
-const camViews = createCamViews({ camera, model, car, sun, cfg: () => CAM });
+const camViews = createCamViews({ camera, model, car, sun, cfg: () => CAM, unit: settings.values.unit });
 const modelBatch = params.get('batch') === '0' ? null : batchLocal(model.root, { pbr: params.get('pbr') !== '0' }); // 차 부품 묶어 그리기 (움직이는 부품은 스스로 풂). pbr = 거칠기·금속·빛까지 구워 더 크게 묶음 (렉 줄이기 2, ?pbr=0 이면 끔)
 scene.add(model.root);
 const offroadFx = createOffroadFx(scene);
@@ -358,10 +360,11 @@ const hud = createHud(track);
 // --- 챔피언십 (?champ=1): 시즌 내내 같은 봇 (championship.js) ---
 const CHAMP = MODE === 'race' && !ITEM && !ONLINE && !FREE && params.get('champ') ? champRace(mapName) : null;
 // --- 상대 차·레이스 진행·고스트·구간 기록 ---
-const opponents = createOpponents(scene); // 봇 + 온라인 상대 (game.opponents)
+const opponents = createOpponents(scene, gridDisplayView); // 봇 + 온라인 상대 (game.opponents)
 performance.mark('load:hud');
 const raceSys = await createRaceSystem({
   track, car, scenery, opponents, laps: trackData.laps, carId, carName, color: lookColor(carCfg.look),
+  gridPlayerFront: model.normalBounds.front,
   botCount: FREE ? 0 : ONLINE ? parseInt(params.get('bots'), 10) || 0 : CHAMP ? CHAMP.state.bots : MODE === 'race' ? settings.values.bots ?? 5 : 0,
   botLevel: (ONLINE && params.get('botLevel')) || (CHAMP && CHAMP.state.level) || settings.values.botLevel || 'normal',
   seed: ONLINE ? params.get('room') : CHAMP ? 'champ' + CHAMP.state.seed : null,
@@ -484,12 +487,165 @@ function resetRace() {
   hud.hideResults();
   snapCamera();
   startIntro();
+  resetGridRoll();
 }
 
 // --- 출발 그리드 소개: 불이 켜지기 전에 카메라가 그리드 앞에서부터 차들을 한 대씩 훑고 내 차 뒤로 돌아옴 ---
 //   봇 레이스에서 페이지를 처음 열었을 때만 (다시 시작 Enter에는 없음). 아무 키나 누르면 건너뜀. ?intro=0이면 끔
 const LEVEL_NAME = { easy: '쉬움', normal: '중간', hard: '어려움', master: '마스터' };
 const intro = { on: false, played: false, t: 0, dur: 0, keys: [], cards: [] };
+const launchCover = document.querySelector('#loading[data-lx]');
+const launchRig = launchCover?.querySelector('.lx-reduced') ? null : launchCover && window.__launchFx?.rig;
+const launchPose = launchRig ? new THREE.PerspectiveCamera(launchRig.fov) : null;
+const gridRig = window.__launchFx?.rig || { back: 8.4, height: 3.15, ahead: 4, aim: .8, fov: 50 };
+const gridDuration = 1.42;
+const gridRoll = { active: false, played: false, running: false, time: 0, pass: 0 };
+const gridViews = new WeakMap();
+const gridLook = new THREE.Vector3();
+function resetGridRoll() {
+  gridRoll.active = !FREE && raceSys.hasGrid() && !params.get('academy') && !params.get('tutorial')
+    && !matchMedia('(prefers-reduced-motion: reduce)').matches && !(ONLINE && gridRoll.played);
+  gridRoll.time = 0;
+  gridRoll.running = false;
+  gridRoll.pass++;
+  if (gridRoll.active) {
+    launchBlend = 0;
+    hud.startLights(-1);
+  }
+}
+
+function gridDisplayView(source, index, remotePacket, bumper) {
+  if (!gridRoll.active || race.phase !== 'countdown' || index == null && !remotePacket) return null;
+  let view = gridViews.get(source);
+  if (!view) {
+    view = Object.assign(Object.create(source), {
+      pos: source.pos.clone(), vel: source.vel.clone(), _hitboxState: null, grounded: true,
+    });
+    gridViews.set(source, view);
+  }
+  // 같은 줄에서도 조금씩 다른 순간에 브레이크를 놓아요.
+  const near = track.nearest(source.pos);
+  const remoteIndex = Math.round(((1 - near.t) * track.length - 9) / 8);
+  if (remotePacket && remoteIndex >= 0) raceSys.alignRemoteGridFront(remoteIndex, bumper);
+  const duration = index === raceSys.playerGridIndex && !remotePacket ? gridDuration : 1.20 + ((index ?? Math.max(0, remoteIndex)) % 4) * .07;
+  const u = Math.min(1, gridRoll.time / duration);
+  const remaining = 1 - u;
+  const distance = 7.25;
+  const back = distance * remaining ** 2;
+  view.gridPass = gridRoll.pass;
+  view.gridDistance = distance - back;
+  view.pos.copy(source.pos).addScaledVector(source.fwd, -back);
+  const surface = near.sample?.up;
+  if (surface && surface.y > .7) view.pos.y += back * source.fwd.dot(surface) / surface.y;
+  view.forwardSpeed = view.speed = 2 * distance * remaining / duration;
+  view.vel.copy(source.fwd).multiplyScalar(view.speed);
+  view.latG = 0;
+  view.lonG = -8 * Math.sin(Math.PI * THREE.MathUtils.smoothstep(u, .44, 1));
+  return view;
+}
+
+function drawGridCamera(view) {
+  if (camViews.effective !== 'chase') camViews.neutral();
+  const chaseFov = camera.fov;
+  const { back, height, ahead, aim, fov } = gridRig;
+  const rise = intro.on ? THREE.MathUtils.smoothstep(gridRoll.time, .35, gridDuration) : 0;
+  camera.position.copy(view.pos).addScaledVector(view.up, height + 10 * rise).addScaledVector(view.fwd, -back - 9 * rise);
+  camera.up.copy(view.up);
+  gridLook.copy(view.pos).addScaledVector(view.up, aim).addScaledVector(view.fwd, ahead + 14 * rise);
+  camera.lookAt(gridLook);
+  camera.fov = fov + 6 * rise;
+  if (!intro.on) {
+    // 소개 없이 시작하면 마지막에 기존 추격 카메라로 자연스럽게 붙여요.
+    const chase = THREE.MathUtils.smoothstep(gridRoll.time, .75, gridDuration);
+    camera.position.lerp(camPos, chase);
+    camera.up.lerp(camUp, chase).normalize();
+    gridLook.lerp(camLook, chase);
+    camera.lookAt(gridLook);
+    camera.fov = THREE.MathUtils.lerp(camera.fov, chaseFov, chase);
+  }
+  camera.updateProjectionMatrix();
+}
+
+function advanceGridRoll(dt) {
+  if (ONLINE) {
+    const net = window.game?.net;
+    if (!race.hold || !net?.started) return;
+    const hostNow = net.isHost ? performance.now() : net.link?.hostNow();
+    if (!Number.isFinite(hostNow)) return;
+    // 방장의 준비 시간에 맞춰 출발 신호가 시작되기 약 0.4초 전에 모두 멈춰요.
+    gridRoll.time = Math.max(gridRoll.time, Math.min(gridDuration, (hostNow - net.startAt) / 1000 + 1.82));
+  } else if (gridRoll.running) {
+    gridRoll.time = Math.min(gridDuration, gridRoll.time + Math.min(dt, .12));
+  }
+  gridRoll.running = true;
+  gridRoll.played = true;
+}
+
+function finishGridRoll() {
+  if (intro.on) {
+    const entry = { p: camera.position.clone(), l: gridLook.clone(), up: camera.up.clone(), fov: camera.fov, d: 0, card: null };
+    if (intro.skipped) {
+      intro.keys = [entry, { chase: true, d: .5, card: null }];
+      intro.t = 0;
+    } else {
+      intro.keys[0] = entry;
+      intro.keys[1].d = .65;
+    }
+    intro.dur = intro.keys.reduce((sum, k) => sum + k.d, 0);
+  }
+  gridRoll.active = false;
+}
+let launchBlend = 0;
+function drawLaunchScene(manual) {
+  // 차가 서 있고 카메라만 위로 올라가는 동안 첫 장면의 태양 그림자를 써요.
+  const shadow = sun.shadow;
+  if (manual || gridRoll.played || !launchRig || !intro.on || intro.t > intro.keys[1].d || !shadow.autoUpdate || !shadow.map) {
+    drawScene();
+    return;
+  }
+  shadow.autoUpdate = false;
+  try {
+    drawScene();
+  } finally {
+    shadow.autoUpdate = true;
+  }
+}
+function setLaunchCamera() {
+  const { back, height, ahead, aim, fov } = launchRig;
+  const { pos, up, fwd } = gridDisplayView(renderCar, raceSys.playerGridIndex) || renderCar;
+  const look = pos.clone().addScaledVector(up, aim).addScaledVector(fwd, ahead);
+  launchPose.position.copy(pos).addScaledVector(up, height).addScaledVector(fwd, -back);
+  launchPose.up.copy(up);
+  launchPose.lookAt(look);
+  applyLaunchPose();
+  if (gridRoll.active) return;
+  if (!intro.on) { launchBlend = .65; return; }
+  // 차 뒤에서 출발해서 출발선 간판 위로 올라간 뒤 그리드 앞쪽으로 이동해요.
+  const entry = { p: launchPose.position.clone(), l: look, up: up.clone(), fov, d: 0, card: null };
+  const rise = { p: pos.clone().addScaledVector(up, 25).addScaledVector(fwd, -11), l: look.clone(), d: .66, card: null };
+  const wide = intro.keys[0];
+  wide.d = .85;
+  intro.keys.unshift(entry, rise);
+  intro.dur += rise.d + wide.d;
+}
+function applyLaunchPose() {
+  camera.position.copy(launchPose.position);
+  camera.up.copy(launchPose.up);
+  camera.quaternion.copy(launchPose.quaternion);
+  camera.fov = launchPose.fov;
+  camera.updateProjectionMatrix();
+}
+function blendLaunchCamera(dt) {
+  if (!launchBlend) return false;
+  launchBlend = Math.max(0, launchBlend - dt);
+  const u = launchBlend / .65;
+  const k = u * u * (3 - 2 * u);
+  camera.position.lerp(launchPose.position, k);
+  camera.quaternion.slerp(launchPose.quaternion, k);
+  camera.fov += (launchPose.fov - camera.fov) * k;
+  camera.updateProjectionMatrix();
+  return true;
+}
 const _ka = new THREE.Vector3(), _kb = new THREE.Vector3(), _kla = new THREE.Vector3(), _klb = new THREE.Vector3();
 function startIntro() {
   intro.on = false;
@@ -507,7 +663,7 @@ function startIntro() {
     const c = e.view;
     const side = (e.lateral || 0) >= 0 ? 1 : -1;
     keys.push({
-      p: c.pos.clone().addScaledVector(c.fwd, 6.2).addScaledVector(c.right || c.fwd, side * 3.4).addScaledVector(c.up, 1.25),
+      p: c.pos.clone().addScaledVector(c.fwd, 6.2).addScaledVector(c.right || c.fwd, side * 3.4).addScaledVector(c.up, 2.4),
       l: c.pos.clone().addScaledVector(c.up, 0.6).addScaledVector(c.fwd, 0.3),
       d: i === 0 ? 1.1 : 0.62,
       card: { pos: i + 1, name: e.name, carName: e.carName, color: e.color, isPlayer: !!e.isPlayer },
@@ -517,16 +673,20 @@ function startIntro() {
   intro.keys = keys;
   intro.dur = keys.reduce((a, k) => a + k.d, 0);
   intro.t = 0;
+  intro.skipped = false;
   intro.on = true;
 }
 function skipIntro() {
-  if (intro.on) intro.t = Math.max(intro.t, intro.dur - 0.5);
+  if (intro.on) {
+    intro.skipped = true;
+    intro.t = Math.max(intro.t, intro.dur - 0.5);
+  }
 }
 window.addEventListener('keydown', skipIntro);
 window.addEventListener('pointerdown', skipIntro);
 // wheelout (2026-11-24, 사용자 "바퀴가 굴러가는데 경기 화면으로 넘어감"): 화면 전환 바퀴(#loading)가 아직 화면에 있으면
 //   출발 신호·그리드 소개를 기다림 (바퀴가 끝나고 지워지면 시작). game.tick(manual) 테스트는 안 기다림, 바퀴가 이상하게 남아도 4초 뒤엔 안 기다림. &lsout=0 = 예전
-const WHEEL_WAIT = params.get('lsout') !== '0';
+const WHEEL_WAIT = params.get('lsout') !== '0' || !!document.getElementById('loading')?.dataset.lx;
 let wheelOutAt = 0;
 function wheelOnScreen(manual) {
   if (!WHEEL_WAIT || manual) return false;
@@ -551,11 +711,13 @@ function applyIntro(dt) {
   const pa = a.chase ? camPos : a.p, la = a.chase ? camLook : a.l;
   const pb = b.chase ? camPos : b.p, lb = b.chase ? camLook : b.l;
   _ka.lerpVectors(pa, pb, e);
+  if (a.card && b.card) _ka.y += Math.sin(Math.PI * e) * 1.1;
   _kla.lerpVectors(la, lb, e);
   camera.position.copy(_ka);
-  camera.up.set(0, 1, 0).lerp(camUp, b.chase ? e : 0).normalize();
+  camera.up.copy(a.up || THREE.Object3D.DEFAULT_UP).lerp(b.chase ? camUp : THREE.Object3D.DEFAULT_UP, e).normalize();
   camera.lookAt(_kla);
-  camera.fov = 60 + (b.chase ? (camera.fov - 60) * e : 0);
+  const fovA = a.fov ?? 60, fovB = b.chase ? camera.fov : b.fov ?? 60;
+  camera.fov = THREE.MathUtils.lerp(fovA, fovB, e);
   camera.updateProjectionMatrix();
   const card = (e < 0.5 ? a.card : b.card) || null;
   hud.intro({
@@ -993,7 +1155,7 @@ function updateCamera(dt) {
   camera.updateProjectionMatrix();
   // 시점 (camViews.js): 보닛·운전석이면 카메라를 차에 붙임. 그리드 소개·결과 화면·튜토리얼 시범·테스트 카메라에서는 기본 시점
   const tut = window.game && window.game.tutorial;
-  camViews.apply(dt, { lock: intro.on || race.phase === 'finished' || !!(window.game && window.game.cameraOverride) || !!(tut && tut.phase === 'demo'), chaseLook: _camOutLook });
+  camViews.apply(dt, { lock: intro.on || race.phase === 'finished' || !!(window.game && window.game.cameraOverride) || !!(tut && tut.phase === 'demo'), chaseLook: _camOutLook, shake: shakeK, unit: settings.values.unit });
 
   // 그림자가 차 주변에 생기도록 태양도 따라감
   sun.position.copy(car.pos).add(SUN_OFFSET);
@@ -1487,35 +1649,36 @@ const batcher = (() => {
 // 다운로드는 위에서 시작하고, 고스트 모델까지 준비한 뒤 셰이더를 만들어요.
 await friendGhostReady;
 resetRace();
+if (launchRig) {
+  camViews.neutral();
+  car.trackInfo = track.nearest(car.pos); // 터널 아래 첫 화면부터 출발 지점의 주행선을 그려요.
+  const gridView = gridDisplayView(renderCar, raceSys.playerGridIndex);
+  if (gridView) syncGridModel(model, gridView, 1, 0);
+  else model.sync(renderCar, 1, 0);
+  sun.position.copy(car.pos).add(SUN_OFFSET);
+  sun.target.position.copy(car.pos);
+  setLaunchCamera();
+}
 // 미리 데우기 (렉 줄이기 2): 불러오는 화면 동안 모든 셰이더·모양을 그래픽카드에 올려 둠 → 처음 보이는 순간 멈칫하지 않음 (prewarm.js, ?prewarm=0 이면 끔)
 // 반사 지도처럼 첫 animate에서 만들던 자원도 로딩 화면에서 먼저 준비.
 if (scenery.prepare) await scenery.prepare(renderer);
 if (params.get('prewarm') !== '0') {
   try {
+    // 소개가 없는 터널은 바로 뒤의 첫 장면에서 후처리도 같이 준비해요.
     window.__prewarm = await prewarm(renderer, scene, camera, [], { shadowLight: settings.values.quality === 'auto' ? sun : null,
-      postFx, originals: batcher ? batcher.batches.flatMap(b => b.items.map(it => it.o)) : [] });
+      postFx: launchRig && !intro.on ? null : postFx, singleUpload: !!launchRig,
+      originals: batcher ? batcher.batches.flatMap(b => b.items.map(it => it.o)) : [] });
   } catch (e) {
     console.warn('미리 데우기 실패 (괜찮음)', e);
   }
 }
-{
-  const l = document.getElementById('loading');
-  const bar = document.getElementById('ldProgress');
-  bar?.style.setProperty('--wheel-progress', 100);
-  ld('ldStatus', '준비 완료! 곧 출발해요');
-  // wheelfx: 바퀴가 왼쪽으로 굴러 나가며 게임 화면이 드러남 (끝나면 #loading을 지움)
-  if (l) wheelReady();
-}
-
-// 출발 전 설명 뒤에도 준비된 코스가 보이도록 첫 장면을 한 번 그려요.
-drawScene();
 // 첫 레이스(rookie=1)면 주행 도움 카드 → 닫히면 코스 첫 안내. 둘 중 하나라도 열려 있으면 courseGuide.open = true (출발 신호 멈춤)
 const courseGuide = withAssistIntro(params, () => showCourseGuide({ map: mapName, title: mapTitle, mode: ITEM ? 'item' : MODE, championship: !!CHAMP, params,
   onClose() { input.clear(); last = performance.now(); acc = 0; }, onHome: () => goHome(),
 }), () => { input.clear(); last = performance.now(); acc = 0; if (race.phase === 'countdown') race.assist = assistOn(); });
 
 let rotationHeld = false;
-function frame(now, manual = false) {
+function frame(now, manual = false, launchPrimer = false) {
   // 프레임 제한 (설정): 너무 이르면 이번 화면은 건너뜀
   const cap = settings.values.fpsCap;
   // 다음 그릴 시각을 1/cap초씩 쌓아서 정함 (2026-11-12): 예전처럼 '지난 프레임에서 1/cap초'로 재면 144 Hz 화면에서 60 제한이 48 fps가 됐음
@@ -1527,6 +1690,11 @@ function frame(now, manual = false) {
   const realDt = Math.max(0, (now - last) / 1000);
   const dt = Math.min(0.1, realDt); // 음수 방지 (game.tick 뒤 진짜 화면 프레임이 오면 시간이 거꾸로였음)
   last = now;
+  const openingGrid = gridRoll.active && launchCover?.dataset.lxPhase === 'opening';
+  if (!manual && launchCover?.isConnected && !openingGrid) {
+    requestAnimationFrame(frame);
+    return;
+  }
   if (window.game && window.game.paused) {
     engineAudio.update(car); // 일시정지 중엔 엔진 소리를 줄여 끔
     if (!manual) requestAnimationFrame(frame); // 테스트용 일시정지
@@ -1604,7 +1772,13 @@ function frame(now, manual = false) {
 
   if (race.phase === 'countdown') {
     // 출발 전: 차는 움직이지 않음. 빨간불 5개가 꺼지는 순간 출발
-    if (!race.hold && !intro.on && !wheelOnScreen(manual)) race.lightsT += dt; // 온라인: 모두 준비될 때까지 출발 신호를 멈춰 둠 (raceCtl.holdStart). 그리드 소개 중에도 멈춤
+    if (manual && !launchPrimer) gridRoll.active = false;
+    const coverWaiting = wheelOnScreen(manual);
+    if (gridRoll.active && !launchPrimer && (openingGrid || !coverWaiting)) advanceGridRoll(realDt);
+    if (!race.hold && !intro.on && !coverWaiting) {
+      if (!gridRoll.active) race.lightsT += dt;
+      else if (!ONLINE) race.lightsT = Math.min(.59, race.lightsT + dt);
+    } // 온라인: 모두 준비될 때까지 출발 신호를 멈춰 둠 (raceCtl.holdStart). 그리드 소개 중에도 멈춤
     race.countdown = race.lightsOutAt - race.lightsT;
     race.lights = Math.max(0, Math.min(5, Math.floor((race.lightsT - 0.6) / 0.7) + 1));
     const pre = input.read();
@@ -1627,7 +1801,7 @@ function frame(now, manual = false) {
     const grTxt = gr != null ? ` · 고스트 ${gr.toFixed(2)}초` : '';
     if (race.time > (car.cfg.engine.perfectReaction ?? 0.3) || grTxt) hud.toast(`반응 ${race.time.toFixed(2)}초${grTxt}`);
   }
-  hud.startLights(race.phase === 'countdown' && !intro.on ? race.lights : -1);
+  hud.startLights(race.phase === 'countdown' && !intro.on && !gridRoll.active ? race.lights : -1);
 
   const ctlOverride = window.game && window.game.controlsOverride; // 테스트용: 자동 운전 함수
   const controls = race.phase === 'racing' && !menuHold ? (ctlOverride ? ctlOverride() : input.read()) : emptyControls();
@@ -1645,7 +1819,7 @@ function frame(now, manual = false) {
     }
   }
   sceneSave.input(controls);
-  acc += dt * tsc;
+  if (!openingGrid || !launchCover?.isConnected) acc += dt * tsc;
   while (acc >= FIXED_DT) {
     for (const s of poses) copyPose(s.previous, s.current);
     stepWorld(controls);
@@ -1672,7 +1846,9 @@ function frame(now, manual = false) {
   const renderAlpha = THREE.MathUtils.clamp(acc / FIXED_DT, 0, 1);
   for (const s of poses) renderPose(s, renderAlpha);
   if (playerRender.snap) snapCamera(false);
-  model.sync(renderCar, dt * tsc, elapsed);
+  const gridView = gridDisplayView(renderCar, raceSys.playerGridIndex);
+  if (gridView) syncGridModel(model, gridView, dt * tsc, elapsed);
+  else model.sync(renderCar, dt * tsc, elapsed);
   offroadFx.update(car, dt);
   lineFx.update(car);
   if (corners) corners.update(car, dt);
@@ -1684,7 +1860,7 @@ function frame(now, manual = false) {
   updateCamera(camDt);
   _shakeBase.copy(camera.position); // 화면 흔들림 세기(설정): 흔들기 전 위치를 기억해 두었다가 섞음
   offroadFx.shakeCamera(camera);
-  kerbFx.shakeCamera(camera, car);
+  if (camViews.effective !== 'cockpit') kerbFx.shakeCamera(camera, car);
   // 테스트용: 카메라 고정 (차 기준 오프셋)
   const co = window.game && window.game.cameraOverride;
   if (co) {
@@ -1694,7 +1870,13 @@ function frame(now, manual = false) {
     camera.fov = 45;
     camera.updateProjectionMatrix();
   }
-  if (applyIntro(dt)) _shakeBase.copy(camera.position);
+  if (launchPrimer && launchPose) {
+    applyLaunchPose();
+    _shakeBase.copy(camera.position);
+  } else if (gridView && !co) {
+    drawGridCamera(gridView);
+    _shakeBase.copy(camera.position);
+  } else if (applyIntro(dt) || (!manual && !co && blendLaunchCamera(dt))) _shakeBase.copy(camera.position);
   hud.shakeCamera(camera, dt);
   const shk = shakeK * camViews.shakeMul; // 1인칭(보닛·운전석)은 흔들림을 줄임
   if (!co && shk !== 1) camera.position.lerpVectors(_shakeBase, camera.position, shk);
@@ -1715,6 +1897,7 @@ function frame(now, manual = false) {
   } finally {
     for (const [e, view] of botViews) e.view = view;
   }
+  if (gridRoll.active && gridRoll.time >= gridDuration) finishGridRoll();
   if (items) {
     items.setVisible(race.phase === 'racing' && !menuHold && !intro.on);
     items.update(dt, elapsed);
@@ -1781,7 +1964,7 @@ function frame(now, manual = false) {
   engineAudio.update(car);
 
   if (batcher) batcher.update();
-  drawScene();
+  drawLaunchScene(manual);
   for (const s of poses) s.snap = false; // 표시 자세 순간이동 표시는 한 프레임만
   input.endFrame();
   if (!manual) {
@@ -1791,8 +1974,20 @@ function frame(now, manual = false) {
     requestAnimationFrame(frame);
   }
 }
-requestAnimationFrame(frame);
-
+function drawFirstRaceFrame() {
+  last = performance.now();
+  if ((launchRig || gridRoll.active) && !courseGuide.open && !touch.rotationHold) frame(last, true, true);
+  else {
+    if (launchRig) {
+      lineFx.update(car);
+      raceSys.update(0, 0, camera);
+      batcher?.update();
+    }
+    drawScene();
+  }
+}
+const prepareGridView = launchRig && intro.on;
+if (!prepareGridView) drawFirstRaceFrame();
 // 디버그/테스트용 (브라우저 콘솔에서 사용 가능)
 window.game = {
   car, race, track, scene, camera, model, renderer, postFx, scenery, props, mapName, offroadFx, engineAudio, lineFx, corners, kerbFx, speedFx, input, camCfg: CAM,
@@ -1812,6 +2007,7 @@ window.game = {
     },
     startCountdown(opts = {}) {
       resetRace();
+      gridRoll.active = false; // 방장이 정한 같은 시각에 빨간불을 시작해요.
       race.hold = false;
       if (opts.wait != null) race.lightsOutAt = 3.4 + 0.7 + opts.wait; // 모두 같은 때 불이 꺼지게 (0~1.6초)
     },
@@ -1912,6 +2108,12 @@ window.game = {
     drawScene();
   },
 };
+// 그리드 소개에서는 첫 장면을 그릴 때부터 풍경이 game.camera를 읽을 수 있게 해요.
+if (prepareGridView) drawFirstRaceFrame();
+document.getElementById('ldProgress')?.style.setProperty('--wheel-progress', 100);
+ld('ldStatus', '준비 완료! 곧 출발해요');
+wheelReady();
+requestAnimationFrame(frame);
 // 튜토리얼 (?tutorial=1, src/tutorial.js), 멀티플레이 (?room=코드, src/netRace.js): 주소에 있을 때만 불러옴
 if (params.get('tutorial')) import('./tutorial.js').then((m) => m.startTutorial(window.game)).catch((e) => console.warn('튜토리얼 불러오기 실패', e));
 // 드라이빙 아카데미 (?academy=<레슨> 또는 academy=exam, src/academy.js, 2026-11-12). academyStore.js도 스스로 시작하지만 여기서 바로 부름 (한 번만 켜짐)

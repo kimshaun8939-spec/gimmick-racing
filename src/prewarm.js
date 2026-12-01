@@ -65,9 +65,13 @@ export async function prewarm(renderer, scene, camera, extra = [], options = {})
       for (const shadows of shadowLights.length ? [true, false] : [true]) {
         for (const light of shadowLights) light.castShadow = shadows;
         if (!await compile()) break warming;
-        const start = performance.now();
-        renderer.render(scene, camera);
-        renderMs += performance.now() - start;
+        // All variants use the same models and textures. Only the first draw
+        // needs to upload them, including the depth pass for the shadow map.
+        if (!options.singleUpload || variants === 0) {
+          const start = performance.now();
+          renderer.render(scene, camera);
+          renderMs += performance.now() - start;
+        }
         variants++;
       }
     }

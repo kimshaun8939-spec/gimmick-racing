@@ -8,6 +8,7 @@
 //   - 글리치 차원 (data.dimension t0~t1): 포털 A~B 사이. 도시 물체와 글리치 물체를 setWorld(glitch)로 번갈아 보이게 함
 //   - 저중력 언덕 (data.gravity): 글리치 차원 안의 둥근 언덕. gravityAt(pos)가 중력 배수를 돌려줌 (car.js가 씀)
 // 반환 객체는 gpTrack.js와 같은 모양 (car.js, main.js, hud 미니맵, racingLineFx, gpCorners가 그대로 씀)
+import { drawStartingGrid } from './raceSystem.js';
 import * as THREE from 'three';
 import { computeRacingLine, edgeFraction } from './racingLine.js';
 
@@ -787,29 +788,8 @@ export function buildNeonTrack(data, scene) {
   line.position.copy(s0.pos).addScaledVector(s0.up, 0.04);
   line.userData.world = 'city';
   group.add(line);
-  // 출발 그리드 (8칸, 2열 지그재그): 출발선 뒤 8 m 간격
-  {
-    const gm = new THREE.MeshBasicMaterial({ color: '#f4f4f8', transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-    const P = [];
-    for (let k = 0; k < 8; k++) {
-      const d = 6 + k * 8;
-      const s = S(-Math.round((d / length) * SAMPLES));
-      const lat = (k % 2 ? 1 : -1) * 3.6;
-      // ㄷ자 표시 (앞 가로줄 + 양옆 짧은 줄)
-      for (const [l0, l1, f0, f1] of [[-1.3, 1.3, 0, 0.35], [-1.3, -1.0, -2.2, 0], [1.0, 1.3, -2.2, 0]]) {
-        const a = surf(s, lat + l0, 0.05).addScaledVector(s.tan3, f0);
-        const b = surf(s, lat + l1, 0.05).addScaledVector(s.tan3, f0);
-        const c = surf(s, lat + l1, 0.05).addScaledVector(s.tan3, f1);
-        const d2 = surf(s, lat + l0, 0.05).addScaledVector(s.tan3, f1);
-        P.push(a.x, a.y, a.z, c.x, c.y, c.z, b.x, b.y, b.z, a.x, a.y, a.z, d2.x, d2.y, d2.z, c.x, c.y, c.z);
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-    const gmesh = new THREE.Mesh(geo, gm);
-    gmesh.userData.world = 'city';
-    group.add(gmesh);
-  }
+  const gridPaint = drawStartingGrid(group, { length, width: W, samples, sampleAt }, '#f4f4f8');
+  gridPaint.userData.world = 'city';
 
   // ---------------------------------------------------------------- 땅 (도시 바닥, 충돌용 큰 판)
   const bb = new THREE.Box2();

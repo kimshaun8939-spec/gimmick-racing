@@ -9,6 +9,7 @@
 //   - 우주 차원 (data.dimension t0~t1): 포털 A~B 사이는 우주 유리 다리 (지형 없음, 양쪽 네온 난간).
 //     구름섬 물체와 우주 물체는 setWorld(space)로 번갈아 보이게 함 (gpSpace.js가 포털을 지날 때 부름)
 // buildTrack()과 같은 모양의 객체를 돌려줘서 차, HUD, main.js가 그대로 씁니다.
+import { drawStartingGrid } from './raceSystem.js';
 import * as THREE from 'three';
 import { BOOST_PADS, canvasTexture, seededRandom, roadTexture, curbTexture, boostTexture, checkerTexture, wedgeGeometry, hazardTexture } from './track.js';
 import { computeRacingLine, edgeFraction } from './racingLine.js';
@@ -1179,6 +1180,7 @@ export function buildGrandPrixTrack(data, scene) {
   }
   line.position.copy(s0.pos).addScaledVector(s0.up, 0.04);
   group.add(line);
+  drawStartingGrid(group, { length, width: W, samples, sampleAt });
 
   // ---------------------------------------------------------------- 부스트 패드, 점프대
   const boostPads = [];

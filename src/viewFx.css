@@ -1,0 +1,57 @@
+:root.menu-sharing { view-transition-name: none; }
+:root.menu-sharing::view-transition { pointer-events: none; }
+::view-transition-group(menu-art) {
+  animation-duration: 270ms;
+  animation-timing-function: cubic-bezier(.22,.72,.25,1);
+}
+::view-transition-image-pair(menu-art) { isolation: auto; overflow: clip; }
+::view-transition-old(menu-art),
+::view-transition-new(menu-art) {
+  mix-blend-mode: normal;
+  object-fit: contain;
+  animation-duration: 270ms;
+  animation-timing-function: ease-out;
+}
+::view-transition-old(menu-art) { animation-name: menu-art-away; }
+::view-transition-new(menu-art) { animation-name: menu-art-arrive; }
+@keyframes menu-art-away { from { opacity: 1; } 46%, to { opacity: 0; } }
+@keyframes menu-art-arrive { 0%, 10% { opacity: 0; } 84%, to { opacity: 1; } }
+:root[data-menu-artwork="map"]::view-transition-old(menu-art),
+:root[data-menu-artwork="map"]::view-transition-new(menu-art) { object-fit: cover; }
+:root[data-menu-artwork="map"]::view-transition-old(menu-art) { animation-name: menu-map-tile; }
+:root[data-menu-artwork="map"]::view-transition-new(menu-art) { animation-name: menu-map-photo; }
+@keyframes menu-map-tile { from { opacity: .7; } 24%, to { opacity: 0; } }
+@keyframes menu-map-photo { 0%, to { opacity: 0; } 40% { opacity: .36; } }
+:root[data-menu-artwork="car"]::view-transition-new(menu-art) { animation-name: menu-car-arrive; }
+@keyframes menu-car-arrive { from { opacity: .3; } 55%, to { opacity: 1; } }
+
+#pauseMenu.on .pm-wrap { animation: menu-from-left 238ms cubic-bezier(.22,.72,.25,1); }
+#pauseMenu.menu-closing { display: grid; pointer-events: none; animation: menu-fade-out 205ms ease-in both; }
+#pauseMenu.menu-closing .pm-wrap { animation: menu-to-left 205ms ease-in both; }
+.gm-confirm { animation: menu-fade-in 205ms ease-out; }
+.gm-confirm .box { animation: menu-from-below 235ms cubic-bezier(.22,.72,.25,1); }
+
+@keyframes menu-from-left { from { opacity: .6; translate: -22px 0; } }
+@keyframes menu-to-left { to { translate: -16px 0; } }
+@keyframes menu-from-below { from { opacity: .65; translate: 0 12px; } }
+@keyframes menu-fade-in { from { opacity: 0; } }
+@keyframes menu-fade-out { to { opacity: 0; } }
+
+/* The scene and the open menu retain their existing colors during overlay motion. */
+:root.menu-reduce-motion :is(#home, #pauseMenu, #results, #lobby) *,
+:root.menu-reduce-motion :is(#home, #pauseMenu, #results, #lobby) *::before,
+:root.menu-reduce-motion :is(#home, #pauseMenu, #results, #lobby) *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+:root.menu-reduce-motion #pauseMenu.on .pm-wrap,
+:root.menu-reduce-motion .gm-confirm,
+:root.menu-reduce-motion .gm-confirm .box { animation: menu-fade-in 100ms ease-out !important; }
+:root.menu-reduce-motion #pauseMenu.menu-closing { animation-duration: 100ms; }
+:root.menu-reduce-motion #pauseMenu.menu-closing .pm-wrap { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  #pauseMenu.on .pm-wrap, .gm-confirm, .gm-confirm .box { animation: menu-fade-in 100ms ease-out !important; }
+  #pauseMenu.menu-closing { animation-duration: 100ms; }
+  #pauseMenu.menu-closing .pm-wrap { animation: none !important; }
+}

@@ -47,8 +47,8 @@ export function buildRoadster({ add, body, M }) {
     rod(chrome, [side * 0.47, 0.6, 2.1], [side * 0.5, 0.5, 2.05], 0.025);
     // 펜더 위 작은 옆등 + 펜더 거울
     add(new THREE.SphereGeometry(0.04, 8, 6), lampYellow, side * 0.76, 0.845, 1.6).castShadow = false;
-    rod(chrome, [side * 0.78, 0.82, 1.15], [side * 0.8, 0.94, 1.12], 0.012);
-    add(new THREE.CylinderGeometry(0.065, 0.065, 0.025, 12).rotateX(Math.PI / 2), chrome, side * 0.8, 0.97, 1.12);
+    rod(chrome, [side * 0.78, 0.82, 1.15], [side * 0.8, 0.94, 1.12], 0.012).userData.fpCockpitCovered = true;
+    add(new THREE.CylinderGeometry(0.065, 0.065, 0.025, 12).rotateX(Math.PI / 2), chrome, side * 0.8, 0.97, 1.12).userData.fpCockpitCovered = true;
     // 둥근 후미등 (크롬 테)
     add(new THREE.CylinderGeometry(0.08, 0.08, 0.05, 14).rotateX(Math.PI / 2), chrome, side * 0.76, 0.62, -2.13);
     add(new THREE.CircleGeometry(0.06, 14).rotateY(Math.PI), tailMat, side * 0.76, 0.62, -2.158).castShadow = false;
@@ -69,33 +69,36 @@ export function buildRoadster({ add, body, M }) {
     rod(leather, [side * 0.56, 0.775, 0.3], [side * 0.6, 0.78, -0.7], 0.04);
     // 작은 바람막이 (좌우 하나씩, 크롬 틀)
     box(glass, 0.44, 0.2, 0.015, side * 0.29, 0.89, 0.36, -0.45);
-    rod(chrome, [side * 0.07, 0.79, 0.41], [side * 0.09, 0.97, 0.32], 0.014);
-    rod(chrome, [side * 0.51, 0.79, 0.41], [side * 0.49, 0.97, 0.32], 0.014);
-    rod(chrome, [side * 0.09, 0.97, 0.32], [side * 0.49, 0.97, 0.32], 0.014);
+    rod(chrome, [side * 0.07, 0.79, 0.41], [side * 0.09, 0.97, 0.32], 0.014).userData.fpCockpitCovered = true;
+    rod(chrome, [side * 0.51, 0.79, 0.41], [side * 0.49, 0.97, 0.32], 0.014).userData.fpCockpitCovered = true;
+    rod(chrome, [side * 0.09, 0.97, 0.32], [side * 0.49, 0.97, 0.32], 0.014).userData.fpCockpitCovered = true;
   }
   doorNumber(add, M, 0.695, 0.52, 0.06, 0.29);
   // ---------------- 운전석: 바닥, 가죽 좌석 2개(등받이 + 방석 + 누빔 줄), 뒤 가죽 테두리, 계기판, 나무 핸들, 기어봉
-  box(dark, 1.04, 0.04, 1.0, 0, 0.74, -0.2);
+  box(dark, 1.04, 0.04, 1.0, 0, 0.74, -0.2).userData.fpCockpitCovered = true;
   for (const sx of [-0.3, 0.3]) {
     box(leather, 0.42, 0.44, 0.11, sx, 0.9, -0.72, -0.2);
     box(leather, 0.42, 0.08, 0.4, sx, 0.79, -0.48);
     for (const dx of [-0.1, 0, 0.1]) deco(leatherDark, 0.012, 0.36, 0.012, sx + dx, 0.91, -0.66, -0.2);
   }
   rod(leather, [-0.6, 0.78, -0.72], [0.6, 0.78, -0.72], 0.04);
-  rod(leather, [-0.56, 0.775, 0.3], [0.56, 0.775, 0.3], 0.04);
-  box(wood, 1.0, 0.14, 0.03, 0, 0.8, 0.25, -0.2);
+  rod(leather, [-0.56, 0.775, 0.3], [0.56, 0.775, 0.3], 0.04).userData.fpCockpitCovered = true;
+  box(wood, 1.0, 0.14, 0.03, 0, 0.8, 0.25, -0.2).userData.fpCockpitCovered = true;
   for (const [x, rr] of [[0.2, 0.05], [0.4, 0.05], [-0.1, 0.03], [-0.3, 0.04]]) {
     const g = add(new THREE.CylinderGeometry(rr, rr, 0.02, 12).rotateX(Math.PI / 2), chrome, x, 0.81, 0.23);
     g.rotation.x = -0.2;
     g.castShadow = false;
+    g.userData.fpCockpitCovered = true;
   }
   const wheel = add(new THREE.TorusGeometry(0.15, 0.018, 6, 20), wood, 0.3, 0.9, 0.1);
   wheel.rotation.x = -0.5;
+  wheel.userData.fpCockpitCovered = true;
   for (const a of [0, 2.1, 4.2]) {
     const sp = box(chrome, 0.012, 0.15, 0.012, 0.3 + Math.sin(a) * 0.075, 0.9 + Math.cos(a) * 0.066, 0.1 + Math.cos(a) * 0.036, -0.5, 0, -a);
     sp.castShadow = false;
+    sp.userData.fpCockpitCovered = true;
   }
-  rod(chrome, [0.3, 0.9, 0.1], [0.3, 0.82, 0.24], 0.014);
+  rod(chrome, [0.3, 0.9, 0.1], [0.3, 0.82, 0.24], 0.014).userData.fpCockpitCovered = true;
   rod(chrome, [0, 0.76, -0.25], [0, 0.9, -0.2], 0.012);
   add(new THREE.SphereGeometry(0.03, 8, 6), wood, 0, 0.91, -0.2);
   // ---------------- 보닛·꼬리 가운데 줄 + 크롬 등뼈 + 가죽 끈(버클)

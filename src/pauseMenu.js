@@ -5,6 +5,7 @@ import { createSettingsPanel, createControlsPage, spatialMove, uiSound, confirmD
 import { fmtTime } from './records.js';
 import { actionsFor } from './keybinds.js';
 import { pad, padKbd } from './gamepad.js';
+import { enterView, reducedMotion } from './viewFx.js';
 
 /**
  * @param {object} o
@@ -20,6 +21,7 @@ export function createPauseMenu(o) {
       <div class="pm-side">
         <div class="pm-head"><div><h2>일시정지</h2><small></small></div></div>
         <div class="h-panel pm-info"></div>
+        <div class="pm-welcome"></div>
         <div class="pm-list">
           <button class="gm-btn primary" data-act="resume" data-nav><span class="pm-icon" aria-hidden="true">▶</span><span class="pm-label">계속하기<small>레이스로 돌아가기</small></span><kbd>Esc</kbd></button>
           <button class="gm-btn" data-act="restart" data-nav><span class="pm-icon" aria-hidden="true">↻</span><span class="pm-label">다시 시작<small>출발선부터 새로</small></span></button>
@@ -47,6 +49,7 @@ export function createPauseMenu(o) {
   const setPanel = createSettingsPanel({ inGame: true });
   const controls = createControlsPage({ onEditKeys: () => act('keys') });
   let open = false, page = null;
+  let closeTimer;
 
   function renderInfo() {
     const i = o.getInfo();
@@ -67,9 +70,14 @@ export function createPauseMenu(o) {
       .filter(Boolean)
       .map(([a, b]) => `<div class="r"><span>${a}</span><span>${String(b).replace(/</g, '&lt;')}</span></div>`)
       .join('');
+    const context = root.querySelector('.pm-welcome');
+    const laps = (i.lapTimes || []).map((t, k) => `<span>LAP ${k + 1} · ${fmtTime(t)}</span>`).join('');
+    context.innerHTML = `${i.phase === 'countdown' && !i.online ? '<span>출발 신호가 멈춰 있어요</span>' : ''}${laps ? `<div class="laps">${laps}</div>` : ''}`;
+    context.hidden = !context.textContent;
     return i;
   }
   function showPage(name) {
+    const changed = page !== name;
     page = name;
     root.classList.toggle('pm-detail', !!name);
     pageBody.innerHTML = '';
@@ -77,26 +85,23 @@ export function createPauseMenu(o) {
     closePageBtn.style.display = name ? '' : 'none';
     if (name === 'settings' || name === 'keys') {
       pageTitle.textContent = name === 'keys' ? '조작키' : '설정';
-      setPanel.showTab(name === 'keys' ? (pad.usingPad() ? 'pad' : 'keys') : 'general'); // 패드로 연 거면 게임패드 탭
+      setPanel.showTab(name === 'keys' ? (pad.usingPad() ? 'pad' : 'keys') : 'general', false); // 패드로 연 거면 게임패드 탭
       pageBody.appendChild(setPanel.el);
       setPanel.refresh();
     } else if (name === 'controls') {
       pageTitle.textContent = '조작법';
       pageBody.appendChild(controls);
     } else {
-      // 첫 화면: 지금 레이스 요약
-      const i = o.getInfo();
       pageTitle.textContent = '';
-      const laps = (i.lapTimes || []).map((t, k) => `<span>LAP ${k + 1} · ${fmtTime(t)}</span>`).join('');
-      pageBody.innerHTML = `<div class="pm-welcome"><div>
-        <div>${i.online ? '온라인에서는 메뉴를 열어도 레이스가 계속돼요. 계속하기로 돌아가세요' : i.phase === 'countdown' ? '출발 신호가 멈춰 있어요. 계속하기를 누르면 이어서 켜져요' : i.phase === 'finished' ? '완주했어요! 다시 시작하거나 다른 맵을 골라 보세요' : '레이스가 멈춰 있어요'}</div>
-        ${laps ? `<div class="laps">${laps}</div>` : ''}</div></div>`;
     }
+    if (open && changed && root.classList.contains('on')) enterView(name ? pageEl : side, name ? 'right' : 'left', { distance: 12 });
   }
 
   function doOpen() {
     if (open) return;
     open = true;
+    clearTimeout(closeTimer);
+    root.classList.remove('menu-closing');
     renderInfo();
     showPage(null);
     root.classList.add('on');
@@ -104,10 +109,14 @@ export function createPauseMenu(o) {
     uiSound('select');
     root.querySelector('[data-act="resume"]').focus({ preventScroll: true });
   }
-  function doClose() {
+  function doClose(animate = true) {
     if (!open) return;
     open = false;
     root.classList.remove('on');
+    if (animate) {
+      root.classList.add('menu-closing');
+      closeTimer = setTimeout(() => root.classList.remove('menu-closing'), reducedMotion() ? 100 : 205);
+    }
     if (document.activeElement && root.contains(document.activeElement)) document.activeElement.blur();
     uiSound('back');
     o.onClose && o.onClose();
@@ -123,7 +132,7 @@ export function createPauseMenu(o) {
     if (name === 'resume') doClose();
     else if (name === 'restart') {
       if (o.getInfo().online) return;
-      doClose();
+      doClose(false);
       o.onRestart();
     } else if (name === 'settings' || name === 'controls' || name === 'keys') {
       showPage(page === name ? null : name);
@@ -144,7 +153,7 @@ export function createPauseMenu(o) {
     if (b && root.contains(b)) act(b.dataset.act);
     else if (e.target === root) doClose(); // 바깥 빈 곳을 누르면 계속하기
   });
-  root.addEventListener('pointerover', (e) => {
+  root.addEventListener('pointermove', (e) => {
     const b = e.target.closest('.pm-list .gm-btn');
     if (b && document.activeElement !== b) b.focus({ preventScroll: true });
   });
@@ -217,7 +226,7 @@ export function createPauseMenu(o) {
       return open;
     },
     open: doOpen,
-    close: doClose,
+    close: () => doClose(false),
     toggle() {
       open ? doClose() : doOpen();
     },

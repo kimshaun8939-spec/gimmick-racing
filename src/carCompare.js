@@ -2,6 +2,7 @@
 import { statScore } from './carRoster.js';
 import { loadCarThumbs, thumbUrl } from './garageThumbQueue.js';
 import { spatialMove, uiSound } from './settings.js';
+import { enterView, enterList } from './viewFx.js';
 const KEY = 'gimmick.compare';
 const COLORS = ['#79caff', '#ffc969', '#d4a4ff'];
 const STATS = [
@@ -45,6 +46,7 @@ export function createCarCompare({ host, cars, classOf, isOpen, onPick, onVisibi
   return parts.length ? parts.join(' · ') : '성능 점수가 같아요. 마음에 드는 디자인으로 골라 보세요.';
  }
  function render(focusSelector) {
+  const fromPicker = picker !== null;
   picker=null;
   const list=ids.map(carOf).filter(Boolean), count=Math.max(2,list.length);
   panel.style.setProperty('--cp-cols',count);
@@ -64,6 +66,7 @@ export function createCarCompare({ host, cars, classOf, isOpen, onPick, onVisibi
    }).join('')+'</section>';
   }).join('')+'</div><div class="cp-summary"><b>나에게 맞는 선택</b><p>'+esc(summary(list))+'</p></div><details class="cp-method"><summary data-nav>예상 수치와 비교 기준 안내</summary><p>모든 차를 같은 평지 조건으로 계산한 예상 성능이며 실제 주행 기록과 달라요. 가속 변신을 포함하고 부스터·견인은 제외해요. 100점 점수는 전체 차량 사이의 상대 성능이에요. 초·제동 거리는 짧을수록, 나머지 수치는 클수록 좋아요. 우세와 차이는 100점 점수를 기준으로 표시해요.</p><p>핸들링은 조향·입력·회전 반응이에요. 이 항목은 실제 단위 대신 점수로 비교해요. 접지력은 150 km/h에서의 옆 가속 한계예요.</p></details></div><footer class="cp-foot"><span>↑↓←→ 이동 · Enter / A 확인 · Esc / B 뒤로<span class="cp-scrollhint">아래로 스크롤해 7개 항목 비교</span></span>'+(list.length<3?btn('change','＋ 차 추가','data-slot="'+list.length+'"'):'<span>3대 비교 중</span>')+'</footer>';
   if(focusSelector)focus(focusSelector);
+  if (fromPicker) enterView(panel, 'left', { distance: 14 });
   photos(list);
  }
  function choose(slot) {
@@ -79,6 +82,8 @@ export function createCarCompare({ host, cars, classOf, isOpen, onPick, onVisibi
    }).join(''):'<p class="cp-noresults" role="status">찾는 차가 없어요. 다른 이름을 입력해 보세요.</p>';
   };
   input.addEventListener('input',draw); draw(); photos(cars); focus('[data-cp="cancel"]');
+  enterView(panel, 'right', { distance: 14 });
+  enterList(panel.querySelectorAll('.cp-option'));
  }
  function onClick(e) {
   const b=e.target.closest('[data-cp]'); if(!b||b.disabled)return;
@@ -127,6 +132,7 @@ export function createCarCompare({ host, cars, classOf, isOpen, onPick, onVisibi
   inert=[...host.children].map(el=>[el,el.inert]); for(const [el] of inert)el.inert=true;
   host.appendChild(overlay);host.classList.add('compare-open');onVisibility?.(true);
   window.addEventListener('keydown',onKey,true); render('[data-cp="change"]');uiSound('select');
+  enterView(panel, 'right');
  }
  return {open,close,updateThumb,get ids(){return [...ids];}};
 }

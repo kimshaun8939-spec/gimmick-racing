@@ -9,6 +9,7 @@ import { isCarUnlocked, carUnlockLevel, carPrice, canBuyCar } from './unlocks.js
 import { currencyIcon } from './metaUI.js'; // 재화 아이콘 SVG (색이 안에 있음)
 import { loadCarThumbs, thumbUrl } from './carThumbs.js'; // 차 고르기 칸의 진짜 차 사진 (홈 화면과 같은 사진, 저장돼 있으면 바로)
 import { loadMaps, loadRoster, sampleOutline, drawTrackThumb, getLast, setLast } from './gameData.js';
+import { enterView, enterList, shareView, tabDirection } from './viewFx.js';
 
 const MAX_PLAYERS = 8;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -73,13 +74,17 @@ export async function openLobby(opts = {}) {
     <div class="lb-view" data-view="busy"></div>
     <div class="lb-view" data-view="room"></div>
     <div class="lb-go"><div class="n"></div><small></small></div>`;
-  document.body.appendChild(el);
   const $ = (s, root = el) => root.querySelector(s);
   const views = Object.fromEntries([...el.querySelectorAll('.lb-view')].map((v) => [v.dataset.view, v]));
   let view = '';
   const show = (name) => {
+    const previous = view;
     view = name;
     for (const [k, v] of Object.entries(views)) v.classList.toggle('on', k === name);
+    if (previous && name !== previous) {
+      enterView(views[name], tabDirection(['entry', 'busy', 'room'], previous, name), { distance: 16 });
+      if (name === 'room') enterList(views.room.querySelectorAll('.lb-card'));
+    }
   };
   // 게임 화면 위에 열렸으면 게임을 멈춤 (테스트용 paused와 같은 방식)
   const game = window.game && window.game.car ? window.game : null; // (홈 화면에선 window.game이 <canvas id=game>이라 car로 구분)
@@ -721,17 +726,22 @@ export async function openLobby(opts = {}) {
     close();
   }
   function close() {
+    if (current !== api) return;
     thumbJob.cancel();
     if (session) session.leave();
     session = null;
     if (abort) abort.abort();
     removeEventListener('keydown', onKey, true);
-    el.classList.add('out');
-    setTimeout(() => el.remove(), 220);
-    if (game) game.paused = wasPaused;
-    current = null;
-    if (!game && /[?&]join=/.test(location.search)) history.replaceState(null, '', location.pathname);
-    if (opts.onClose) opts.onClose();
+    removeEventListener('keyup', onKeyUp, true);
+    const remove = () => {
+      el.remove();
+      if (game) game.paused = wasPaused;
+      current = null;
+      if (!game && /[?&]join=/.test(location.search)) history.replaceState(null, '', location.pathname);
+      if (opts.onClose) opts.onClose();
+    };
+    if (opts.source?.isConnected) shareView($('.lb-title b'), remove, () => opts.source, { direction: 'left' });
+    else remove();
   }
   function onKey(e) {
     // 로비가 열려 있는 동안 키는 로비만 씀 (뒤의 홈 화면·게임이 반응하지 않게)
@@ -749,8 +759,11 @@ export async function openLobby(opts = {}) {
       codeIn.value ? startJoin(codeIn.value) : startCreate();
     }
   }
+  function onKeyUp(e) {
+    if (current === api) e.stopImmediatePropagation();
+  }
   addEventListener('keydown', onKey, true);
-  addEventListener('keyup', (e) => current === api && e.stopImmediatePropagation(), true);
+  addEventListener('keyup', onKeyUp, true);
 
   function copy(text, btn, done) {
     const ok = () => {
@@ -806,6 +819,9 @@ export async function openLobby(opts = {}) {
 
   // ------------------------------------------------------------------ 시작
   show('entry');
+  const mount = () => document.body.appendChild(el);
+  if (opts.source) shareView(opts.source, mount, () => $('.lb-title b'), { enter: () => enterView(views.entry) });
+  else { mount(); enterView(views.entry); }
   if (opts.room && opts.host) startCreate(normCode(opts.room)); // 레이스 뒤 같은 코드로 다시 방 열기
   else if (opts.join || opts.room) startJoin(opts.join || opts.room, !!opts.room);
   else setTimeout(() => (nick ? $('[data-act=create]') : nickIn).focus(), 50);
@@ -818,10 +834,7 @@ function injectCss() {
   const st = document.createElement('style');
   st.id = 'lobbyCss';
   st.textContent = `
-#lobby { position: fixed; inset: 0; z-index: 80; color: var(--gm-text, #f3f6fb); font-family: "Pretendard", "Segoe UI", "Malgun Gothic", sans-serif; overflow: hidden; animation: lbIn .25s ease-out; }
-#lobby.out { animation: lbOut .22s ease-in forwards; }
-@keyframes lbIn { from { opacity: 0; transform: scale(1.02); } }
-@keyframes lbOut { to { opacity: 0; } }
+#lobby { position: fixed; inset: 0; z-index: 80; color: var(--gm-text, #f3f6fb); font-family: "Pretendard", "Segoe UI", "Malgun Gothic", sans-serif; overflow: hidden; }
 #lobby .lb-bg { position: absolute; inset: 0; background: radial-gradient(1100px 700px at 75% 20%, rgba(80, 120, 255, .28), transparent 70%), radial-gradient(900px 600px at 10% 90%, rgba(255, 140, 50, .18), transparent 70%), rgba(5, 8, 18, .93); backdrop-filter: blur(10px); }
 #lobby .lb-bg::after { content: ""; position: absolute; inset: 0; opacity: .5; background-image: radial-gradient(rgba(255,255,255,.07) 1px, transparent 1px); background-size: 22px 22px; }
 #lobby .lb-top { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 20px 30px; z-index: 2; }
@@ -830,8 +843,7 @@ function injectCss() {
 #lobby .lb-title b { display: block; font-family: var(--gm-title, sans-serif); font-size: 28px; font-weight: 400; font-style: italic; letter-spacing: .02em; }
 #lobby .lb-title small { color: var(--gm-dim, #95a2bb); font-size: 12.5px; font-weight: 700; }
 #lobby .lb-view { position: absolute; inset: 92px 30px 24px; display: none; z-index: 2; overflow: auto; }
-#lobby .lb-view.on { display: block; animation: lbUp .28s ease-out; }
-@keyframes lbUp { from { opacity: 0; transform: translateY(10px); } }
+#lobby .lb-view.on { display: block; }
 #lobby .lb-card { background: var(--gm-panel, rgba(13,19,36,.82)); border: 1px solid var(--gm-line, rgba(255,255,255,.09)); border-radius: 18px; padding: 18px 20px; }
 #lobby .lb-card h3 { margin: 0 0 12px; font-size: 13px; letter-spacing: .08em; color: var(--gm-accent, #ffcf3f); font-weight: 800; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 #lobby .lb-card h3 .sub { color: var(--gm-text, #fff); letter-spacing: 0; font-size: 14px; margin-left: 6px; flex: 1; }
@@ -882,7 +894,7 @@ function injectCss() {
 #lobby .share-row { display: flex; gap: 10px; align-items: center; color: var(--gm-dim, #95a2bb); font-size: 12px; }
 #lobby .lb-players { grid-area: players; display: flex; flex-direction: column; }
 #lobby .lb-players .list { display: grid; gap: 8px; align-content: start; }
-#lobby .lb-pl { display: grid; grid-template-columns: 76px 1fr auto auto auto; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 13px; background: rgba(255,255,255,.04); border: 1px solid var(--gm-line, rgba(255,255,255,.09)); animation: lbUp .25s ease-out both; }
+#lobby .lb-pl { display: grid; grid-template-columns: 76px 1fr auto auto auto; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 13px; background: rgba(255,255,255,.04); border: 1px solid var(--gm-line, rgba(255,255,255,.09)); }
 #lobby .lb-pl.me { border-color: rgba(255, 207, 63, .45); background: rgba(255, 207, 63, .07); }
 #lobby .lb-pl .sw { width: 76px; height: 48px; border-radius: 12px; position: relative; overflow: hidden; flex: none; background: radial-gradient(ellipse 70% 60% at 50% 70%, color-mix(in srgb, var(--a) 45%, transparent), transparent 75%), linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.01)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
 #lobby .lb-pl .sw img, #lobby .lb-pl .sw .ph { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }

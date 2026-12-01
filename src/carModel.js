@@ -41,7 +41,7 @@ import { partLook } from './parts.js';
 import { buildWheel } from './carBody_wheels.js';
 import { hullIndices, hullPoints, hullOff } from './hullCache.js';
 import { wheelWells } from './carBody_clearance.js';
-import { buildCockpit } from './carBody_cockpit.js';
+import { addLegacyCockpitBounds, buildCockpit } from './carBody_cockpit.js';
 import { applyCarLighting } from './carLighting.js';
 import { buildF1 } from './carBody_f1.js';
 import { buildGT } from './carBody_gt.js';
@@ -929,7 +929,8 @@ export function createCarModel(lookOrColor = '#e8463a', options = {}) {
   const accelKit = buildAccelKit({ body, spoiler, A, M, look, add, light: accelGlow, shell });
   underglow.material.color.copy(accelKit.colour);
   rimLight.color.copy(accelKit.colour);
-  const cockpit = buildCockpit({ body, A, M, look, add });
+  const cockpit = options.cockpit ? buildCockpit({ body, A, look }) : null;
+  if (!cockpit) addLegacyCockpitBounds(body, A, look.style);
 
   // 처음엔 모드 부품을 숨겨 둠 (첫 sync 전)
   poseAccel(0, 0);
@@ -1022,7 +1023,7 @@ export function createCarModel(lookOrColor = '#e8463a', options = {}) {
     const off = hullOff(), first = !cpInit;
     if (first) { cpInit = true; root.traverse(n => { if (!n.isMesh) return; const inst=new THREE.Matrix4(), an=anchorOf(n); for (let k=0;k<(n.isInstancedMesh?n.count:1);k++){ if(n.isInstancedMesh)n.getMatrixAt(k,inst); relTo(n,an,n.isInstancedMesh?inst:null,mat); cpRef.set(n.id*4096+k,{g:n.geometry.attributes.position,ver:n.geometry.attributes.position.version,e:Float64Array.from(mat.elements),pts:null}); } }); }
     root.traverse(mesh => {
-      if (!mesh.isMesh || mesh.userData.fpInterior || mesh.userData.partVisual) return;
+      if (!mesh.isMesh || mesh.userData.fpInterior || mesh.userData.fpBoundsOnly || mesh.userData.partVisual) return;
       // stockcalls: 순정 타이어 장식 띠는 묶음 안에 들어가 늘 충돌 외곽에 포함 (partlook 전과 같음) → 부품 타이어가 띠를 숨겨도 외곽은 그대로
       for (let n=mesh;n&&n!==root;n=n.parent) if ((!n.visible && !(n===mesh && mesh.userData.stockTireWall)) || n.userData.fpInterior || n.userData.partVisual) return;
       const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
@@ -1099,7 +1100,7 @@ export function createCarModel(lookOrColor = '#e8463a', options = {}) {
     collisionInfo: {duration:accelKit.duration,lean:A.lean,pitch:A.pitch ?? A.lean*.7},
     normalBounds, // 일반 모드 기본 외형 크기(+z 앞, root 원점 기준), 애니메이션과 무관
     /** 1인칭 시점용 (camViews.js, 2026-11-12): 부품 자리(A.helmet = 운전자 머리), 헬멧, 기울기 그룹 */
-    fp: { A, helmet, body, eye: cockpit.eye, interior: cockpit.interior },
+    fp: { A, helmet, body, cockpit },
     /** 이 차의 모습 설정 (style, 색 등) */
     look,
     /** 장면에서 빼고 지오메트리·재질·텍스처를 정리 (홈 화면에서 차를 바꿀 때) */
@@ -1108,6 +1109,7 @@ export function createCarModel(lookOrColor = '#e8463a', options = {}) {
       disposed = true;
       partKit.dispose();
       accelKit.dispose();
+      cockpit?.dispose();
       if (root.parent) root.parent.remove(root);
       const geos = new Set(), mats = new Set();
       root.traverse((o) => {
@@ -1271,7 +1273,7 @@ export function createCarModel(lookOrColor = '#e8463a', options = {}) {
       }
 
       poseSteeringLinks();
-      cockpit.wheel.rotation.z = visualSteer * 7;
+      cockpit?.pose(car, dt, boatP, flyP);
 
       // 가속 모드는 차체에 주황빛이 맥박처럼, 비행 모드는 하늘색이 은은하게 (부스터는 초록 부품이 빛나므로 차체 색은 유지)
       if (accelP > 0) paint.emissive.copy(MODE_COLORS.accel).multiplyScalar(accelP * (0.014 + 0.004 * Math.sin(time * 3)) * glowK);

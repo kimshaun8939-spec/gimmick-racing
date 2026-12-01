@@ -20,9 +20,9 @@ function allowed() {
   const m = W() && W().main;
   return !!(m && m.mode === 'hold');
 }
-function ensure() {
+function ensure(fromClick = false) {
   if (ctx || failed) return ctx;
-  if (!allowed()) return null;
+  if (!fromClick && !allowed()) return null;
   try { if (mixState().muted) return null; } catch {} // 소리 끔이면 장치도 안 만듦 (나중에 켜면 그때 만듦)
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) { failed = true; return null; }
@@ -39,8 +39,8 @@ function makeNoise(c) {
 }
 const reduced = () => !!(W() && W().RM);
 /** 소리를 낼 수 있나 (막혀 있으면 깨워 봄). 깨어나지 않으면 false — 이때 미리 예약하면 나중에 한꺼번에 터지므로 아무것도 안 함 */
-async function live() {
-  if (reduced() || !ensure()) return false;
+async function live(fromClick = false, useWheelMotion = true) {
+  if ((useWheelMotion && reduced()) || !ensure(fromClick)) return false;
   if (ctx.state === 'running') return true;
   try { await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 160))]); } catch {}
   return ctx.state === 'running';
@@ -148,6 +148,68 @@ export function synthHum(c, dst, t) {
 
 // ---------------------------------------------------------------- 엔진 이벤트 연결
 let humP = 10, humRate = 1, humWant = false;
+let launchHum, launchSoundTicket = 0;
+function launchTone(t, start, end, seconds, gain) {
+  const motor = ctx.createOscillator(), low = ctx.createBiquadFilter();
+  motor.type = 'sawtooth';
+  motor.frequency.setValueAtTime(start, t);
+  motor.frequency.exponentialRampToValueAtTime(end, t + seconds * .9);
+  low.type = 'lowpass';
+  low.frequency.setValueAtTime(370, t);
+  low.frequency.linearRampToValueAtTime(980, t + seconds * .8);
+  const envelope = env(ctx, t, [[.024, gain * mixState().engine], [seconds * .55, gain * mixState().engine * .86], [seconds, 0]]);
+  motor.connect(low).connect(envelope).connect(out);
+  motor.start(t);
+  motor.stop(t + seconds + .04);
+}
+async function launchSound(d) {
+  if (d.type === 'launchProgress') {
+    launchHum?.set(d.variant === '2' ? d.progress * .16 : d.progress, 1);
+    return;
+  }
+  const serial = ++launchSoundTicket;
+  if (launchHum) { launchHum.stop(ctx.currentTime, .15); launchHum = null; }
+  if (d.silent) return;
+  // The settings module may still be downloading in the next document.
+  if (d.type === 'launchHold') {
+    try {
+      const saved = JSON.parse(localStorage.getItem('gimmick.settings') || '{}');
+      const settings = {};
+      for (const [key, name] of [['master','masterVol'],['fx','fxVol'],['engine','engineVol']]) {
+        if (typeof saved[name] === 'number') settings[key] = Math.min(1, Math.max(0, saved[name]));
+      }
+      if (typeof saved.muted === 'boolean') settings.muted = saved.muted;
+      setMix(settings);
+    } catch {}
+  }
+  if (!(await live(d.type === 'launchHold', false)) || serial !== launchSoundTicket) return;
+  const t = ctx.currentTime;
+  if (d.type === 'launchHold') {
+    if (d.variant !== '3' && !d.returning) {
+      const volume = ctx.createGain();
+      volume.gain.value = mixState().engine * (d.variant === '2' ? .84 : .67);
+      volume.connect(out);
+      launchHum = synthHum(ctx, volume, t);
+      launchHum.set(d.progress || 0, 1);
+    }
+  } else if (d.variant === '3') {
+    thump(ctx, out, noiseBuf, t+.04, .17, 110, 57);
+    launchTone(t+.06, 122, d.type === 'launchReveal' ? 280 : 172, .25, .06);
+    thump(ctx, out, noiseBuf, t+.18, .18, 150, 92);
+  } else if (d.variant === '2') {
+    const slide = noise(ctx, noiseBuf, t, .29), shape = ctx.createBiquadFilter();
+    shape.type = 'bandpass'; shape.frequency.value = 510; shape.Q.value = .9;
+    slide.connect(shape).connect(env(ctx, t, [[.04,.1],[.2,.06],[.28,0]])).connect(out);
+    thump(ctx, out, noiseBuf, t+.135, .19, 132, 55);
+    launchTone(t, 52, d.type === 'launchReveal' ? 122 : 67, .32, .12);
+  } else {
+    launchTone(t, d.returning ? 142 : 60, d.returning ? 55 : 184, .34, .16);
+    const rush = noise(ctx, noiseBuf, t, .28), shape = ctx.createBiquadFilter();
+    shape.type = 'bandpass'; shape.frequency.value = 1070;
+    rush.connect(shape).connect(env(ctx, t, [[.065,.05],[.19,.075],[.28,0]])).connect(out);
+  }
+  log.push({ s: d.type, variant: d.variant, t: performance.now() });
+}
 async function startHum() {
   humWant = true;
   if (hum || !(await live()) || !humWant || hum) return;
@@ -158,7 +220,9 @@ function stopHum(at) { humWant = false; if (hum) { log.push({ s: 'humStop', t: p
 async function onEvent(e) {
   const d = e.detail || {};
   try {
-    if (d.type === 'enter') {
+    if (d.type?.startsWith('launch')) {
+      await launchSound(d);
+    } else if (d.type === 'enter') {
       if (!(await live())) return;
       synthEnter(ctx, out, noiseBuf, T(d.at), d.dur / 1000, d.hits, d.cover); log.push({ s: 'enter', cover: !!d.cover, t: performance.now() });
     } else if (d.type === 'spin') { if (d.main) startHum(); }

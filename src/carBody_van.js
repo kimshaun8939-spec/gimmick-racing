@@ -26,16 +26,18 @@ export function buildVan({ add, body, M }) {
   add(loft([R(1.88, 0.66, 0.86, 0.95, 7), R(1.5, 0.76, 0.88, 1.5, 7), R(0.0, 0.78, 0.88, 1.55, 8), R(-1.8, 0.76, 0.88, 1.52, 7), R(-1.96, 0.7, 0.88, 1.4, 7)], 24), glass, 0, 0, 0);
   add(loft([R(1.52, 0.74, 1.47, 1.56, 7), R(0.0, 0.8, 1.52, 1.62, 8), R(-1.8, 0.78, 1.49, 1.59, 7), R(-1.97, 0.7, 1.4, 1.47, 7)], 24), accent, 0, 0, 0);
   // 좌석 2개 + 계기판 + 핸들
-  box(1.4, 0.08, 0.3, dark, 0, 0.94, 1.62);
+  box(1.4, 0.08, 0.3, dark, 0, 0.94, 1.62).userData.fpCockpitCovered = true;
   for (const x of [-0.32, 0.32]) {
     box(0.38, 0.5, 0.1, dark, x, 1.0, 0.62);
     box(0.2, 0.13, 0.08, dark, x, 1.3, 0.6);
   }
-  add(new THREE.TorusGeometry(0.13, 0.02, 6, 14), carbon, 0.32, 1.02, 1.36).rotation.x = 1.0;
+  const wheel = add(new THREE.TorusGeometry(0.13, 0.02, 6, 14), carbon, 0.32, 1.02, 1.36);
+  wheel.rotation.x = 1.0;
+  wheel.userData.fpCockpitCovered = true;
   // 앞유리 기둥 + 가운데 살 + 와이퍼
   for (const side of [-1, 1]) {
     T([side * 0.66, 0.92, 1.87], [side * 0.725, 1.49, 1.5], 0.04, accent);
-    T([side * 0.04, 0.965, 1.9], [side * 0.48, 1.02, 1.87], 0.012, dark);
+    T([side * 0.04, 0.965, 1.9], [side * 0.48, 1.02, 1.87], 0.012, dark).userData.fpCockpitCovered = true;
   }
   T([0, 0.94, 1.89], [0, 1.5, 1.515], 0.022, accent);
 
@@ -53,9 +55,9 @@ export function buildVan({ add, body, M }) {
     flat(box(0.014, 0.03, 0.12, metal, side * 0.888, 0.64, -0.46));
     box(0.07, 0.03, 1.1, metal, side * 0.88, 0.265, 0.05);
     // 둥근 백미러 (받침 + 거울)
-    T([side * 0.8, 0.98, 1.5], [side * 0.98, 1.06, 1.58], 0.012);
-    add(new THREE.CylinderGeometry(0.075, 0.075, 0.025, 12).rotateX(Math.PI / 2), accent, side * 0.99, 1.09, 1.585);
-    flat(add(new THREE.CircleGeometry(0.06, 12).rotateY(Math.PI), dark, side * 0.99, 1.09, 1.571));
+    T([side * 0.8, 0.98, 1.5], [side * 0.98, 1.06, 1.58], 0.012).userData.fpCockpitCovered = true;
+    add(new THREE.CylinderGeometry(0.075, 0.075, 0.025, 12).rotateX(Math.PI / 2), accent, side * 0.99, 1.09, 1.585).userData.fpCockpitCovered = true;
+    flat(add(new THREE.CircleGeometry(0.06, 12).rotateY(Math.PI), dark, side * 0.99, 1.09, 1.571)).userData.fpCockpitCovered = true;
     // 동그란 눈 헤드라이트: 크롬 테 + 등 + 눈동자 + 주황 깜빡이
     flat(add(new THREE.CylinderGeometry(0.155, 0.155, 0.05, 20).rotateX(Math.PI / 2), metal, side * 0.5, 0.6, 2.035));
     flat(add(new THREE.CircleGeometry(0.125, 18), lamp, side * 0.5, 0.6, 2.062));
