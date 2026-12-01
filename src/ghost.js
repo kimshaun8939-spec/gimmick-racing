@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // 고스트 (반투명 차, 부딪히지 않음) — 설정 ghost: 'off' | 'best' | 'bot'
 //
 //   'best' = 이 맵 + 이 차로 달린 내 최고 완주(레이스 전체, 여러 바퀴면 모든 바퀴)를 그대로 다시 보여 줌
@@ -46,7 +47,7 @@ function lookWithBuild(look, sig) {
   try {
     return partLookHook(look, cleanSig(sig)) || look;
   } catch (err) {
-    console.warn('고스트 부품 모양', err);
+    console.warn(t("ghost_part_shape"), err);
     return look;
   }
 }
@@ -196,7 +197,7 @@ export function createGhost(o) {
       const tr = decode(fromB64(j.data));
       return { lap: j.lap, tr, marks: Float32Array.from(j.marks.map((ms) => (ms < 0 ? NaN : ms / 1000))), react: j.react ?? reactionOf(tr) };
     } catch (err) {
-      console.warn('고스트 불러오기 실패', err);
+      console.warn(t("failed_to_load_ghost"), err);
       return null;
     }
   }
@@ -224,7 +225,7 @@ export function createGhost(o) {
     try {
       return parseRun(localStorage.getItem(KEY_RUN(o.mapName, o.carId)));
     } catch (err) {
-      console.warn('고스트 불러오기 실패', err);
+      console.warn(t("failed_to_load_ghost"), err);
       return null;
     }
   }
@@ -418,11 +419,11 @@ export function createGhost(o) {
       try {
         friend = parseRun(json);
       } catch (err) {
-        console.warn('친구 고스트 불러오기 실패', err);
+        console.warn(t("failed_to_load_friend_s_ghost"), err);
         friend = null;
       }
       if (!friend) return false;
-      friend.name = name || '친구';
+      friend.name = name || t("friend");
       makeModel(look, '#ff9a3d', friend.build);
       modelCar = 'friend';
       kind = 'friend';

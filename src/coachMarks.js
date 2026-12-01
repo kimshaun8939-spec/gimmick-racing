@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // 코치 마크 안내 (작업 C, 2026-11-15, 설계 .debug/design/upgrade-design.md 8.3)
 //   새 기능이 열리면 화면을 어둡게 하고 눌러야 할 버튼만 구멍을 뚫어 빛나게 + 말풍선. 그 버튼만 눌림.
 //   단계마다 [건너뛰기](이 안내만 끝) · 작은 '안내 모두 끄기'. Enter = 빛나는 버튼 누르기 / 다음, Esc = 건너뛰기,
@@ -49,75 +50,75 @@ const W = 'click', I = 'info';
 /** 안내 스크립트 13개 (설계 8.3). t: click = 그 버튼을 눌러야 다음, info = [다음] 버튼 */
 export const SCRIPTS = {
   garage: [
-    { t: W, target: 'home.garage', title: '차고가 열렸어요!', text: '차를 구경하고 골라 타는 곳이에요. 눌러 보세요.' },
-    { t: W, target: 'garage.card', title: '차 고르기', text: '가진 차는 바로 탈 수 있고, 잠긴 차는 레벨이 되면 살 수 있어요. 차를 눌러 보세요.' },
-    { t: W, target: 'garage.tab.custom', title: '🎨 색 바꾸기', text: '이 탭에서 차 색을 바꿔요.' },
-    { t: I, target: 'garage.paint', title: '마음에 드는 색을 골라요', text: '골랐으면 Esc(또는 ‹ 버튼)로 돌아가요.' },
+    { t: W, target: 'home.garage', title: t("the_garage_is_open"), text: t("it_s_a_place_to_look") },
+    { t: W, target: 'garage.card', title: t("choosing_a_car"), text: t("the_car_you_have_can_ride") },
+    { t: W, target: 'garage.tab.custom', title: t("change_the_color"), text: t("change_the_color_of_the_car") },
+    { t: I, target: 'garage.paint', title: t("choose_your_favorite_color"), text: t("once_you_ve_selected_go_back") },
   ],
   time: [
-    { t: W, target: 'home.play', title: '타임 어택이 열렸어요!', text: '플레이를 누르면 레이스 방식을 고를 수 있어요.' },
-    { t: W, target: 'mode.time', title: '⏱️ 타임 어택', text: '이 카드를 눌러 골라요.' },
-    { t: I, target: 'mode.time', title: '나와의 승부', text: '내 최고 기록 고스트와 같이 달려요. 구간마다 빨라졌는지 알려 줘요.' },
+    { t: W, target: 'home.play', title: t("time_attack_is_open"), text: t("you_can_choose_the_race_method") },
+    { t: W, target: 'mode.time', title: t("time_attack"), text: t("click_on_this_card_to_pick") },
+    { t: I, target: 'mode.time', title: t("a_match_with_me"), text: t("run_like_my_best_record_ghost") },
   ],
   records: [
-    { t: W, target: 'home.records', title: '내 기록이 열렸어요!', text: '맵마다 내 최고 기록을 모아 봐요.' },
-    { t: I, target: 'records.mine', title: '맵마다 내 최고', text: '완주 시간 · 최고 랩 · 구간 기록이 여기 쌓여요. 위 띠에서 맵을 바꿔요.' },
+    { t: W, target: 'home.records', title: t("my_record_is_open"), text: t("collect_my_best_records_on_each") },
+    { t: I, target: 'records.mine', title: t("every_map_is_my_best"), text: t("records_of_the_completion_time_the") },
   ],
   parts: [
-    { t: W, target: 'home.garage', title: '부품 조립이 열렸어요!', text: '차고에서 부품을 바꿔 끼울 수 있어요.' },
-    { t: W, target: 'garage.card', title: '내 차 고르기', text: '부품을 끼울 차를 눌러요.' },
-    { t: W, target: 'garage.tab.parts', title: '🔧 조립 탭', text: '엔진 · 기어 · 타이어 · 윙 · 배 부품 칸이 있어요.' },
-    { t: W, target: 'parts.slot.gearbox', title: '기어 칸', text: '바꿀 칸을 먼저 골라요.' },
-    { t: W, target: 'parts.card.gear_short', title: '가속 기어', text: '부품마다 좋은 점 · 아쉬운 점이 있어요. 눌러서 비교해 보고, 마음에 들면 [끼우기]를 눌러요.' },
+    { t: W, target: 'home.garage', title: t("parts_assembly_is_open"), text: t("you_can_replace_parts_in_the") },
+    { t: W, target: 'garage.card', title: t("picking_my_car"), text: t("press_the_car_to_insert_the") },
+    { t: W, target: 'garage.tab.parts', title: t("build_tab"), text: t("there_are_engines_gears_tires_wings") },
+    { t: W, target: 'parts.slot.gearbox', title: t("gear_kan"), text: t("first_choose_the_space_you_want") },
+    { t: W, target: 'parts.card.gear_short', title: t("accelerated_gear"), text: t("each_part_has_its_own_good") },
   ],
   shop: [
-    { t: W, target: 'home.shop', title: '상점이 열렸어요!', text: '차 · 부품 · 색을 사는 곳이에요.' },
-    { t: W, target: 'shop.kind.part', title: '🔧 부품', text: '종류를 골라 구경해요.' },
-    { t: I, target: 'shop.money', title: '⬡ 피트 조각', text: '레이스 · 목표 · 아카데미에서 모은 피트 조각으로 차와 부품을 사요.' },
-    { t: W, target: 'shop.card', title: '상품 보기', text: '카드를 눌러 자세히 봐요. 사는 건 아래 버튼을 직접 누를 때만이에요.' },
+    { t: W, target: 'home.shop', title: t("shop_unlocked"), text: t("it_is_a_place_where_cars") },
+    { t: W, target: 'shop.kind.part', title: t("parts"), text: t("choose_and_take_a_look") },
+    { t: I, target: 'shop.money', title: t("feet_pieces"), text: t("race_goal_buy_tea_and_parts") },
+    { t: W, target: 'shop.card', title: t("view_products"), text: t("click_on_the_card_to_look") },
   ],
   goals: [
-    { t: W, target: 'home.goals', title: '업적과 목표가 열렸어요!', text: '그동안 달린 기록도 이미 쌓여 있어요.' },
-    { t: W, target: 'meta.tab.goals', title: '일일 · 주간 목표', text: '매일 바뀌는 목표를 깨면 보상을 받아요.' },
-    { t: W, target: 'meta.tab.path', title: '보상 길', text: '레벨마다 무엇이 열리는지 한눈에 봐요.' },
+    { t: W, target: 'home.goals', title: t("achievements_goals_unlocked"), text: t("records_that_have_run_so_far") },
+    { t: W, target: 'meta.tab.goals', title: t("daily_weekly_goals"), text: t("if_you_break_the_goal_that") },
+    { t: W, target: 'meta.tab.path', title: t("reward_road"), text: t("take_a_look_at_what_opens") },
   ],
   custom: [
-    { t: W, target: 'home.garage', title: '코스튬이 열렸어요!', text: '차고에서 차를 꾸며요.' },
-    { t: W, target: 'garage.card', title: '꾸밀 차', text: '차를 눌러요.' },
-    { t: W, target: 'garage.tab.custom', title: '🎨 커스텀 탭', text: '색 아래에 코스튬이 생겼어요.' },
-    { t: W, target: 'garage.costume', title: '✦ 코스튬', text: '눌러서 미리 봐요. ✿ 커스텀 조각으로 꾸며요.' },
+    { t: W, target: 'home.garage', title: t("liveries_unlocked"), text: t("decorate_your_car_in_the_garage") },
+    { t: W, target: 'garage.card', title: t("tea_to_decorate"), text: t("press_the_car") },
+    { t: W, target: 'garage.tab.custom', title: t("customize_tab"), text: t("there_is_a_costume_under_the") },
+    { t: W, target: 'garage.costume', title: t("liveries"), text: t("click_to_preview_decorate_with_custom") },
   ],
   item: [
-    { t: W, target: 'home.play', title: '파워업 레이스가 열렸어요!', text: '플레이를 눌러요.' },
-    { t: I, target: 'mode.item', title: '🎁 파워업 레이스', text: '상자를 지나 아이템을 얻고, 부스터 · 로켓 · 방어막으로 순위를 다퉈요.' },
+    { t: W, target: 'home.play', title: t("power_up_race_unlocked"), text: t("press_play") },
+    { t: I, target: 'mode.item', title: t("power_up_race_2"), text: t("pass_through_the_box_and_get") },
   ],
   upgrade: [
-    { t: W, target: 'home.garage', title: '부품 강화가 열렸어요!', text: '가진 부품을 더 좋게 만들 수 있어요.' },
-    { t: W, target: 'garage.card', title: '내 차', text: '차를 눌러요.' },
-    { t: W, target: 'garage.tab.parts', title: '🔧 조립 탭', text: '부품 카드에 별이 생겼어요.' },
-    { t: I, target: 'parts.star', title: '★ 강화 단계', text: '강화하면 장점은 커지고 약점은 줄어요.' },
-    { t: W, target: 'parts.upgrade', title: '◆ 강화', text: '강화 조각으로 강화해요. 눌러서 강화 창을 열어요.' },
-    { t: I, target: 'upgrade.chance', title: '확률', text: '실패해도 단계는 안 내려가요. 실패할수록 다음 확률이 올라요. 진짜 강화는 직접 눌러요.' },
+    { t: W, target: 'home.garage', title: t("part_upgrades_unlocked"), text: t("you_can_make_the_parts_you") },
+    { t: W, target: 'garage.card', title: t("my_car"), text: t("press_the_car") },
+    { t: W, target: 'garage.tab.parts', title: t("build_tab"), text: t("the_part_card_has_a_star") },
+    { t: I, target: 'parts.star', title: t("upgrade_level"), text: t("reinforcement_increases_the_advantages_and_reduces") },
+    { t: W, target: 'parts.upgrade', title: t("upgrade"), text: t("reinforce_with_reinforced_pieces_click_to") },
+    { t: I, target: 'upgrade.chance', title: t("probability"), text: t("failed_attempts_keep_your_current_level") },
   ],
   compare: [
-    { t: W, target: 'home.garage', title: '차 비교가 열렸어요!', text: '차고로 가요.' },
-    { t: W, target: 'garage.compare', title: '⚖ 비교', text: '이 버튼으로 차 3대까지 성능을 나란히 봐요. 목록 위 정렬도 열렸어요.' },
+    { t: W, target: 'home.garage', title: t("car_comparison_unlocked"), text: t("go_to_the_garage") },
+    { t: W, target: 'garage.compare', title: t("compare"), text: t("take_a_look_at_the_performance") },
   ],
   champ: [
-    { t: W, target: 'home.play', title: '시즌이 열렸어요!', text: '플레이를 눌러요.' },
-    { t: W, target: 'mode.champ', title: '🏆 그랑프리 · 시즌', text: '여러 맵을 이어 달리고 점수로 챔피언을 정해요.' },
-    { t: W, target: 'mode.next', title: '다음으로', text: '시즌에 넣을 맵을 고르러 가요.' },
-    { t: I, target: 'season.kinds', title: '시즌 맵 구성', text: '기본 시즌 · 랜덤 · 직접 고르기 중에서 골라요.' },
+    { t: W, target: 'home.play', title: t("the_season_is_open"), text: t("press_play") },
+    { t: W, target: 'mode.champ', title: t("grand_prix_season_2"), text: t("run_through_multiple_maps_and_set") },
+    { t: W, target: 'mode.next', title: t("next_up"), text: t("i_m_going_to_pick_a") },
+    { t: I, target: 'season.kinds', title: t("season_map_composition_2"), text: t("choose_between_basic_season_random_and") },
   ],
   ranking: [
-    { t: W, target: 'home.records', title: '온라인 순위표가 열렸어요!', text: '다른 사람들 기록과 겨뤄요.' },
-    { t: I, target: 'records.board', title: '🌐 세계 순위', text: '혼자 달린 완주 기록이 맵마다 올라가요.' },
-    { t: I, target: 'records.ghost', title: '👻 같이 달리기', text: '그 사람의 주행 고스트와 같은 차로 타임 어택해요.' },
+    { t: W, target: 'home.records', title: t("online_leaderboards_are_open"), text: t("compete_with_other_people_s_records") },
+    { t: I, target: 'records.board', title: t("world_ranking"), text: t("the_record_of_finishing_running_alone") },
+    { t: I, target: 'records.ghost', title: t("race_ghost_2"), text: t("time_attacks_with_the_same_car") },
   ],
   online: [
-    { t: W, target: 'home.online', title: '온라인 방이 열렸어요!', text: '친구와 같이 달려요.' },
-    { t: I, target: 'lobby.create', title: '방 만들기', text: '방을 만들면 4자리 코드가 생겨요.', lobby: true },
-    { t: I, target: 'lobby.join', title: '코드 공유', text: '친구에게 코드나 링크를 보내면 같은 방에 들어와요.', lobby: true },
+    { t: W, target: 'home.online', title: t("the_online_room_is_open"), text: t("i_run_with_my_friend") },
+    { t: I, target: 'lobby.create', title: t("create_room"), text: t("create_a_room_to_get_a"), lobby: true },
+    { t: I, target: 'lobby.join', title: t("share_code"), text: t("if_you_send_a_code_or"), lobby: true },
   ],
 };
 export const STEP_COUNT = Object.values(SCRIPTS).reduce((n, s) => n + s.length, 0);
@@ -164,8 +165,8 @@ export function lockTip(anchor, featureId, { onRace, host = document.body } = {}
   const el = document.createElement('div');
   el.className = 'cm-tip';
   el.setAttribute('role', 'dialog');
-  el.setAttribute('aria-label', `${f.name} 잠김`);
-  el.innerHTML = `<b>🔒 Lv.${r.level}에 열려요${r.races ? ` · 약 ${r.races}판 뒤` : ''}</b><p>${escH(f.icon)} ${escH(f.name)} · ${escH(f.desc)}</p><div class="cm-tipbtns">${onRace ? '<button class="gm-btn primary small" data-cm="race">🏁 지금 레이스하기</button>' : ''}<button class="gm-btn small" data-cm="close">닫기</button></div>`;
+  el.setAttribute('aria-label', t("locked", { v0: f.name }));
+  el.innerHTML = `<b>${t("open_on_lv", { v0: r.level, v1: r.races ? ` ${t("about_version", { v0: r.races })}` : '' })}</b><p>${escH(f.icon)} ${escH(f.name)} · ${escH(f.desc)}</p><div class="cm-tipbtns">${onRace ? `<button class="gm-btn primary small" data-cm="race">${t("lace_now")}</button>` : ''}<button class="gm-btn small" data-cm="close">${t("close")}</button></div>`;
   host.appendChild(el);
   tipEl = el;
   // 자리: 버튼 아래(안 되면 위), 화면 안
@@ -225,10 +226,10 @@ export function createCoach(opts = {}) {
   root.innerHTML = `<div class="cm-shade" data-s="t"></div><div class="cm-shade" data-s="b"></div><div class="cm-shade" data-s="l"></div><div class="cm-shade" data-s="r"></div>
     <div class="cm-cover"></div><div class="cm-ring"></div>
     <div class="cm-bubble" role="dialog" aria-modal="true" aria-live="polite">
-      <div class="cm-top"><span class="cm-n"></span><button type="button" class="cm-off">안내 모두 끄기</button></div>
+      <div class="cm-top"><span class="cm-n"></span><button type="button" class="cm-off">${t("disable_all_guides")}</button></div>
       <h4></h4><p></p>
-      <div class="cm-btns"><button type="button" class="gm-btn small cm-skip">건너뛰기 <kbd>Esc</kbd></button><button type="button" class="gm-btn small primary cm-next">다음 <kbd>Enter</kbd></button></div>
-      <div class="cm-wait" hidden>잠깐만요…</div>
+      <div class="cm-btns"><button type="button" class="gm-btn small cm-skip">${t("skip_2")} <kbd>Esc</kbd></button><button type="button" class="gm-btn small primary cm-next">${t("next_2")} <kbd>Enter</kbd></button></div>
+      <div class="cm-wait" hidden>${t("wait_a_minute")}</div>
     </div>`;
   document.body.appendChild(root);
   const $ = (s) => root.querySelector(s);
@@ -265,7 +266,7 @@ export function createCoach(opts = {}) {
   $('.cm-off').addEventListener('click', () => {
     gate.setCoachOff(true);
     end('skipped');
-    if (opts.toast) opts.toast('🎓 안내를 모두 껐어요 · 설정 → 안내에서 다시 볼 수 있어요');
+    if (opts.toast) opts.toast(t("i_turned_off_all_guides_settings"));
   });
 
   function place(el) {
@@ -318,7 +319,7 @@ export function createCoach(opts = {}) {
     bubble.querySelector('h4').textContent = s.title;
     bubble.querySelector('p').textContent = s.text;
     $('.cm-next').hidden = s.t === W;
-    $('.cm-next').innerHTML = cur.i === cur.steps.length - 1 ? '알겠어요 <kbd>Enter</kbd>' : '다음 <kbd>Enter</kbd>';
+    $('.cm-next').innerHTML = cur.i === cur.steps.length - 1 ? `${t("i_know")} <kbd>Enter</kbd>` : `${t("next_2")} <kbd>Enter</kbd>`;
     if (cur.el) cur.el.classList.remove('cm-target');
     for (const e of document.querySelectorAll('.cm-target')) e.classList.remove('cm-target');
     cur.el = null;
@@ -380,7 +381,7 @@ export function createCoach(opts = {}) {
     if (!el && performance.now() - cur.since > (cur.i === 0 ? 4000 : 6000)) {
       // 6초 안에 대상이 안 나타나면 그 단계 건너뜀 (두 번 이어지면 안내를 멈춤)
       gate.noteMissed(cur.id, cur.i + 1);
-      console.info('[coach] 대상 없음', cur.id, cur.i + 1, s.target);
+      console.info(t("coach_no_target"), cur.id, cur.i + 1, s.target);
       cur.missedRun = (cur.missedRun || 0) + 1;
       if (cur.missedRun >= 2) return end('skipped');
       if (cur.i + 1 >= cur.steps.length) return end(cur.i > 0 && cur.missedRun < 2 ? 'done' : 'skipped'); // 마지막 설명만 못 찾음 = 본 것으로

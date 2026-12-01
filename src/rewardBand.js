@@ -1,3 +1,4 @@
+import { t, formatNumber } from './i18n.js';
 import { medalIcon, MEDAL_NAMES, medalTime } from './medals.js';
 // 결과 화면 '보상 띠' + '레벨 업 카드' (rewards1, 2026-11-15, 점검 .debug/agents/rewards-review.md 제안 A·C)
 //   보상 띠 (완주 시간 바로 아래 한 줄, 휴대폰도 첫 화면 안):
@@ -20,7 +21,7 @@ import { ensureMetaStyle } from './meta.js';
 import { setLast } from './gameData.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const n = (v) => Math.floor(v || 0).toLocaleString('ko-KR');
+const n = (v) => formatNumber(Math.floor(v || 0));
 const num = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : 0);
 const pct = (v) => Math.round(Math.max(0, Math.min(1, v)) * 1000) / 10;
 const reduced = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
@@ -64,17 +65,17 @@ function artHtml(it) {
   const thumb = it.kind === 'car' ? it.id : `${it.carId}@${it.id}`;
   return `<span class="rw-thumb" data-rw-thumb="${esc(thumb)}" data-rw-car="${esc(it.carId || it.id)}" data-rw-costume="${esc(it.kind === 'costume' ? it.id : '')}"><span class="rw-emoji">${it.kind === 'car' ? '🚗' : '✦'}</span></span>`;
 }
-const KIND_LABEL = { car: '새 차', part: '부품', paint: '색', costume: '코스튬', tier: '티어' };
+const KIND_LABEL = { car: t("new_car"), part: t("part"), paint: t("color_2"), costume: t("livery"), tier: t("tier") };
 /** 가격 글: 아이콘 + 숫자 (재화 3종, upgradeD2) */
 const priceTxt = (it) => (it.price > 0 ? `${currencyIcon(it.currency || (it.kind === 'part' || it.kind === 'car' ? 'pit' : 'custom'), 12)} ${n(it.price)}` : '');
 /** 타일 아래 작은 줄 (HTML) */
 function subHtml(it) {
   if (rewardLock(it)) return rewardLockText(it);
-  if (it.kind === 'part') return `${esc(it.slotName)} · ${it.how === 'gift' ? '선물' : priceTxt(it)}`;
+  if (it.kind === 'part') return `${esc(it.slotName)} · ${it.how === 'gift' ? t("present") : priceTxt(it)}`;
   if (it.kind === 'costume') return `${esc(it.carName)} · ${priceTxt(it)}`;
-  if (it.kind === 'car') return it.state === 'owned' ? '내 차' : `${priceTxt(it)}으로 살 수 있어요`;
-  if (it.kind === 'paint') return it.state === 'owned' ? '모든 차에 칠하기' : `${priceTxt(it)} · 모든 차에 칠하기`;
-  return '등급 이름';
+  if (it.kind === 'car') return it.state === 'owned' ? t("my_car") : t("i_can_buy_it_with_2", { v0: priceTxt(it) });
+  if (it.kind === 'paint') return it.state === 'owned' ? t("paint_all_cars") : t("paint_all_cars_2", { v0: priceTxt(it) });
+  return t("rating_name");
 }
 
 // ───────── 모델 ─────────
@@ -122,32 +123,32 @@ export function rewardBandHtml(m) {
   if (!m) return '';
   const a = m.after, b = m.before;
   const bp = m.max ? 100 : m.levelUp ? 0 : pct(b.pct), ap = m.max ? 100 : pct(a.pct); // 최고 레벨이면 막대가 꽉 찬 채로
-  const left = m.max ? '최고 레벨' : `${n(a.have)} / ${n(a.need)} XP · 다음 레벨까지 <b>${n(a.need - a.have)} XP</b>${m.toNext && m.toNext.races ? ` <em>(약 ${m.toNext.races}판)</em>` : ''}`;
+  const left = m.max ? t("top_level") : `${t("xp_to_the_next_level", { v0: n(a.have), v1: n(a.need) })} <b>${n(a.need - a.have)} XP</b>${m.toNext && m.toNext.races ? ` <em>${t("approximately_version", { v0: m.toNext.races })}</em>` : ''}`;
   const xp = `<div class="rw-xp">
-    <div class="rw-lvrow"><span class="rw-tierico" style="--tc:${esc(a.color)}" data-rw-ico>${esc(a.icon)}</span><b class="rw-lv">Lv.<span data-rw-lv>${a.level}</span></b><small class="rw-tier" data-rw-tier style="color:${esc(a.color)}">${esc(a.title)}</small>${m.levelUp ? '<em class="rw-stamp on">레벨 업!</em>' : ''}
+    <div class="rw-lvrow"><span class="rw-tierico" style="--tc:${esc(a.color)}" data-rw-ico>${esc(a.icon)}</span><b class="rw-lv">Lv.<span data-rw-lv>${a.level}</span></b><small class="rw-tier" data-rw-tier style="color:${esc(a.color)}">${esc(a.title)}</small>${m.levelUp ? `<em class="rw-stamp on">${t("level_up_2")}</em>` : ''}
       <strong class="rw-gain">+<span data-rw-count="${m.gained}">${n(m.gained)}</span> XP</strong></div>
-    <div class="rw-bar" role="progressbar" aria-label="다음 레벨 경험치" aria-valuemin="0" aria-valuemax="${a.need}" aria-valuenow="${Math.min(a.have, a.need)}">
+    <div class="rw-bar" role="progressbar" aria-label="${t("next_level_experience")}" aria-valuemin="0" aria-valuemax="${a.need}" aria-valuenow="${Math.min(a.have, a.need)}">
       <i class="rw-old" style="width:${bp}%"></i><i class="rw-new" style="left:${bp}%;width:${Math.max(0, ap - bp)}%"></i></div>
     <small class="rw-left">${left}</small></div>`;
   // 세 조각 칩: 이번 판 +n (숫자가 올라감) · 아래 보유
-  const chip = (k) => { const c = CURRENCIES[k], g = num(m.gain[k]); return `<span class="rw-c rw-c-${k}${g ? '' : ' zero'}" style="--cur:${c.color}" title="${esc(c.name + ' · ' + c.use)}" aria-label="${esc(c.name)} +${n(g)}개, 보유 ${n(m.wallet[k])}개">${currencyIcon(k, 24)}<span class="rw-cv"><b>+<span data-rw-count="${g}">${n(g)}</span></b><small><i class="rw-cn">${esc(c.short)} </i><i class="rw-hold">보유 </i>${n(m.wallet[k])}</small></span></span>`; };
-  const coin = `<div class="rw-coin rw-cur"><small class="rw-curhead">이번 판 조각 <em>· 보유</em></small><div class="rw-curs">${CUR_KINDS.map(chip).join('')}</div></div>`;
+  const chip = (k) => { const c = CURRENCIES[k], g = num(m.gain[k]); return `<span class="rw-c rw-c-${k}${g ? '' : ' zero'}" style="--cur:${c.color}" title="${esc(c.name + ' · ' + c.use)}" aria-label="${t("owned_2", { v4: esc(c.name), v5: n(g), v6: n(m.wallet[k]) })}">${currencyIcon(k, 24)}<span class="rw-cv"><b>+<span data-rw-count="${g}">${n(g)}</span></b><small><i class="rw-cn">${esc(c.short)} </i><i class="rw-hold">${t("owned")} </i>${n(m.wallet[k])}</small></span></span>`; };
+  const coin = `<div class="rw-coin rw-cur"><small class="rw-curhead">${t("this_piece_of_board_piece")} <em>${t("retained")}</em></small><div class="rw-curs">${CUR_KINDS.map(chip).join('')}</div></div>`;
   let next;
   if (m.next) {
     const main = pickNext(m.next.items);
     const rest = m.next.items.filter((x) => x !== main);
     // 다른 차 코스튬만 남았을 때: 내 차의 다음 코스튬도 같이 알려 줌
-    const mineTxt = !main.mine && m.mineNext && m.mineNext.level > m.next.level ? ` · 내 차 다음 코스튬 Lv.${m.mineNext.level} ${m.mineNext.name}` : '';
-    const more = rest.slice(0, 2).map((x) => (x.kind === 'costume' && !x.mine ? `${x.carName} 코스튬` : x.name)).join(' · ') + (rest.length > 2 ? ` 외 ${rest.length - 2}` : '');
+    const mineTxt = !main.mine && m.mineNext && m.mineNext.level > m.next.level ? ` ${t("my_car_next_costume_lv", { v0: m.mineNext.level, v1: m.mineNext.name })}` : '';
+    const more = rest.slice(0, 2).map((x) => (x.kind === 'costume' && !x.mine ? t("costume", { v0: x.carName }) : x.name)).join(' · ') + (rest.length > 2 ? ` ${t("other_than", { v0: rest.length - 2 })}` : '');
     // 바로 다음 레벨이면 남은 XP·판 수는 막대 아래 줄과 같으므로 안 적음
-    const when = m.toReward && m.toReward.xp && m.next.level > m.after.level + 1 ? `${n(m.toReward.xp)} XP 남음 · 약 ${m.toReward.races}판` : '';
+    const when = m.toReward && m.toReward.xp && m.next.level > m.after.level + 1 ? t("xp_remaining_about_version", { v0: n(m.toReward.xp), v1: m.toReward.races }) : '';
     next = `<div class="rw-next" title="${esc(m.next.items.map((x) => `${KIND_LABEL[x.kind]} · ${x.name}`).join('\n'))}">
       <div class="rw-art rw-k-${main.kind}">${artHtml(main)}</div>
-      <div class="rw-ntext"><small>다음 보상 · <b>Lv.${m.next.level}</b>${when ? ` · ${when}` : ''}</small><b class="rw-nname">${main.kind === 'costume' && !main.mine ? esc(main.carName) + ' · ' : ''}${esc(main.name)}</b><span>${esc(KIND_LABEL[main.kind])}${main.kind === 'part' ? ' · ' + esc(main.slotName) : ''}${more ? ' 외 ' + rest.length + '개: ' + esc(more) : ''}${esc(mineTxt)}</span></div></div>`;
+      <div class="rw-ntext"><small>${t("next_reward")} <b>Lv.${m.next.level}</b>${when ? ` · ${when}` : ''}</small><b class="rw-nname">${main.kind === 'costume' && !main.mine ? esc(main.carName) + ' · ' : ''}${esc(main.name)}</b><span>${esc(KIND_LABEL[main.kind])}${main.kind === 'part' ? ' · ' + esc(main.slotName) : ''}${more ? ` ${t("outside")} ` + rest.length + `${t("dog_3")} ` + esc(more) : ''}${esc(mineTxt)}</span></div></div>`;
   } else {
-    next = `<div class="rw-next rw-done"><div class="rw-art"><span class="rw-emoji">🏁</span></div><div class="rw-ntext"><small>다음 보상</small><b class="rw-nname">모든 레벨 보상 달성</b><span>피트 샵에서 조각으로 차·부품·꾸미기를 사 보세요</span></div></div>`;
+    next = `<div class="rw-next rw-done"><div class="rw-art"><span class="rw-emoji">🏁</span></div><div class="rw-ntext"><small>${t("next_reward_2")}</small><b class="rw-nname">${t("achieve_all_level_rewards")}</b><span>${t("buy_tea_parts_and_decorating_in")}</span></div></div>`;
   }
-  return `${m.medal?'<div class="ms-result-medal">'+medalIcon(m.medal.tier)+MEDAL_NAMES[m.medal.tier-1]+'메달 달성!'+(m.medal.next?' · 다음 '+MEDAL_NAMES[m.medal.tier]+' '+medalTime(m.medal.next):' · 모든 메달을 모았어요')+'</div>':''}<section class="rw-band${m.levelUp ? ' lvup' : ''}${m.max ? ' max' : ''}" data-rw-band aria-label="이번 판 보상">${xp}${coin}${next}</section>`;
+  return `${m.medal?'<div class="ms-result-medal">'+medalIcon(m.medal.tier)+MEDAL_NAMES[m.medal.tier-1]+t("medal_achieved")+(m.medal.next?` ${t("next_3")} `+MEDAL_NAMES[m.medal.tier]+' '+medalTime(m.medal.next):` ${t("all_medals_were_collected")}`)+'</div>':''}<section class="rw-band${m.levelUp ? ' lvup' : ''}${m.max ? ' max' : ''}" data-rw-band aria-label="${t("rewards_for_this_edition")}">${xp}${coin}${next}</section>`;
 }
 
 // ───────── 레벨 업 카드 ─────────
@@ -165,7 +166,7 @@ function goUrl(it, carId) {
 }
 function tile(it, m) {
   const url = m.room ? '' : goUrl(it, m.carId);
-  const inner = `<span class="rw-tart rw-k-${it.kind}">${artHtml(it)}</span><span class="rw-tkind">${esc(KIND_LABEL[it.kind])}</span><b>${esc(it.name)}</b><small>${subHtml(it)}</small>${url ? '<span class="rw-tgo">바로 가기 ›</span>' : ''}`;
+  const inner = `<span class="rw-tart rw-k-${it.kind}">${artHtml(it)}</span><span class="rw-tkind">${esc(KIND_LABEL[it.kind])}</span><b>${esc(it.name)}</b><small>${subHtml(it)}</small>${url ? `<span class="rw-tgo">${t("shortcut")}</span>` : ''}`;
   return url ? `<button type="button" class="rw-tile" data-rw-go="${esc(url)}">${inner}</button>` : `<div class="rw-tile">${inner}</div>`;
 }
 /** 타일 순서: 내 차·공용 (차·부품·색·내 코스튬) → 다른 차 코스튬. 티어는 머리에 */
@@ -176,17 +177,17 @@ function tileOrder(list) {
 export function levelUpHtml(m) {
   if (!m || (!m.levelUp && !m.gifts.length)) return '';
   const gifts = m.gifts.length
-    ? `<div class="rw-gifts"><span>🎁 받은 선물</span><b>${m.gifts.map((g) => esc(g.name)).join(' · ')}</b><small>${esc(m.gifts.map((g) => g.text.replace(/^🔧 새 부품: [^—]*— /, '')).join(' · '))}</small>${m.room ? '' : !isOpen('parts') ? `<small>🔒 Lv.${levelOf('parts')}에 열려요</small>` : `<button type="button" class="rw-giftgo" data-rw-go="${esc(goUrl({ kind: 'part' }, m.carId))}">차고에서 끼우기 ›</button>`}</div>`
+    ? `<div class="rw-gifts"><span>${t("the_gift_you_received")}</span><b>${m.gifts.map((g) => esc(g.name)).join(' · ')}</b><small>${esc(m.gifts.map((g) => g.text.replace(/^🔧 새 부품: [^—]*— /, '')).join(' · '))}</small>${m.room ? '' : !isOpen('parts') ? `<small>${t("open_at_lv", { v0: levelOf('parts') })}</small>` : `<button type="button" class="rw-giftgo" data-rw-go="${esc(goUrl({ kind: 'part' }, m.carId))}">${t("insert_in_the_garage_2")}</button>`}</div>`
     : '';
-  if (!m.levelUp) return `<section class="rw-levelup gift-only" aria-label="받은 선물">${gifts}</section>`;
+  if (!m.levelUp) return `<section class="rw-levelup gift-only" aria-label="${t("received_gift")}">${gifts}</section>`;
   const tier = m.unlocked.find((x) => x.kind === 'tier');
   const tiles = tileOrder(m.unlocked);
   const shown = tiles.slice(0, 4), more = tiles.slice(4);
-  const nextTxt = m.next ? `다음 보상 Lv.${m.next.level}` : '';
-  return `<section class="rw-levelup" aria-label="레벨 업">
-    <header><span class="rw-burst" aria-hidden="true">🎉</span><div><b>Lv.${m.after.level} 달성</b><small>${tiles.length ? '새로 열렸어요' : '이번 레벨엔 새 보상이 없어요' + (nextTxt ? ' · ' + nextTxt : '')}</small></div>${CUR_KINDS.some((k) => m.lvBonus[k] > 0) ? `<span class="rw-lvbonus"><small>레벨 업 보너스</small>${rewardChipsHtml(m.lvBonus, { size: 15 })}</span>` : ''}${tier ? `<span class="rw-tierup" style="--tc:${esc(tier.color)}">${esc(tier.icon)} ${esc(tier.name)} 승급</span>` : ''}</header>
+  const nextTxt = m.next ? t("next_reward_lv", { v0: m.next.level }) : '';
+  return `<section class="rw-levelup" aria-label="${t("level_up_3")}">
+    <header><span class="rw-burst" aria-hidden="true">🎉</span><div><b>${t("achieved_lv_2", { v0: m.after.level })}</b><small>${tiles.length ? t("newly_opened") : t("no_new_rewards_at_this_level") + (nextTxt ? ' · ' + nextTxt : '')}</small></div>${CUR_KINDS.some((k) => m.lvBonus[k] > 0) ? `<span class="rw-lvbonus"><small>${t("level_up_bonus")}</small>${rewardChipsHtml(m.lvBonus, { size: 15 })}</span>` : ''}${tier ? `<span class="rw-tierup" style="--tc:${esc(tier.color)}">${t("promotion", { v1: esc(tier.icon), v2: esc(tier.name) })}</span>` : ''}</header>
     ${shown.length ? `<div class="rw-tiles" style="--n:${shown.length}">${shown.map((x) => tile(x, m)).join('')}</div>` : ''}
-    ${more.length ? `<details class="rw-more"><summary>+ ${more.length}개 더 보기</summary><div class="rw-tiles small" style="--n:4">${more.map((x) => tile(x, m)).join('')}</div></details>` : ''}
+    ${more.length ? `<details class="rw-more"><summary>${t("more_2", { v0: more.length })}</summary><div class="rw-tiles small" style="--n:4">${more.map((x) => tile(x, m)).join('')}</div></details>` : ''}
     ${gifts}</section>`;
 }
 
@@ -198,14 +199,14 @@ export function rewardDetailsHtml(r) {
   const bar = (v, g, label) => '<div class="mt-bar" role="progressbar" aria-label="' + esc(label) + '" aria-valuemin="0" aria-valuemax="' + g + '" aria-valuenow="' + Math.min(g, Math.floor(v)) + '"><i style="width:' + Math.min(100, (100 * v) / g) + '%"></i></div>';
   const goals = r.goals || [], progress = r.progress || [];
   const top = achieved.length
-    ? '<div class="mt-result-ach">' + achieved.slice(0, 3).map(row).join('') + '</div>' + (achieved.length > 3 ? '<details class="res-detail mt-more-ach"><summary>업적 ' + (achieved.length - 3) + '개 더</summary>' + achieved.slice(3).map(row).join('') + '</details>' : '')
-    : '<p class="rw-none">이번 판에 새로 딴 업적은 없어요.</p>';
-  const prog = progress.length ? '<div class="rw-prog"><small>다음 업적</small>' + progress.map((a) => '<div class="mt-result-progress"><span>' + esc(a.name) + '</span><small>' + amount(a.value, a.unit) + ' / ' + amount(a.goal, a.unit) + '</small>' + bar(a.value, a.goal, a.name) + '</div>').join('') + '</div>' : '';
+    ? '<div class="mt-result-ach">' + achieved.slice(0, 3).map(row).join('') + '</div>' + (achieved.length > 3 ? `<details class="res-detail mt-more-ach"><summary>${t("achievements")} ` + (achieved.length - 3) + `${t("more_dogs")}</summary>` + achieved.slice(3).map(row).join('') + '</details>' : '')
+    : `<p class="rw-none">${t("there_are_no_new_achievements_in")}</p>`;
+  const prog = progress.length ? `<div class="rw-prog"><small>${t("next_achievement")}</small>` + progress.map((a) => '<div class="mt-result-progress"><span>' + esc(a.name) + '</span><small>' + amount(a.value, a.unit) + ' / ' + amount(a.goal, a.unit) + '</small>' + bar(a.value, a.goal, a.name) + '</div>').join('') + '</div>' : '';
   return '<section class="mt-result rw-detail">' + top +
     (goals.length ? '<p class="mt-result-goals">✓ ' + goals.map((g) => esc(g.name)).join(' · ') + '</p>' : '') +
     (r.title ? '<div class="mt-result-title">✦ ' + esc(r.title) + '</div>' : '') + prog +
-    '<details class="res-detail"><summary>보상 내역 <span class="mt-cur-row">' + rewardChipsHtml(r.gain || { pit: r.coins }, { size: 13 }) + '</span></summary><div class="mt-result-breakdown">' + linesHtml(r) + '<div class="mt-line"><span>XP</span><span>완주 +' + n(r.raceXp) + ' · 업적·목표 +' + n(r.xp) + '</span></div></div></details>' +
-    (isOpen('goals') ? '<a class="mt-result-link" href="?menu=achievements">업적 · 목표 →</a>' : '<span class="mt-result-link">🔒 Lv.' + levelOf('goals') + '에 열려요</span>') + '</section>';
+    `<details class="res-detail"><summary>${t("compensation_history")} <span class="mt-cur-row">` + rewardChipsHtml(r.gain || { pit: r.coins }, { size: 13 }) + '</span></summary><div class="mt-result-breakdown">' + linesHtml(r) + `<div class="mt-line"><span>XP</span><span>${t("completion_3")}` + n(r.raceXp) + ` ${t("achievements_and_goals_3")}` + n(r.xp) + '</span></div></div></details>' +
+    (isOpen('goals') ? `<a class="mt-result-link" href="?menu=achievements">${t("achievements_and_goals_4")}</a>` : '<span class="mt-result-link">🔒 Lv.' + levelOf('goals') + `${t("open_to")}</span>`) + '</section>';
 }
 
 // ───────── 움직임·사진·바로 가기 ─────────
@@ -275,7 +276,7 @@ async function fillThumbs(root) {
     }
     if (reqs.length) loadCarThumbs(reqs, { channel: 'reward-band', onThumb: (id, url) => root.isConnected && put(id, url) });
   } catch (e) {
-    console.warn('보상 사진', e);
+    console.warn(t("reward_photo"), e);
   }
 }
 /** 결과 화면에 붙인 뒤 부름: 막대·숫자 움직임, 차·코스튬 사진, 바로 가기 */

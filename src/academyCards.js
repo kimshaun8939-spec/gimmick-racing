@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { keybinds } from './keybinds.js';
 import { academyArt } from './academyArt.js';
 
@@ -37,7 +38,7 @@ export function shortCard({ art, title, keys = [], tip = '', more = '', badge = 
       '<ul class="ac-short-keys">' + rows + '</ul>' +
     '</div>' +
     (tip ? '<p class="ac-short-tip"><span aria-hidden="true">💡</span> ' + escapeHtml(text(tip)) + '</p>' : '') +
-    (more ? '<details class="ac-short-more"><summary class="ac-short-summary">자세히</summary>' +
+    (more ? `<details class="ac-short-more"><summary class="ac-short-summary">${t("details")}</summary>` +
       '<p class="ac-short-explanation">' + escapeHtml(text(more)) + '</p></details>' : '') +
     (buttons ? '<footer class="ac-short-buttons">' + buttons + '</footer>' : '') +
   '</article>';

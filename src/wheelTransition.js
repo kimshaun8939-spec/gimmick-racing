@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // wheelfx (2026-11-15, 사용자 요청 "아주 큰 바퀴가 오른쪽에서 날아 들어와 애니메이션 → 준비되면 왼쪽으로 가면서 화면 전환"):
 // 화면 전환 바퀴. 그림·움직임 엔진은 index.html 안 인라인 스크립트(window.__wf)라서 첫 화면부터 바로 보임. 이 모듈은 그 이름표.
 //   go(url, {title, sub})  : 지금 화면 위로 바퀴가 굴러 들어와 다 덮으면 그 주소로 이동 (두 번 눌러도 한 번만). 새 페이지는 바퀴가 가운데에 있는 채로 시작
@@ -13,7 +14,7 @@ export function go(url, opts = {}) {
   if (!url) return false;
   if (!w) { location.href = url; return true; }
   const home = !new URL(url, location.href).searchParams.has('map');
-  return w.go(url, { ...opts, sub: opts.sub === '트랜스폼 레이서' ? '' : opts.sub, status: opts.status || (home ? '홈으로 가는 중' : '레이스를 준비해요') });
+  return w.go(url, { ...opts, sub: opts.sub === t("transform_racer_2") ? '' : opts.sub, status: opts.status || (home ? t("returning_home") : t("loading_the_race")) });
 }
 
 export function wheelOut(opts = {}) {

@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // 부품 강화 (작업 A, 2026-11-15, 설계 .debug/design/upgrade-design.md §1·§2, 약속 .debug/agents/upgrade-contract.md)
 //   부품은 살 때 Lv1 → Lv5. 장점은 커지고(100→140%) 단점은 줄어듦(100→10%, 0은 안 됨) — 값 계산은 parts.js applyBuild
 //   확률 100/80/60/40% (Lv1→2…4→5), 실패해도 단계는 그대로·낸 강화 조각만 씀, 실패마다 다음 확률 +10/+12/+15%p (천장 2·4·4번)
@@ -102,11 +103,11 @@ export function state(partId) {
     canUpgrade: false, reason: '',
     next: isMax ? null : { lv: lv + 1, ...lvFactors(lv + 1) }, factors: lvFactors(lv), last: r.last,
   };
-  if (!p) out.reason = '모르는 부품이에요';
-  else if (!owned) out.reason = '아직 없는 부품이에요';
-  else if (isMax) out.reason = `이미 최고 단계(★${MAX})예요`;
-  else if (!w) out.reason = '◆ 강화 조각 지갑이 아직 없어요';
-  else if (!out.canAfford) out.reason = `◆ ${out.missing} 강화 조각이 더 필요해요 · 완주·일일 목표에서 모아요`;
+  if (!p) out.reason = t("it_s_a_part_you_don");
+  else if (!owned) out.reason = t("it_s_a_part_that_doesn_2");
+  else if (isMax) out.reason = t("already_at_the_highest_level", { v0: MAX });
+  else if (!w) out.reason = t("i_don_t_have_a_reinforced");
+  else if (!out.canAfford) out.reason = t("need_more_reinforcement_pieces_collect_from", { v0: out.missing });
   else out.canUpgrade = true;
   return out;
 }
@@ -125,9 +126,9 @@ export function roll(partId) {
   const roll01 = (() => { try { const x = Number((rnd || Math.random)()); return Number.isFinite(x) ? x : 0; } catch { return 0; } })();
   const success = pChance >= 1 || roll01 < pChance; // 결과를 먼저 정함
   let paid;
-  try { paid = w.spend(KIND, c, `강화 · ${st.name} ★${from}→★${from + 1}`); } catch { paid = false; }
+  try { paid = w.spend(KIND, c, t("enhanced", { v0: st.name, v1: from, v2: from + 1 })); } catch { paid = false; }
   if (!paidOk(paid)) {
-    const msg = (isObj(paid) && paid.message) || `◆ ${Math.max(1, c - st.balance)} 강화 조각이 더 필요해요 · 완주·일일 목표에서 모아요`;
+    const msg = (isObj(paid) && paid.message) || t("need_more_reinforcement_pieces_collect_from", { v0: Math.max(1, c - st.balance) });
     return { ok: false, partId, message: msg, missing: Math.max(0, c - st.balance) };
   }
   const s = load();
@@ -138,8 +139,8 @@ export function roll(partId) {
   const last = { at: Date.now(), ok: success, from, to, chance: pChance, cost: c };
   s.parts[partId] = { lv: to, fails, tries, last };
   if (!save(s)) {
-    try { w.refund && w.refund(KIND, c, `강화 저장 실패 · ${st.name} 돌려받음`); } catch {}
-    return { ok: false, partId, message: '저장하지 못했어요 · 강화 조각은 돌려받았어요' };
+    try { w.refund && w.refund(KIND, c, t("enhanced_save_failed_received", { v0: st.name })); } catch {}
+    return { ok: false, partId, message: t("i_couldn_t_save_reinforced_pieces") };
   }
   const res = { ok: true, success, partId, name: st.name, from, to, lv: to, chance: pChance, cost: c, fails, tries };
   if (!success) res.nextChance = chanceAt(from, fails);

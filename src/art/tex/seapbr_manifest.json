@@ -1,0 +1,160 @@
+{
+  "license": "Poly Haven CC0",
+  "runtimeBytes": 3484727,
+  "files": [
+    {
+      "name": "asphalt_track",
+      "kind": "diff",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 207074
+    },
+    {
+      "name": "asphalt_track",
+      "kind": "nor_gl",
+      "width": 512,
+      "height": 512,
+      "bytes": 23774
+    },
+    {
+      "name": "asphalt_track",
+      "kind": "arm",
+      "width": 512,
+      "height": 512,
+      "bytes": 7878
+    },
+    {
+      "name": "concrete_floor",
+      "kind": "diff",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 259668
+    },
+    {
+      "name": "concrete_floor",
+      "kind": "nor_gl",
+      "width": 512,
+      "height": 512,
+      "bytes": 29938
+    },
+    {
+      "name": "concrete_floor",
+      "kind": "arm",
+      "width": 512,
+      "height": 512,
+      "bytes": 11382
+    },
+    {
+      "name": "coast_sand_01",
+      "kind": "diff",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 266260
+    },
+    {
+      "name": "coast_sand_01",
+      "kind": "nor_gl",
+      "width": 512,
+      "height": 512,
+      "bytes": 98120
+    },
+    {
+      "name": "coast_sand_01",
+      "kind": "arm",
+      "width": 512,
+      "height": 512,
+      "bytes": 26776
+    },
+    {
+      "name": "aerial_rocks_02",
+      "kind": "diff",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 293360
+    },
+    {
+      "name": "aerial_rocks_02",
+      "kind": "nor_gl",
+      "width": 512,
+      "height": 512,
+      "bytes": 106518
+    },
+    {
+      "name": "aerial_rocks_02",
+      "kind": "arm",
+      "width": 512,
+      "height": 512,
+      "bytes": 71210
+    },
+    {
+      "name": "cliff_side",
+      "kind": "diff",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 172692
+    },
+    {
+      "name": "cliff_side",
+      "kind": "nor_gl",
+      "width": 512,
+      "height": 512,
+      "bytes": 89570
+    },
+    {
+      "name": "cliff_side",
+      "kind": "arm",
+      "width": 512,
+      "height": 512,
+      "bytes": 27590
+    },
+    {
+      "name": "sparse_grass",
+      "kind": "diff",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 204646
+    },
+    {
+      "name": "sparse_grass",
+      "kind": "nor_gl",
+      "width": 512,
+      "height": 512,
+      "bytes": 126490
+    },
+    {
+      "name": "sparse_grass",
+      "kind": "arm",
+      "width": 512,
+      "height": 512,
+      "bytes": 78172
+    },
+    {
+      "name": "gravel_floor_02",
+      "kind": "diff",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 413102
+    },
+    {
+      "name": "gravel_floor_02",
+      "kind": "nor_gl",
+      "width": 512,
+      "height": 512,
+      "bytes": 149574
+    },
+    {
+      "name": "gravel_floor_02",
+      "kind": "arm",
+      "width": 512,
+      "height": 512,
+      "bytes": 103918
+    },
+    {
+      "name": "belfast_sunset_pmrem",
+      "kind": "RGBA16F CubeUV gzip",
+      "width": 384,
+      "height": 512,
+      "bytes": 717015
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { t, localized } from './i18n.js';
 // 부품 조립 뼈대 (2026-11-15, 부품 조립 1차 ①, 설계 .debug/design/parts-design.md, 약속 .debug/agents/parts-contract.md)
 //   차 = 칸(엔진·변속기·타이어·윙·물 모듈) 조립체. 부품은 장단점만 있는 '옆으로 바꾸기' (data/parts.json)
 //   - 얻는 건 모든 차 공용 (피트 조각 구매 = gimmick.meta owned['part:<id>'], 선물·업적·아카데미 = gimmick.partsExtra gifts)
@@ -23,9 +24,13 @@ const EMPTY = { version: 1, limits: { default: 0.08, keys: {} }, blocked: [], de
 let DATA = EMPTY;
 try {
   const res = await fetch(new URL('../data/parts.json', import.meta.url), { cache: 'no-cache' });
-  if (res.ok) DATA = { ...EMPTY, ...(await res.json()) };
+  if (res.ok) {
+    DATA = { ...EMPTY, ...(await res.json()) };
+    DATA.slots = DATA.slots.map(localized);
+    DATA.parts = DATA.parts.map(part => ({ ...localized(part), ...(part.shines && { shines: localized(part.shines) }) }));
+  }
 } catch (e) {
-  try { console.warn('parts.json 불러오기 실패 → 순정만', e); } catch {}
+  try { console.warn(t("failed_to_load_parts_json_only"), e); } catch {}
 }
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -113,7 +118,7 @@ export const partOf = (id) => (PART_BY_ID.has(id) ? clone(PART_BY_ID.get(id)) : 
 /** 순정 카드 (칸마다) */
 export function stockPart(slot) {
   const s = SLOT_BY_ID.get(slot);
-  return { id: STOCK, slot, no: 0, name: '순정', short: '순정', desc: '그 차 원래 성격 그대로', pros: ['그 차 원래 성격'], cons: [], shines: { maps: [], text: [] }, level: 0, price: 0, icon: s ? s.icon : '⚙️', look: null, stock: true };
+  return { id: STOCK, slot, no: 0, name: t("stock"), short: t("stock"), desc: t("that_car_s_original_personality"), pros: [t("that_car_s_original_personality_2")], cons: [], shines: { maps: [], text: [] }, level: 0, price: 0, icon: s ? s.icon : '⚙️', look: null, stock: true };
 }
 
 // ───────── 소유·해금 ─────────
@@ -154,10 +159,10 @@ function altOk(a) {
 export function altText(p) {
   const a = p && p.alt;
   if (!a) return '';
-  if (a.type === 'tutorial') return '입문 튜토리얼을 끝내면 선물';
-  if (a.type === 'achievement') { const ach = ACHIEVEMENTS.find((x) => x.id === a.id); return `업적 「${ach ? ach.name : a.id}」 달성`; }
-  if (a.type === 'academy') { const l = lessonMeta(a.id); return `아카데미 「${l ? l.name : a.id}」 ${MEDAL_NAMES[a.medal || 1] || ''}`.trim(); }
-  if (a.type === 'license') { const l = licenseMeta(a.id); return `${l ? l.name : a.id + ' 라이선스'} 따기`; }
+  if (a.type === 'tutorial') return t("gifts_when_you_finish_the_introductory");
+  if (a.type === 'achievement') { const ach = ACHIEVEMENTS.find((x) => x.id === a.id); return t("achieved_achievement", { v0: ach ? ach.name : a.id }); }
+  if (a.type === 'academy') { const l = lessonMeta(a.id); return t("academy_2", { v0: l ? l.name : a.id, v1: MEDAL_NAMES[a.medal || 1] || '' }).trim(); }
+  if (a.type === 'license') { const l = licenseMeta(a.id); return t("picking", { v0: l ? l.name : a.id + ` ${t("license")}` }); }
   return '';
 }
 const bought = (id) => !!(metaState().owned || {})['part:' + id];
@@ -186,7 +191,7 @@ export function partState(id, opts = {}) {
   const alt = altText(p);
   const source = bought(id) ? 'buy' : gift ? gift.source || 'gift' : ad ? p.alt.type : null;
   let lockReason = '';
-  if (!owned && !levelOk) lockReason = `Lv.${p.level}부터 피트 조각으로 살 수 있어요` + (alt ? ` · 또는 ${alt}` : '');
+  if (!owned && !levelOk) lockReason = t("from_lv_you_can_buy_it", { v0: p.level }) + (alt ? ` ${t("or", { v0: alt })}` : '');
   return { id, owned, levelOk, canBuy: !owned && levelOk, locked: !owned && !levelOk, lockReason, altText: alt, altDone: ad, level: p.level || 0, price: p.price || 0, source };
 }
 /** 가진 부품 id 목록 (순정 제외) */
@@ -242,8 +247,8 @@ export function takeNews() {
   const list = e.news.map((n) => {
     const p = PART_BY_ID.get(n.partId);
     if (!p) return null;
-    const why = n.source === 'tutorial' ? '입문 튜토리얼 완료 선물' : altText(p);
-    return { partId: p.id, name: p.name, slot: p.slot, source: n.source, at: n.at, text: `🔧 새 부품: ${p.name} — ${why}` };
+    const why = n.source === 'tutorial' ? t("introductory_tutorial_completion_gift") : altText(p);
+    return { partId: p.id, name: p.name, slot: p.slot, source: n.source, at: n.at, text: t("new_parts_2", { v0: p.name, v1: why }) };
   }).filter(Boolean);
   e.news = [];
   saveExtra(e);
@@ -305,23 +310,23 @@ function saveBuild(carId, b) {
 }
 /** 한 칸 바꾸기 → { ok, build, sig, message } (가진 부품만) */
 export function setPart(carId, slot, partId = STOCK) {
-  if (!carId) return { ok: false, message: '차를 먼저 골라 주세요' };
+  if (!carId) return { ok: false, message: t("please_choose_a_car_first") };
   const s = SLOT_BY_ID.get(slot);
-  if (!s || !activeSlots().includes(s)) return { ok: false, message: '없는 칸이에요' };
+  if (!s || !activeSlots().includes(s)) return { ok: false, message: t("it_s_a_missing_space") };
   const p = partId === STOCK ? null : PART_BY_ID.get(partId);
-  if (partId !== STOCK && (!p || p.slot !== slot)) return { ok: false, message: '이 칸에 맞지 않는 부품이에요' };
-  if (!isOwned(partId)) return { ok: false, message: partState(partId)?.lockReason || '아직 없는 부품이에요' };
+  if (partId !== STOCK && (!p || p.slot !== slot)) return { ok: false, message: t("it_s_a_part_that_doesn") };
+  if (!isOwned(partId)) return { ok: false, message: partState(partId)?.lockReason || t("it_s_a_part_that_doesn_2") };
   const b = getBuild(carId);
   b[slot] = partId;
   attachLevels(b, partLevel);
-  if (!saveBuild(carId, b)) return { ok: false, message: '저장하지 못했어요' };
+  if (!saveBuild(carId, b)) return { ok: false, message: t("i_couldn_t_save_it") };
   return { ok: true, build: b, sig: buildSig(b) };
 }
 /** 조립 통째로 바꾸기 (없는 부품은 순정으로) → { ok, build, sig } */
 export function setBuild(carId, build) {
-  if (!carId) return { ok: false, message: '차를 먼저 골라 주세요' };
+  if (!carId) return { ok: false, message: t("please_choose_a_car_first") };
   const b = attachLevels(fitBuild(build), partLevel);
-  if (!saveBuild(carId, b)) return { ok: false, message: '저장하지 못했어요' };
+  if (!saveBuild(carId, b)) return { ok: false, message: t("i_couldn_t_save_it") };
   return { ok: true, build: b, sig: buildSig(b) };
 }
 export const resetBuild = (carId) => setBuild(carId, null);
@@ -397,7 +402,7 @@ export function buildChips(build, opts) {
 /** 사람이 읽는 요약 ('가속 기어 · 찰떡 타이어' / '순정'), opts.short = 짧은 이름, opts.stars = Lv2 이상이면 ' ★n' */
 export function buildSummary(build, opts = {}) {
   const chips = buildChips(build, opts);
-  return chips.length ? chips.map((c) => (opts.short ? c.short : c.name) + (opts.stars && c.lv > 1 ? ' ★' + c.lv : '')).join(' · ') : '순정';
+  return chips.length ? chips.map((c) => (opts.short ? c.short : c.name) + (opts.stars && c.lv > 1 ? ' ★' + c.lv : '')).join(' · ') : t("stock");
 }
 /** 모양 힌트 { 칸: { ...look, partId, no, lv } | null } (④ 부품 모양·⑤ 고스트 모습, lv = 강화 단계 재질용) */
 export function partLook(build, opts) {
@@ -419,7 +424,7 @@ export function listPresets(carId) {
     const p = Array.isArray(row) ? row[i] : null;
     if (!p || !p.build) return null;
     const build = attachLevels(fitBuild(p.build), partLevel);
-    return { name: p.name || `프리셋 ${i + 1}`, build, sig: buildSig(build), at: p.at || 0 };
+    return { name: p.name || t("preset", { v0: i + 1 }), build, sig: buildSig(build), at: p.at || 0 };
   });
 }
 /** 지금 조립(또는 build)을 i번 칸에 저장 */
@@ -428,14 +433,14 @@ export function savePreset(carId, i, name, build) {
   const e = extra();
   const row = Array.isArray(e.presets[carId]) ? e.presets[carId] : [];
   const b = normBuild(build || getBuild(carId));
-  row[i] = { name: String(name || `프리셋 ${i + 1}`).slice(0, 24), build: b, at: Date.now() };
+  row[i] = { name: String(name || t("preset", { v0: i + 1 })).slice(0, 24), build: b, at: Date.now() };
   e.presets[carId] = row.slice(0, PRESET_COUNT);
   return saveExtra(e);
 }
 /** i번 프리셋을 이 차에 끼움 → setBuild 결과 */
 export function usePreset(carId, i) {
   const p = listPresets(carId)[i];
-  return p ? setBuild(carId, p.build) : { ok: false, message: '빈 프리셋이에요' };
+  return p ? setBuild(carId, p.build) : { ok: false, message: t("it_s_an_empty_preset") };
 }
 export function clearPreset(carId, i) {
   const e = extra();

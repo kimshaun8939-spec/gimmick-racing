@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // 온라인 순위표 (사용자 요청 2026-11-10 "닉네임 온라인 순위표", 로그인 없음)
 //
 //   - 이름 + 비밀번호 4자리 = 한 계정 (사용자 요청 2026-11-12, 서버 .debug/supabase_v2_names.sql):
@@ -156,7 +157,7 @@ function headers() {
 }
 async function call(path, opts = {}) {
   // 인터넷이 없다고 브라우저가 이미 알면 요청을 안 보냄 (콘솔에 '연결 실패'가 안 쌓이게, 2026-11-14). 부르는 쪽은 예전처럼 오류로 받아 조용히 넘어감
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw Object.assign(new Error('인터넷 연결 없음'), { offline: true });
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw Object.assign(new Error(t("no_internet_connection")), { offline: true });
   const ctl = new AbortController();
   const tm = setTimeout(() => ctl.abort(), TIMEOUT);
   try {
@@ -164,7 +165,7 @@ async function call(path, opts = {}) {
     if (opts.keepalive) return null; // 페이지를 닫는 중 (계정 저장): 결과는 안 봄
     const txt = await res.text();
     const data = txt ? JSON.parse(txt) : null;
-    if (!res.ok) throw Object.assign(new Error((data && (data.message || data.hint)) || `서버 오류 ${res.status}`), { code: data && data.code, details: data && data.details, hint: data && data.hint, status: res.status });
+    if (!res.ok) throw Object.assign(new Error((data && (data.message || data.hint)) || t("server_error", { v0: res.status })), { code: data && data.code, details: data && data.details, hint: data && data.hint, status: res.status });
     return data;
   } finally {
     clearTimeout(tm);
@@ -250,11 +251,11 @@ export const online = {
    * → { nick, created(새 계정), merged(합친 기록 수), claimed(이 기기 예전 계정에 이름을 붙임) }. 틀리면 예외 (err.reason = 'pin' | 'locked' | 'bad')
    */
   async login(nick, pin) {
-    if (!this.enabled) throw new Error('온라인이 꺼져 있어요');
+    if (!this.enabled) throw new Error(t("online_is_off"));
     nick = String(nick || '').trim();
     pin = String(pin || '').trim();
-    if (!nick) throw Object.assign(new Error('이름을 넣어 주세요'), { reason: 'bad' });
-    if (!/^[0-9]{4}$/.test(pin)) throw Object.assign(new Error('비밀번호는 숫자 4자리예요'), { reason: 'bad' });
+    if (!nick) throw Object.assign(new Error(t("please_enter_your_name")), { reason: 'bad' });
+    if (!/^[0-9]{4}$/.test(pin)) throw Object.assign(new Error(t("the_password_is_4_digits")), { reason: 'bad' });
     const cur = readId();
     // 계정 저장: 다른 이름으로 바꿔 들어가면 지금 진행을 지금 계정에 먼저 저장 (못 하면 여기서 멈춤 = 진행을 잃지 않음)
     const prep = await cloudSave.beforeLogin(cur, nick);
@@ -265,9 +266,9 @@ export const online = {
     const r = await rpc('gr_login', { p_nick: nick, p_pin: pin, p_secret: secret, p_id: cur && !other ? cur.id : null, p_cur: cur && !other ? cur.secret : null });
     if (!r || !r.ok) {
       const reason = (r && r.reason) || 'bad';
-      const msg = reason === 'pin' ? '이미 있는 이름이에요 · 비밀번호가 달라요'
-        : reason === 'locked' ? `비밀번호를 여러 번 틀려서 잠겼어요 · ${Math.ceil((r.wait || 1800) / 60)}분 뒤에 다시 해 주세요`
-        : '이름이나 비밀번호를 확인해 주세요';
+      const msg = reason === 'pin' ? t("it_s_a_name_you_already")
+        : reason === 'locked' ? t("too_many_incorrect_pins_try_again", { v0: Math.ceil((r.wait || 1800) / 60) })
+        : t("please_check_your_name_or_password");
       throw Object.assign(new Error(msg), { reason });
     }
     writeId({ id: r.id, secret, nick: r.nick, claimed: true });
@@ -360,7 +361,7 @@ export const online = {
       try {
         ghostTxt = await packVerified(ghostTxt);
       } catch (err) {
-        console.warn('고스트 줄이기 실패 · 그대로 올려요', err);
+        console.warn(t("failing_to_reduce_the_ghost_post"), err);
         ghostTxt = run.ghost;
       }
     }
@@ -480,7 +481,7 @@ export const online = {
   /** 조립 표시 → { sig, stock, chips, summary, short } (칩·요약은 parts.js에서, 못 읽으면 칩 없이) */
   async buildInfo(sig) {
     const s = cleanSig(sig);
-    if (s === STOCK_SIG) return { sig: s, stock: true, chips: [], summary: '순정', short: '순정' };
+    if (s === STOCK_SIG) return { sig: s, stock: true, chips: [], summary: t("stock"), short: t("stock") };
     try {
       const P = await import('./parts.js');
       return { sig: s, stock: false, chips: P.buildChips(s), summary: P.buildSummary(s), short: P.buildSummary(s, { short: true }) };
@@ -498,13 +499,13 @@ export const online = {
     try {
       P = await import('./parts.js');
     } catch (err) {
-      return { ok: false, sig: STOCK_SIG, wanted, same: false, missing: [], message: '부품 정보를 못 읽었어요' };
+      return { ok: false, sig: STOCK_SIG, wanted, same: false, missing: [], message: t("i_couldn_t_read_the_part") };
     }
     const want = P.parseSig(wanted);
     const fit = P.fitBuild(want);
     const missing = P.buildChips(want).filter((c) => fit[c.slot] !== c.partId).map((c) => ({ slot: c.slot, partId: c.partId, name: c.name, short: c.short }));
     const r = P.setBuild(carId, fit);
-    if (!r || !r.ok) return { ok: false, sig: STOCK_SIG, wanted, same: false, missing, message: (r && r.message) || '저장하지 못했어요' };
+    if (!r || !r.ok) return { ok: false, sig: STOCK_SIG, wanted, same: false, missing, message: (r && r.message) || t("i_couldn_t_save_it") };
     // 강화 단계 (2026-11-15): 부품만 따라 하고 단계는 내 것 → same은 부품 기준, levels = 단계가 다른 칸 (화면 토스트용)
     const pSig = (x) => (P.partsSig ? P.partsSig(x) : P.buildSig(x));
     const wantLv = P.parseSigLevels ? P.parseSigLevels(wanted) : {};
@@ -530,9 +531,9 @@ export const online = {
   /** 다른 기기의 코드 넣기 → 닉네임 (틀리면 예외) */
   async useCode(code) {
     const m = String(code || '').trim().match(/^GR-([0-9a-f-]{36})-([0-9a-f]{20,})$/i);
-    if (!m) throw new Error('코드 모양이 달라요');
+    if (!m) throw new Error(t("the_shape_of_the_code_is"));
     const nick = await rpc('gr_whoami', { p_id: m[1], p_secret: m[2] });
-    if (!nick) throw new Error('맞는 코드가 아니에요');
+    if (!nick) throw new Error(t("it_s_not_the_correct_code"));
     writeId({ id: m[1], secret: m[2], nick, claimed: false });
     clearBoardCache();
     this.refresh();

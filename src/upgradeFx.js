@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // 부품 강화 연출 (upgradeD1, 2026-11-15, 설계 .debug/design/upgrade-design.md 5.3)
 //   약 2초: 그 부품으로 카메라(PART_VIEW) → 주변 어둡게 → 부품 둘레 원 게이지에 확률이 크게 보이며 차오름
 //   → 성공 = 섬광·빛 고리·부품이 새 단계 모양으로·별 하나 채워짐 / 실패 = 불꽃 몇 개·연기·'아깝다! 다음 확률 72% (+12%)'
@@ -101,10 +102,10 @@ export function playUpgradeFx(o) {
   el.style.setProperty('--ufx-c', color);
   el.innerHTML = `<div class="ufx-dim"></div><canvas class="ufx-cv"></canvas>
     ${use3d ? '' : `<img class="ufx-art" alt="" src="${o.thumbs?.from || ''}">`}
-    <div class="ufx-gauge"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ufx-track" cx="60" cy="60" r="52"/><circle class="ufx-fill" cx="60" cy="60" r="52" pathLength="100"/></svg><div class="ufx-lab"><b class="ufx-pct">${reduced ? pct : 0}%</b><small>성공 확률</small></div></div>
+    <div class="ufx-gauge"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="ufx-track" cx="60" cy="60" r="52"/><circle class="ufx-fill" cx="60" cy="60" r="52" pathLength="100"/></svg><div class="ufx-lab"><b class="ufx-pct">${reduced ? pct : 0}%</b><small>${t("chance_of_success")}</small></div></div>
     <div class="ufx-flash"></div><div class="ufx-ring"></div>
     <div class="ufx-banner" hidden></div>
-    <div class="ufx-hint">${reduced ? '' : '건너뛰기 · Enter / 클릭'}</div>`;
+    <div class="ufx-hint">${reduced ? '' : t("skip_enter_click")}</div>`;
   document.body.append(el);
   const place = () => {
     const r = stageEl ? stageEl.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight };
@@ -183,18 +184,18 @@ export function playUpgradeFx(o) {
     banner.hidden = false;
     banner.className = 'ufx-banner ' + (success ? 'ok' : 'no');
     banner.innerHTML = success
-      ? `<span class="ufx-stars">${'★'.repeat(to)}${'☆'.repeat(Math.max(0, (res.next?.max || 5) - to))}</span><b>Lv.${to} 강화 성공!</b>`
-      : `<b>아깝다!</b><span>${nextPct >= 100 ? '다음 강화는 100% 성공' : `다음 확률 ${nextPct}%${addPct ? ` (+${addPct}%)` : ''}`}</span><small>실패해도 단계는 그대로예요</small>`;
+      ? `<span class="ufx-stars">${'★'.repeat(to)}${'☆'.repeat(Math.max(0, (res.next?.max || 5) - to))}</span><b>${t("lv_enhancement_success_2", { v2: to })}</b>`
+      : `<b>${t("it_s_a_waste")}</b><span>${nextPct >= 100 ? t("the_next_reinforcement_is_100_successful") : t("the_following_probability", { v0: nextPct, v1: addPct ? ` (+${addPct}%)` : '' })}</span><small>${t("even_if_you_fail_the_stage")}</small>`;
   };
   const strike = () => {
     if (hit) return; hit = true;
     if (success) {
-      el.classList.add('ufx-ok'); fillTo(100); pctEl.textContent = '★' + to; el.querySelector('.ufx-lab small').textContent = '강화 성공';
+      el.classList.add('ufx-ok'); fillTo(100); pctEl.textContent = '★' + to; el.querySelector('.ufx-lab small').textContent = t("enhancement_success");
       if (use3d) { try { o.setLevel?.(to); } catch {} } else if (art && o.thumbs?.to) art.src = o.thumbs.to;
       if (!reduced) burst();
       upgradeSound.success();
     } else {
-      el.classList.add('ufx-no'); fillTo(Math.min(96, pct + 30)); pctEl.textContent = pct + '%'; el.querySelector('.ufx-lab small').textContent = '이번엔 실패';
+      el.classList.add('ufx-no'); fillTo(Math.min(96, pct + 30)); pctEl.textContent = pct + '%'; el.querySelector('.ufx-lab small').textContent = t("failed_this_time");
       if (!reduced) sparks();
       upgradeSound.fail();
     }

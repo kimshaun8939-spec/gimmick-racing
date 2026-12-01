@@ -1,3 +1,4 @@
+import { t as translateText } from './i18n.js';
 // 구름섬 그랑프리 · 비행 기술 (2026-11-15 fly2, 사용자 "배랑 비행기가 애매해, 그 모드만의 특징이 없음")
 //
 //   하늘 협곡에서만 쓰는 운전 기술 세 가지 (물리는 car.js updateFlight·moveInAir, 값은 data/car.json modes.fly.thermal·dive·flare).
@@ -260,10 +261,10 @@ body.touch-on #flyGauge .fg-res:not(.on){display:none}
   const gauge = document.createElement('div');
   gauge.id = 'flyGauge';
   gauge.innerHTML =
-    '<div class="fg-row"><span class="fg-chip th">⬆ 상승 기류</span><span class="fg-chip dv">⬇ 급강하</span></div>' +
-    '<div class="fg-lbl"><span>내려오는 속도</span><b class="fg-vy">0.0 m/s</b></div>' +
+    `<div class="fg-row"><span class="fg-chip th">${translateText("updraft")}</span><span class="fg-chip dv">${translateText("grade_drop")}</span></div>` +
+    `<div class="fg-lbl"><span>${translateText("speed_descending")}</span><b class="fg-vy">0.0 m/s</b></div>` +
     '<div class="fg-bar"><i class="z1"></i><i class="z2"></i><i class="z3"></i><span class="fg-mk"></span></div>' +
-    '<div class="fg-lbl" style="margin-top:5px;margin-bottom:0"><span>땅까지</span><b class="fg-agl">– m</b></div>' +
+    `<div class="fg-lbl" style="margin-top:5px;margin-bottom:0"><span>${translateText("to_the_ground_2")}</span><b class="fg-agl">– m</b></div>` +
     '<div class="fg-res"></div>';
   if (document.head) document.head.append(css);
   if (document.body) document.body.append(gauge);
@@ -279,7 +280,7 @@ body.touch-on #flyGauge .fg-res:not(.on){display:none}
   }
   let barDone = false, gaugeOn = false, resT = 0, lastVy = '', lastAgl = '', lastMk = '', lastTh = null, lastDv = null;
   function showResult(fl, gainKmh) {
-    const txt = fl.q === 'soft' ? `부드러운 착지 ✓ ${gainKmh > 1 ? `+${gainKmh} km/h` : '가속!'}` : fl.q === 'hard' ? '쿵! 너무 세게 내렸어요' : fl.skew > 0 ? '비뚤게 내려 끌렸어요' : '착지';
+    const txt = fl.q === 'soft' ? translateText("soft_landing", { v0: gainKmh > 1 ? `+${gainKmh} km/h` : translateText("acceleration_3") }) : fl.q === 'hard' ? translateText("bang_it_fell_too_hard") : fl.skew > 0 ? translateText("i_was_dragged_down_crookedly") : translateText("landing_2");
     elRes.textContent = txt;
     elRes.style.color = fl.q === 'soft' ? '#5ff59b' : fl.q === 'hard' ? '#ff7a6a' : fl.skew > 0 ? '#ffb45a' : '#dfe7f5';
     elRes.classList.add('on');
@@ -506,7 +507,7 @@ body.touch-on #flyGauge .fg-res:not(.on){display:none}
       const agl = hit ? car.pos.y - hit.point.y : null;
       const sVy = `${Math.max(0, vy).toFixed(1)} m/s`;
       if (sVy !== lastVy) elVy.textContent = lastVy = sVy;
-      const sAgl = agl == null ? '— 협곡 위' : `${Math.max(0, agl).toFixed(0)} m`;
+      const sAgl = agl == null ? translateText("above_the_canyon") : `${Math.max(0, agl).toFixed(0)} m`;
       if (sAgl !== lastAgl) elAgl.textContent = lastAgl = sAgl;
       const mk = `${(THREE.MathUtils.clamp(vy, 0, BAR_MAX) / BAR_MAX) * 100}%`;
       if (mk !== lastMk) elMk.style.left = lastMk = mk;
@@ -516,9 +517,9 @@ body.touch-on #flyGauge .fg-res:not(.on){display:none}
       const dv = over > 1;
       if (dv !== lastDv) elDv.classList.toggle('lit', (lastDv = dv));
       if (dv) {
-        const s = `⬇ 급강하 +${Math.round(over * 3.6)}`;
+        const s = translateText("grade_down", { v0: Math.round(over * 3.6) });
         if (elDv.textContent !== s) elDv.textContent = s;
-      } else if (elDv.textContent !== '⬇ 급강하') elDv.textContent = '⬇ 급강하';
+      } else if (elDv.textContent !== translateText("grade_drop")) elDv.textContent = translateText("grade_drop");
       wantWind = 0.22 * (car.thermalK || 0);
       wantWhis = 0.09 * THREE.MathUtils.clamp(over / 10, 0, 1) + 0.04 * (car.diveK || 0);
       if (windF && actx) windF.frequency.setTargetAtTime(240 + 26 * (car.thermalUp || 0), actx.currentTime, 0.2);

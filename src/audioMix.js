@@ -3,9 +3,22 @@
 const buses = [];
 const mix = { master: 1, engine: 1, fx: 1, muted: false, duck: false };
 let output = null, background = document.hidden, leaving = false, worldSilent = false;
+let unlocked = false;
+
+export function audioUnlocked() {
+  return unlocked || !!navigator.userActivation?.hasBeenActive;
+}
+
+export function audioLevel(category) { return level(category); }
+
+export function createAudioBus(category) {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC || !audioUnlocked()) return null;
+  return new AC(category);
+}
 
 function level(cat) {
-  if (mix.muted || background || leaving) return 0;
+  if (!audioUnlocked() || mix.muted || background || leaving) return 0;
   // 메뉴 소리는 일시정지 중에도 들리며, 전체·효과음 손잡이는 실시간으로 따름.
   if (cat === 'ui') return mix.master * mix.fx;
   if (mix.duck || (worldSilent && cat !== 'result')) return 0;
@@ -40,7 +53,8 @@ function categoryFromStack() {
     return output;
   }
   function MixedAudioContext(...args) {
-    const { ctx, sum } = hardware(args), cat = categoryFromStack(), gain = ctx.createGain();
+    const explicit = typeof args[0] === 'string' ? args.shift() : null;
+    const { ctx, sum } = hardware(args), cat = explicit ?? categoryFromStack(), gain = ctx.createGain();
     gain.gain.value = level(cat); gain.connect(sum);
     const bus = { ctx, gain, cat }; buses.push(bus);
     const methods = new Map();
@@ -55,11 +69,14 @@ function categoryFromStack() {
     }, set(target, key, value) { return Reflect.set(target, key, value, target); } });
   }
   // 첫 메뉴음이 출력 장치의 시작과 겹치지 않게 첫 키·터치에서 미리 깨움.
-  const wake = () => {
-    try { const ctx = hardware([]).ctx; if (ctx.state === 'suspended') ctx.resume().catch(() => {}); } catch {}
+  const wake = (event) => {
+    if (!event.isTrusted || (event.type === 'pointerdown' && event.pointerType !== 'mouse')) return;
+    if (!unlocked) { unlocked = true; apply(true); }
+    if (output?.ctx.state === 'suspended') output.ctx.resume().catch(() => {});
   };
-  window.addEventListener('pointerdown', wake, { once: true, passive: true });
-  window.addEventListener('keydown', wake, { once: true, passive: true });
+  for (const type of ['pointerdown', 'pointerup', 'keydown']) {
+    window.addEventListener(type, wake, { capture: true, passive: true });
+  }
   MixedAudioContext.prototype = RealAC.prototype;
   Object.setPrototypeOf(MixedAudioContext, RealAC);
   MixedAudioContext.__mixed = true;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { reducedGraphics } from './gfxConfig.js';
 export function spruceNeedles(){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
  const ctx=canvas.getContext('2d');ctx.strokeStyle='#fff';ctx.lineWidth=2.4;
@@ -57,12 +58,14 @@ export function broadleafGeometry(variant=0,far=false,options={}) {
  const p=[],norm=[];for(const g of parts){p.push(...g.attributes.position.array);norm.push(...g.attributes.normal.array);g.dispose();}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(norm,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));return g;
 }
 export function buildVisualForest(group,items,{near=110,far=650,snow=false,shadows=false}={}){
+ const compact = reducedGraphics(), cell = compact ? 180 : 360;
+ const detailDistance = compact ? Math.max(85, near * .6) : near;
  const mat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,emissive:0x152410}),chunks=new Map();
- for(const it of items){const key=[Math.floor(it.x/360),Math.floor(it.z/360),it.type==='pine'?'pine':'leaf'].join(':');if(!chunks.has(key))chunks.set(key,[]);chunks.get(key).push(it);}
+ for(const it of items){const key=[Math.floor(it.x/cell),Math.floor(it.z/cell),it.type==='pine'?'pine':'leaf'].join(':');if(!chunks.has(key))chunks.set(key,[]);chunks.get(key).push(it);}
  const geoCache=new Map();
  const matrix=new THREE.Matrix4(),q=new THREE.Quaternion(),p=new THREE.Vector3(),sc=new THREE.Vector3();
  for(const list of chunks.values()){const tree=new THREE.LOD();tree.name='gfx5Forest';tree.userData.noBatch=true;const cx=list.reduce((a,b)=>a+b.x,0)/list.length,cz=list.reduce((a,b)=>a+b.z,0)/list.length;tree.position.set(cx,0,cz);
- for(const distant of [false,true]){const pine=list[0].type==='pine',v=list[0].variant||0;const key=pine+':'+v+':'+distant;let geo=geoCache.get(key);if(!geo){geo=pine?spruceGeometry(v,distant,{snow}):broadleafGeometry(v,distant);geoCache.set(key,geo);}const im=new THREE.InstancedMesh(geo,mat,list.length);list.forEach((it,i)=>{q.setFromAxisAngle(new THREE.Vector3(0,1,0),it.yaw);matrix.compose(p.set(it.x-cx,it.y,it.z-cz),q,sc.set(it.s*(it.width??10),it.s*(it.height??12),it.s*(it.width??10)));im.setMatrixAt(i,matrix);});im.castShadow=shadows;im.receiveShadow=shadows;im.computeBoundingSphere();tree.addLevel(im,distant?near:0);}tree.addLevel(new THREE.Group(),far);group.add(tree);}
+ for(const distant of [false,true]){const pine=list[0].type==='pine',v=list[0].variant||0;const key=pine+':'+v+':'+distant;let geo=geoCache.get(key);if(!geo){geo=pine?spruceGeometry(v,distant,{snow}):broadleafGeometry(v,distant);geoCache.set(key,geo);}const im=new THREE.InstancedMesh(geo,mat,list.length);list.forEach((it,i)=>{q.setFromAxisAngle(new THREE.Vector3(0,1,0),it.yaw);matrix.compose(p.set(it.x-cx,it.y,it.z-cz),q,sc.set(it.s*(it.width??10),it.s*(it.height??12),it.s*(it.width??10)));im.setMatrixAt(i,matrix);});im.castShadow=shadows&&(!compact||!distant);im.receiveShadow=shadows;im.computeBoundingSphere();tree.addLevel(im,distant?detailDistance:0,compact?.08:0);}tree.addLevel(new THREE.Group(),far);group.add(tree);}
 }
 
 // Curved coastal fronds with tapered leaflets; one instanced draw, no simulation.

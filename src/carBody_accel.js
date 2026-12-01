@@ -19,6 +19,21 @@ const SPECS={
  roadster:[1.20,'classic',[.12,.36,.62,.91],150,430], trophy:[1.28,'hydraulic',[.10,.38,.68,.92],100,270],
  pickup:[1.36,'heavy',[.08,.30,.61,.94],80,210], cube:[1.40,'pop',[.10,.33,.67,.93],180,510],
  razor:[1.08,'precision',[.08,.22,.39,.60,.90],390,1020],
+  longtail:[1.19,"silk",[0.08,0.3,0.55,0.89],285,760],
+  trident:[1.03,"electric",[0.07,0.22,0.49,0.73,0.92],460,1510],
+  crossback:[1.13,"ratchet",[0.09,0.27,0.51,0.72,0.91],205,525],
+  targa:[1.26,"classic",[0.09,0.3,0.53,0.91],145,490],
+  trail:[1.35,"hydraulic",[0.12,0.36,0.61,0.94],110,320],
+  notch:[1.11,"precision",[0.08,0.22,0.41,0.68,0.94],320,790],
+};
+// [범퍼 끝, 반폭, 높이, 입구 폭·높이, 단면, 기울기, 옆 장치 이름]
+const COACHWORK_PORTS = {
+  longtail:[-3.02,0.41,0.37,0.47,0.26,"split",0.09,"tail-vane"],
+  trident:[-2.47,0.26,0.35,0.32,0.23,"ring",0.07,"battery-shutter"],
+  crossback:[-2.14,0.49,0.43,0.32,0.23,"slot",0.11,"gravel-deflector"],
+  targa:[-2.49,0.4,0.36,0.46,0.24,"oval",0.15,"canted-strake"],
+  trail:[-1.93,0.36,0.48,0.29,0.205,"oval",0.07,"rock-slider"],
+  notch:[-2.39,0.36,0.375,0.33,0.18,"split",0.05,"sliding-air-brake"],
 };
 export function accelIdentity(look={}) {
  const named=look.accelId||look.carId||look.costume?.split('-')[0];
@@ -220,7 +235,7 @@ function buildFire(body,emitters,id,colour){
  const mesh=new THREE.InstancedMesh(geo,material,emitters.length);
  mesh.name='accel-fire-'+id;mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
  mesh.userData.accelMoving=true;mesh.userData.perNozzle=1;body.add(mesh);
- const state={time:0,power:.7,speed:0,on:0,pop:0,electric:id==='volt'||id==='nova'?1:0};
+ const state={time:0,power:.7,speed:0,on:0,pop:0,electric:id==='volt'||id==='nova'||id==='trident'?1:0};
  mesh.onBeforeRender=()=>{
   const u=material.uniforms;u.uTime.value=state.time;u.uPower.value=state.power;u.uSpeed.value=state.speed;
   u.uOn.value=state.on;u.uPop.value=state.pop;u.uElectric.value=state.electric;u.uAccent.value.copy(colour);
@@ -289,7 +304,7 @@ export function buildAccelKit({body,spoiler,A,M,look,add,light,shell}) {
 
  // flame2: 속이 빈 금속 나팔. 표면/그을음/안쪽 벽을 한 지오메트리로 만들어 batchLocal 가능.
  const nozzleMetal=new THREE.MeshStandardMaterial({vertexColors:true,metalness:.72,roughness:.36,side:THREE.DoubleSide});
- const hotWall=new THREE.MeshStandardMaterial({color:id==='volt'||id==='nova'?'#73bdff':'#e99148',emissive:id==='volt'||id==='nova'?'#208dff':'#ff440c',emissiveIntensity:1,metalness:.45,roughness:.43,side:THREE.DoubleSide});
+ const hotWall=new THREE.MeshStandardMaterial({color:id==='volt'||id==='nova'||id==='trident'?'#73bdff':'#e99148',emissive:id==='volt'||id==='nova'||id==='trident'?'#208dff':'#ff440c',emissiveIntensity:1,metalness:.45,roughness:.43,side:THREE.DoubleSide});
  hotWall.userData.live=true;
  const throat=(g,w,h,d,shape='oval')=>{
    const N=id==='midnight'?6:['gt','trophy'].includes(id)?8:12,pts=[];
@@ -314,7 +329,7 @@ export function buildAccelKit({body,spoiler,A,M,look,add,light,shell}) {
    // 검은 바닥은 입구보다 깊숙이 둔다. 발광판으로 구멍을 막지 않는다.
    add(new THREE.CircleGeometry(1,N).rotateY(Math.PI).scale(w*.245,h*.245,1),M.dark,0,0,d*.39,g);
    g.userData.nozzle={width:w*.81,height:h*.81,mouth:-d*.50,start:-d*.37,depth:d,shape};
-   if(id==='volt'||id==='nova'){
+   if(id==='volt'||id==='nova'||id==='trident'){
      // 절연대의 마주 보는 전극: 전기 아크가 나오는 곳.
      for(const s of [-1,1]){
        box(w*.12,h*.26,d*.28,M.carbon,s*w*.48,0,-d*.05,g);
@@ -574,6 +589,12 @@ export function buildAccelKit({body,spoiler,A,M,look,add,light,shell}) {
    roadster:[.25,.045,.08,.09,'#ffdf97'], trophy:[.31,.055,.03,.12,'#ff9752'],
    pickup:[.32,.05,.04,.12,'#ffc26b'], cube:[.27,.04,.045,.10,'#ff9c4d'],
    razor:[.29,.075,.055,.11,'#ff404e'],
+  longtail:[0.25,0.115,0,0.075,"#ee9863"],
+  trident:[0.24,0.075,0,0.055,"#80e8dc"],
+  crossback:[0.21,0.095,0,0.07,"#f7774f"],
+  targa:[0.22,0.095,0,0.075,"#ffc377"],
+  trail:[0.17,0.055,0,0.055,"#e1a761"],
+  notch:[0.19,0.075,0,0.08,"#f4d6a4"],
  }[id]||[.26,.05,.04,.10,'#62caff'];
  const [trackOut,wide3,long3,drop,heat]=stance;
  const bodyWide=Math.min(wide3,.025),bodyLong=0;
@@ -588,6 +609,12 @@ export function buildAccelKit({body,spoiler,A,M,look,add,light,shell}) {
    muscle:[.28,.51,.28],rocket:[.16,.35,.70],rally:[.40,.43,.24],blizzard:[.51,.32,.27],
    buggy:[.36,.29,.34],scorpion:[.59,.16,.48],kart:[.29,.36,.18],hatch:[.31,.44,.37],
    roadster:[.18,.43,.66],trophy:[.42,.46,.20],pickup:[.25,.50,.38],cube:[.35,.39,.42],razor:[.65,.10,.72],
+  longtail:[0.44,0.24,0.57],
+  trident:[0.53,0.29,0.29],
+  crossback:[0.34,0.41,0.27],
+  targa:[0.36,0.3,0.47],
+  trail:[0.25,0.44,0.19],
+  notch:[0.26,0.35,0.28],
  }[id];
  const axle=Math.max(...A.wheels.map(w=>Math.abs(w[0])));
  const small=id==='kart';
@@ -607,7 +634,7 @@ export function buildAccelKit({body,spoiler,A,M,look,add,light,shell}) {
 
  const port=(name,x,y,z,w,h,d,shape='slot',cant=0)=>{
    // 차마다 다른 범퍼 끝. 공통 z 제한으로 프로토 배기가 차체 속에 묻히던 문제 제거.
-   const rear={f1:-2.42,junior:-2.42,proto:-2.66,nova:-2.66,hyper:-2.69,volt:-2.78,gt:-2.66,midnight:-2.66,muscle:-2.63,rally:-2.24,blizzard:-2.24,hatch:-2.13,roadster:-2.28,trophy:-2.40,pickup:-2.40,cube:-2.09,scorpion:-2.08,razor:-2.41}[id];
+   const rear=COACHWORK_PORTS[id]?.[0] ?? {f1:-2.42,junior:-2.42,proto:-2.66,nova:-2.66,hyper:-2.69,volt:-2.78,gt:-2.66,midnight:-2.66,muscle:-2.63,rally:-2.24,blizzard:-2.24,hatch:-2.13,roadster:-2.28,trophy:-2.40,pickup:-2.40,cube:-2.09,scorpion:-2.08,razor:-2.41}[id];
    const settings={proto:[.66,.44,.36],nova:[.67,.51,.48],hyper:[.73,.55,.32],volt:[.60,.61,.40],muscle:[.72,.62,.36],roadster:[.48,.40,.40],trophy:[.69,.54,.39],pickup:[.66,.48,.42],scorpion:[.72,.45,.43]}[id];
    if(settings){x=Math.sign(x)*settings[0];w=settings[1];h=settings[2];}else h*=.78;
    y=Math.min(y,id==='volt'?.49:.46);d=Math.min(.46,d*.68);
@@ -645,6 +672,35 @@ export function buildAccelKit({body,spoiler,A,M,look,add,light,shell}) {
    case 'scorpion':for(const s of [-1,1])port('scorpion-stinger-jets',s*.84,.72,-1.98,.62,.65,.55,'delta',s*.30);break;
    case 'razor':port('razor-letterbox-drive',0,.61,-2.35,2.15,.25,.74,'split');break;
    // rocket/buggy/kart는 위의 전용 원형 엔진을 크게 키워 사용한다.
+ }
+ const coachwork = COACHWORK_PORTS[id];
+ if (coachwork) {
+   const [rear, x, y, w, h, shape, cant, detail] = coachwork;
+   const frontWheel = A.wheels.find(wheel => wheel[2]);
+   const rearWheel = A.wheels.find(wheel => !wheel[2]);
+   const mid = (frontWheel[1] + rearWheel[1]) / 2;
+   for (const side of [-1, 1]) {
+     port(detail + '-nozzle', side*x, y, rear, w, h, .56, shape, side*cant);
+     const z = mid + (id === 'longtail' ? -.27 : id === 'targa' ? .16 : 0);
+     const rootX = axle - .15;
+     const g = group(detail, side*rootX, id === 'trail' ? .49 : .41, z);
+     const span = id === 'trail' ? .82 : id === 'crossback' ? .48 : .66;
+     const end = id === 'trident' ? .29 : id === 'longtail' ? .25 : .18;
+     slab([[0,span*.50],[side*end,span*.30],[side*end,-span*.40],[0,-span*.50]], .045, M.carbon, g);
+     box(.22,.125,.26,M.carbon,-side*.09,.014,0,g);
+     if (id === 'trident') {
+       for (let i = 0; i < 4; i++) box(.20,.023,.040,light,side*.15,.031,.22-i*.14,g);
+     } else {
+       box(.037,.028,span*.67,light,side*(end-.033),.027,-.03,g);
+       if (id === 'trail' || id === 'notch') box(.09,.040,span*.83,M.metal,side*.09,.008,0,g);
+     }
+     move(g,.13+(side>0?.08:0),id==='trail'?.77:.71,q=>{
+       reveal(g,q);
+       g.position.x=side*(rootX+.11*q);
+       g.scale.x=Math.max(.001,q);
+       g.rotation.z=side*cant*q;
+     },false);
+   }
  }
 
  if(id==='rally')for(const side of [-1,1]){

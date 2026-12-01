@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // 슬립스트림·견인 연출 (2026-11-12, 사용자 요청 "슬립스트림을 더 세고 잘 보이게, 견인 기능")
 //   raceSystem.update()가 매 화면 부름 (플레이어 차 기준만). 물리는 raceSystem·car.js가 하고, 여기는 보이고 들리는 것만
 //   1) 3D: 내가 따라붙은 앞차 뒤에 공기 흐름 줄기 (InstancedMesh 1개 = 그림 호출 1번, 더하기 섞기·깊이 안 씀)
@@ -122,7 +123,7 @@ export function createSlipFx(o = {}) {
   if (!flash) {
     flash = document.createElement('div');
     flash.id = 'slingFlash';
-    flash.innerHTML = '<b>⚡ 슬링샷!</b>';
+    flash.innerHTML = `<b>${t("slingshot")}</b>`;
     document.body.appendChild(flash);
   }
   const pct = box && box.querySelector('em'), fill = box && box.querySelector('.sl-bar i'), tip = box && box.querySelector('.sl-tip');
@@ -149,7 +150,7 @@ export function createSlipFx(o = {}) {
     if (ready !== shown.ready) {
       shown.ready = ready;
       if (box) box.classList.toggle('ready', ready);
-      if (tip) tip.textContent = ready ? '⚡ 옆으로 빠지면 슬링샷!' : '바짝 붙어서 충전 중…';
+      if (tip) tip.textContent = ready ? t("pull_out_to_slingshot") : t("stay_close_to_charge");
     }
     const lq = Math.round(Math.min(1, Math.max(0, draft - 0.12) / 0.5) * (SIMPLE ? 0.85 : 0.6 + 0.4 * Math.min(1, charge / readyAt)) * 20) / 20;
     if (lq !== shown.lines && lines) {

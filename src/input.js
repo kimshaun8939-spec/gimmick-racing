@@ -133,7 +133,7 @@ export function createKeyboardInput() {
       const right = held('right') ? 1 : 0;
       const pa = pad.analog();
       const tc = touch.read();
-      const kb = keyboardSteer(right - left);
+      const kb = keyboardSteer(Math.sign(right - left + tc.steerButton));
       const tSteer = tc.steer * Math.min(1.3, settings.values.steerSens ?? 1);
       const c = {
         throttle: Math.max(kbHeld('throttle') ? 1 : 0, pa.throttle, tc.throttle),

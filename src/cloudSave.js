@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // 계정 클라우드 저장 (cloudsave, 2026-11-15, 사용자 "이름 + 비번에 계정 저장할 수 없어?" → "만들어줘. 로그아웃하고 다른 이름 계정으로도")
 //   이름 + 비밀번호 4자리 계정(claimed)이면 이 기기의 '계정 진행'(지갑·산 물건·부품·강화·꾸미기·업적·아카데미·기록 …)을
 //   서버 player_saves 한 줄(jsonb)에 올리고 받음. 서버 SQL = .debug/supabase_v6_save.sql (gr_save_get · gr_save_put)
@@ -133,7 +134,7 @@ export function pack(keys, device) {
   const fits = () => bytes(JSON.stringify(data)) <= MAX_BYTES - 1024;
   if (!fits()) delete data.keys['gimmick.sectors'];
   if (!fits()) for (const k of Object.keys(data.keys)) if (k.startsWith('cornerBest:')) delete data.keys[k];
-  if (!fits()) throw Object.assign(new Error('계정 저장이 너무 커요'), { tooBig: true });
+  if (!fits()) throw Object.assign(new Error(t("save_your_account_too_much")), { tooBig: true });
   return data;
 }
 export function unpack(data) {
@@ -449,13 +450,13 @@ function isMissing(err) {
   return /^(PGRST202|PGRST203|42883|42P01)$/.test((err && err.code) || '') || (/gr_save_|player_saves/i.test(msg) && /could not find|does not exist|schema cache|unknown function/i.test(msg));
 }
 async function call(fn, body, opts) {
-  if (missingNow()) throw Object.assign(new Error('계정 저장 서버 준비 전'), { missing: true });
+  if (missingNow()) throw Object.assign(new Error(t("before_preparing_the_account_storage_server")), { missing: true });
   try {
     return await api.rpc(fn, body, opts);
   } catch (err) {
     if (isMissing(err)) {
       writeSync({ missingAt: Date.now() });
-      throw Object.assign(new Error('계정 저장 서버 준비 전'), { missing: true });
+      throw Object.assign(new Error(t("before_preparing_the_account_storage_server")), { missing: true });
     }
     throw err;
   }
@@ -681,14 +682,14 @@ export async function beforeLogin(cur, nick) {
   writeSync({ missingAt: 0 }); // 직접 로그인할 때는 '서버 준비 전' 기다림을 지우고 바로 다시 확인
   const prep = { owner: effectiveOwner(cur), cloud: !!(api && !off()) };
   if (!prep.cloud) {
-    if (cur?.claimed && !sameName(cur.nick, nick)) throw Object.assign(new Error('계정 저장이 꺼져 있어 계정을 바꿀 수 없어요 · 지금은 비밀번호를 비우고 이름만 바꿀 수 있어요'), { reason: 'save' });
+    if (cur?.claimed && !sameName(cur.nick, nick)) throw Object.assign(new Error(t("you_can_t_change_your_account")), { reason: 'save' });
     return prep;
   }
   if (prep.owner && cur && cur.claimed && prep.owner === cur.id && !sameName(cur.nick, nick)) {
     const r = await serialize(() => pushCore(cur).catch(fail));
     if (r.ok) prep.saved = true;
-    else if (r.missing) throw Object.assign(new Error('서버가 아직 계정 저장을 지원하지 않아 계정을 바꾸면 진행이 섞여요 · 지금은 비밀번호를 비우고 이름만 바꿀 수 있어요'), { reason: 'save' });
-    else throw Object.assign(new Error(r.offline ? '지금 진행을 계정에 저장하지 못했어요 · 인터넷 연결 뒤 다시 해 주세요' : '지금 진행을 계정에 저장하지 못했어요 · 잠시 뒤 다시 해 주세요'), { reason: 'save' });
+    else if (r.missing) throw Object.assign(new Error(t("the_server_does_not_support_account")), { reason: 'save' });
+    else throw Object.assign(new Error(r.offline ? t("i_couldn_t_save_the_progress") : t("i_couldn_t_save_the_progress_2")), { reason: 'save' });
     try {
       await api.syncXp();
     } catch {}
@@ -742,17 +743,17 @@ export async function logout() {
   if (acct) {
     const r = await pushNow(acct);
     if (!r.ok) {
-      const message = r.missing ? '서버가 아직 계정 저장을 지원하지 않아요 · 지금 로그아웃하면 진행이 사라져서 막았어요'
-        : r.offline ? '계정에 저장하지 못했어요 · 인터넷 연결 뒤 다시 해 주세요'
-        : r.tooBig ? '저장할 진행이 너무 커서 올리지 못했어요 · 로그아웃을 막았어요'
-        : '계정에 저장하지 못했어요 · 잠시 뒤 다시 해 주세요';
+      const message = r.missing ? t("the_server_doesn_t_support_account")
+        : r.offline ? t("i_couldn_t_save_it_to")
+        : r.tooBig ? t("i_couldn_t_upload_it_because")
+        : t("i_couldn_t_save_it_in");
       return { ok: false, ...r, message };
     }
     try {
       await api.syncXp();
     } catch {}
-  } else if (cur) return { ok: false, message: '비밀번호를 정한 계정만 로그아웃할 수 있어요' };
-  else return { ok: false, message: '로그인한 계정이 없어요' };
+  } else if (cur) return { ok: false, message: t("only_accounts_with_passwords_can_be") };
+  else return { ok: false, message: t("i_don_t_have_a_logged") };
   clearAccountData(acct.id);
   try {
     api.clearId();
@@ -761,7 +762,7 @@ export async function logout() {
   try {
     m && m.metaReload && m.metaReload(); // 닫힐 때 메타가 예전 진행을 다시 쓰지 않게
   } catch {}
-  toastNext('👋 로그아웃했어요 · 진행은 계정에 저장돼 있어요');
+  toastNext(t("i_logged_out_progress_is_stored"));
   return { ok: true };
 }
 /** 화면용 상태 */
@@ -815,7 +816,7 @@ async function homePull() {
     try {
       sessionStorage.setItem('gimmick.cloudReloadAt', String(Date.now()));
     } catch {}
-    toastNext('☁ 다른 기기의 진행을 받았어요');
+    toastNext(t("i_got_the_progress_of_another"));
     location.reload();
   };
   if (!busy()) go();

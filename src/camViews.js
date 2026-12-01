@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // 시점 바꾸기 (2026-11-12, 사용자 요청 "시점 변경 추가해줘")
 //   V 키(조작키에서 바꿈, 행동 'camView') · 패드 RS · 터치 👁 버튼 → 기본 → 가까운 추격 → 먼 추격 → 보닛 → 운전석
 //   - 추격 3개(기본·가까이·멀리)는 main.js의 추격 카메라 그대로, 거리·높이·보는 곳만 배율(dist)로 바꿈 (부드럽게 바뀜)
@@ -14,11 +15,11 @@ import { legacyCockpitEye } from './carBody_cockpit.js';
  *  back·up·look·lookUp: 추격 카메라 거리 배율 / fov: 기본 시야에 더하는 각도 / fovSpeed: 빠를 때 넓어지는 정도 배율
  *  shake: 부딪힘·연석 흔들림 배율 / buzz: 고속 잔떨림 배율 / fp: 1인칭 */
 export const CAM_VIEWS = [
-  { id: 'chase', name: '기본', icon: '🎥' },
-  { id: 'near', name: '가까운 추격', icon: '🎥', back: 0.78, up: 0.9, look: 0.9, lookUp: 0.92, fov: 2 },
-  { id: 'far', name: '먼 추격', icon: '🎥', back: 1.6, up: 1.55, look: 1.3, lookUp: 1.2, fov: -5, fovSpeed: 0.9 },
-  { id: 'bonnet', name: '보닛', icon: '🏎️', fp: true, fov: -3, fovSpeed: 0.75, shake: 0.45, buzz: 0.7 },
-  { id: 'cockpit', name: '운전석', icon: '🧑‍✈️', fp: true, fovSpeed: 0.24, shake: 0.28, buzz: 0.2 },
+  { id: 'chase', name: t("basic"), icon: '🎥' },
+  { id: 'near', name: t("close_chase"), icon: '🎥', back: 0.78, up: 0.9, look: 0.9, lookUp: 0.92, fov: 2 },
+  { id: 'far', name: t("far_away_chase"), icon: '🎥', back: 1.6, up: 1.55, look: 1.3, lookUp: 1.2, fov: -5, fovSpeed: 0.9 },
+  { id: 'bonnet', name: t("hood"), icon: '🏎️', fp: true, fov: -3, fovSpeed: 0.75, shake: 0.45, buzz: 0.7 },
+  { id: 'cockpit', name: t("cockpit"), icon: '🧑‍✈️', fp: true, fovSpeed: 0.24, shake: 0.28, buzz: 0.2 },
 ];
 const BY = Object.fromEntries(CAM_VIEWS.map((v) => [v.id, v]));
 const LAYER = { all: 5, noCock: 6, noBon: 7, none: 8 };

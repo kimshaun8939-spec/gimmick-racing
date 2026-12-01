@@ -1,8 +1,9 @@
+import { t as translateText } from './i18n.js';
 // 장면 저장 (F8, 사용자 요청 2026-11-14 "봇이 이상한 장면을 녹화 대신 키 하나로 보내기")
 //   레이스 중 항상 직전 20초를 기억해 둠: 모든 차(나 + 봇)의 위치·속도·페달·핸들·모드, 내가 누른 키,
 //   봇 운전사가 낸 조작(액셀·브레이크·핸들)과 추월 판단 상태. F8을 누른 순간의 차·봇 상태 전체 스냅샷도 같이.
 //   F8을 누르면 그 20초를 JSON 파일 하나로 내려받음 → 개발자가 .debug/scene_play.js로 분석·재현.
-//   봇 코드(bots.js·raceSystem.js)는 건드리지 않음: 봇 운전 함수를 밖에서 감싸서 결과만 엿봄.
+//   봇 조작은 raceSystem에서 읽고, 장면 파일에는 기록할 때의 값만 복사한다.
 //   개인 정보(온라인 계정 열쇠·이름 등)는 담지 않음.
 
 const SEC = 20; // 기억하는 시간 (초)
@@ -65,24 +66,8 @@ export function restoreValues(obj, snap) {
 export function createSceneSave(o) {
   const { car, raceSys, race, hud } = o;
   const frames = []; // { t, p: 내 조작, c: [차마다 숫자 배열], b: [봇마다 판단] }
-  let lastCtl = null, nextT = 0, lastClock = -1;
-  const wrapped = new WeakSet();
-
-  // 봇 운전 함수 감싸기 (raceSystem이 매 스텝 b.driver.controls(...)를 부름 → 결과를 b.__ssCtl에 남김)
-  function wrapBots() {
-    for (const b of raceSys.bots) {
-      const d = b.driver;
-      if (!d || wrapped.has(d)) continue;
-      const orig = d.controls;
-      d.controls = function (ctx) {
-        const c = orig.call(this, ctx);
-        b.__ssCtl = c;
-        return c;
-      };
-      wrapped.add(d);
-    }
-  }
-  wrapBots();
+  const lastCtl = {};
+  let hasInput = false, nextT = 0, lastClock = -1;
 
   function carRow(c, ctl) {
     const ti = c.trackInfo;
@@ -112,7 +97,14 @@ export function createSceneSave(o) {
 
   /** 매 화면, 물리 전에: 이번 프레임 내 조작 */
   function input(ctl) {
-    lastCtl = ctl ? { throttle: ctl.throttle || 0, brake: ctl.brake || 0, steer: ctl.steer || 0, drift: !!ctl.drift, climb: !!ctl.climb, dive: !!ctl.dive } : null;
+    hasInput = !!ctl;
+    if (!ctl) return;
+    lastCtl.throttle = ctl.throttle || 0;
+    lastCtl.brake = ctl.brake || 0;
+    lastCtl.steer = ctl.steer || 0;
+    lastCtl.drift = !!ctl.drift;
+    lastCtl.climb = !!ctl.climb;
+    lastCtl.dive = !!ctl.dive;
   }
 
   /** 매 화면, 물리 뒤에 */
@@ -121,13 +113,12 @@ export function createSceneSave(o) {
     const t = race.clock;
     if (t < lastClock - 0.5) { frames.length = 0; nextT = 0; } // 다시 시작
     lastClock = t;
-    wrapBots();
     if (t < nextT) return;
     nextT = t + 1 / HZ;
     frames.push({
       t: r3(t),
-      p: lastCtl ? [r3(lastCtl.throttle), r3(lastCtl.brake), r3(lastCtl.steer), lastCtl.drift ? 1 : 0, lastCtl.climb ? 1 : 0, lastCtl.dive ? 1 : 0] : null,
-      c: [carRow(car, lastCtl), ...raceSys.bots.map((b) => carRow(b.car, b.__ssCtl))],
+      p: hasInput ? [r3(lastCtl.throttle), r3(lastCtl.brake), r3(lastCtl.steer), lastCtl.drift ? 1 : 0, lastCtl.climb ? 1 : 0, lastCtl.dive ? 1 : 0] : null,
+      c: [carRow(car, hasInput ? lastCtl : null), ...raceSys.bots.map((b) => carRow(b.car, b.__ssCtl))],
       b: raceSys.bots.map(botBrief),
     });
     while (frames.length && frames[0].t < t - SEC) frames.shift();
@@ -166,7 +157,7 @@ export function createSceneSave(o) {
   /** F8: 파일로 내려받기 */
   function save(note = '') {
     if (!frames.length) {
-      hud && hud.toast('📼 아직 저장할 장면이 없어요 (출발한 뒤에 눌러 주세요)');
+      hud && hud.toast(translateText("scenesave_label_0"));
       return null;
     }
     const data = build(note);
@@ -186,7 +177,7 @@ export function createSceneSave(o) {
       console.warn('장면 저장', e);
     }
     if (window.game) window.game.lastScene = data;
-    hud && hud.toast(`📼 장면 저장! 다운로드 폴더 '${name}' (직전 ${Math.min(SEC, Math.round(race.clock))}초)`);
+    hud && hud.toast(translateText("scene_saved", { name, seconds: Math.min(SEC, Math.round(race.clock)) }));
     return name;
   }
 

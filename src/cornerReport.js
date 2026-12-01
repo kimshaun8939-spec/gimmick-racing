@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // 코너 분석 (race 에이전트, 2026-11-10 6라운드)
 //   레이스 중 코너마다 car.lastCornerInfo(코너 시간·에이펙스·탈출 라인·탈출 액셀·탈출 속도·에이펙스 뒤 브레이크)를 모아 두고,
 //   결과 화면에서 "어디서 시간을 잃었는지"를 보여 줌.
@@ -6,12 +7,12 @@
 
 /** 문제 종류 → 팁 (쉬운 말) */
 const TIPS = {
-  apex: '코너 안쪽을 놓쳤어요 — 안쪽 연석에 조금 더 붙어요',
-  lateBrake: '브레이크가 늦어요 — 꺾기 전에 감속하고, 코너 안쪽을 지난 뒤에는 브레이크를 놓으세요',
-  slowThrottle: '탈출 가속이 늦어요 — 코너 안쪽을 지난 뒤 다시 가속해요',
-  earlyBrake: '브레이크가 일러요 — 너무 많이 줄여서 탈출이 느려요',
-  wide: '탈출 라인이 어긋나요 — 바깥쪽까지 넓게 펴며 나가요',
-  clean: '깔끔해요! 이대로 조금만 더 빠르게',
+  apex: t("i_missed_the_corner_inside_a"),
+  lateBrake: t("the_brakes_are_late_decelerate_before"),
+  slowThrottle: t("escape_acceleration_is_slow_pass_inside"),
+  earlyBrake: t("break_is_so_early_it_s"),
+  wide: t("is_the_escape_line_out_of"),
+  clean: t("it_s_neat_just_a_little"),
 };
 
 export function createCornerReport(cfg = {}) {

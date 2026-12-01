@@ -1,3 +1,4 @@
+import { t, displayCarName } from './i18n.js';
 // 온라인 레이스 (게임 화면 안): 주소에 ?room=CODE&host=1|0&name=닉네임 이 있으면 main.js가 startNetRace(game, params)를 부름
 //
 // 하는 일 (쉬운 설명)
@@ -19,7 +20,7 @@ export async function startNetRace(game, params) {
   const isHost = params.get('host') === '1';
   const pid = myPid();
   const info = loadRoomInfo(code);
-  const name = cleanNick(params.get('name')) || getNick() || '선수';
+  const name = cleanNick(params.get('name')) || getNick() || t("player");
   const me = { pid, name, car: game.carId, carName: game.carName, look: game.carCfg && game.carCfg.look, host: isHost };
   const race = game.race;
   const totalLaps = () => (game.track && game.track.data && game.track.data.laps) || race.totalLaps || 1;
@@ -85,7 +86,7 @@ export async function startNetRace(game, params) {
       const m = await import('./opponents.js');
       opps = ownOpps = m.createOpponents(game.scene);
     } catch (e) {
-      console.warn('[net] 상대 차 화면을 만들 수 없음', e);
+      console.warn(t("net_can_t_create_relative_car"), e);
     }
   }
   function ensurePlayer(p) {
@@ -96,7 +97,7 @@ export async function startNetRace(game, params) {
       net.players.set(p.pid, pl);
       net.gone.delete(p.pid);
       if (opps) pl.opp = opps.add({ id: 'net:' + p.pid, name: p.name, look: p.look, carName: p.carName, remote: true });
-      ui.toast(`🟢 ${p.name} 님이 들어왔어요`);
+      ui.toast(t("came_in_2", { v0: p.name }));
     } else {
       Object.assign(pl, { name: p.name, connected: true });
     }
@@ -110,7 +111,7 @@ export async function startNetRace(game, params) {
     net.players.delete(id);
     // 레이스 중에 나간 사람은 결과표에 "나감"으로 남김 (다시 들어오면 지워짐)
     if (net.started && !net.results.has(id)) net.gone.set(id, { pid: id, name: pl.name, carName: pl.carName, progress: pl.last ? pl.last.pr : 0, lap: pl.last ? pl.last.l : 1, gone: true });
-    ui.toast(`🔴 ${pl.name} 님이 ${why || '나갔어요'}`);
+    ui.toast(t("label_5", { v0: pl.name, v1: why || t("i_went_out") }));
     ui.refresh();
   }
   function applyState(id, s) {
@@ -138,7 +139,7 @@ export async function startNetRace(game, params) {
     try {
       if (game.items && game.items.netRecv && from !== pid) game.items.netRecv(m, from);
     } catch (e) {
-      console.warn('[net] 아이템', e);
+      console.warn(t("net_item"), e);
     }
   }
 
@@ -203,7 +204,7 @@ export async function startNetRace(game, params) {
     net.results.set(r.id, { pid: r.id, name: r.name, carName: r.carName, time: r.time, laps: r.laps, best: r.best });
     if (isHost && net.hub) net.hub.broadcast({ t: 'results', list: [...net.results.values()] });
     const pl = net.players.get(r.id);
-    if (r.id !== pid) ui.toast(`🏁 ${r.name} 님 완주! ${fmt(r.time)}`);
+    if (r.id !== pid) ui.toast(t("completed_by", { v0: r.name, v1: fmt(r.time) }));
     if (pl) pl.finished = true;
     ui.refresh();
   }
@@ -257,14 +258,14 @@ export async function startNetRace(game, params) {
 
   // ---------------------------------------------------------------- 방장
   async function runHost() {
-    ui.status('방을 여는 중…');
+    ui.status(t("opening_the_room"));
     try {
       net.hub = await createHub(
         racePeerId(code),
         {
           onJoin(p, link) {
             const h = link.hello || {};
-            if (h.v !== NET_VERSION) return net.hub.kick(p, { t: 'reject', reason: '게임 버전이 달라요. 새로고침해 주세요.' });
+            if (h.v !== NET_VERSION) return net.hub.kick(p, { t: 'reject', reason: t("the_game_version_is_different_please_2") });
             ensurePlayer({ pid: p, name: cleanNick(h.name) || '손님', car: h.car, carName: h.carName, look: h.look, host: false });
             net.hub.send(p, { t: 'welcome', you: p, started: net.started, at: net.startAt, lo: net.lightsOut, results: [...net.results.values()] });
             net.hub.broadcast({ t: 'players', list: allPlayers() });
@@ -282,14 +283,14 @@ export async function startNetRace(game, params) {
             else if (msg.t === 'emote') net.hub.broadcast({ ...msg, id: p }), ui.emote(net.players.get(p), msg.e);
           },
           onLeave(p) {
-            dropPlayer(p, '나갔어요');
+            dropPlayer(p, t("i_went_out"));
             net.hub.broadcast({ t: 'left', id: p });
           },
         },
         { tries: 20, delay: 1500, onStatus: (t) => ui.status(t) },
       );
     } catch (e) {
-      ui.status('연결 실패: ' + e.message + ' → 혼자 달려요', true);
+      ui.status(`${t("connection_failed")} ` + e.message + ` ${t("run_alone")}`, true);
       setTimeout(() => !net.started && scheduleStart(performance.now() + 500, 4.5), 1500);
       return;
     }
@@ -304,7 +305,7 @@ export async function startNetRace(game, params) {
   // ---------------------------------------------------------------- 참가자
   let reconnects = 0;
   async function runClient() {
-    ui.status(reconnects ? '다시 연결하는 중…' : '방장에게 연결하는 중…');
+    ui.status(reconnects ? t("reconnecting") : t("connecting_to_the_manager"));
     try {
       net.link = await joinHub(racePeerId(code), { pid, name, car: me.car, carName: me.carName, look: me.look }, {
         onMessage(m) {
@@ -331,15 +332,15 @@ export async function startNetRace(game, params) {
         },
         onClose() {
           net.link = null;
-          ui.toast('⚠️ 방장과 연결이 끊겼어요');
-          for (const id of [...net.players.keys()]) dropPlayer(id, '연결이 끊겼어요');
+          ui.toast(t("the_connection_with_the_manager_is"));
+          for (const id of [...net.players.keys()]) dropPlayer(id, t("the_connection_is_broken"));
           if (reconnects++ < 5) setTimeout(runClient, 2000);
-          else ui.status('방장과 연결이 끊겼어요 (혼자 계속 달릴 수 있어요)', true);
+          else ui.status(t("the_connection_with_the_manager_is_2"), true);
           ui.refresh();
         },
       }, { tries: 30, delay: 2000, onStatus: (t, i) => ui.status(`${t} (${i})`) });
     } catch (e) {
-      ui.status('방장을 찾지 못했어요 → 혼자 달려요', true);
+      ui.status(t("i_couldn_t_find_the_manager"), true);
       if (!net.started) setTimeout(() => scheduleStart(performance.now() + 500, 4.5), 1500);
       return;
     }
@@ -395,7 +396,7 @@ export async function startNetRace(game, params) {
     const msg = { t: 'emote', e, id: pid };
     if (isHost && net.hub) net.hub.broadcast(msg);
     else if (net.link) net.link.send(msg);
-    ui.emote({ name: name + ' (나)' }, e);
+    ui.emote({ name: name + ` ${t("you_2")}` }, e);
   };
 
   if (isHost) runHost();
@@ -423,20 +424,20 @@ function createUi(net, { roster, isHost, onStartNow, onLobby, onHome }) {
     <div class="nr-toasts"></div>
     <div class="nr-wait on">
       <div class="card">
-        <div class="hd"><span class="spin"></span><div><b>온라인 레이스 · 방 ${esc(net.code)}</b><small class="st">연결하는 중…</small></div></div>
+        <div class="hd"><span class="spin"></span><div><b>${t("online_race_room", { v1: esc(net.code) })}</b><small class="st">${t("connecting")}</small></div></div>
         <div class="list"></div>
         <div class="cd"></div>
-        <div class="btns">${isHost ? '<button class="gm-btn primary small" data-a="now">지금 출발 ▶</button>' : ''}<button class="gm-btn small" data-a="home">나가기</button></div>
+        <div class="btns">${isHost ? `<button class="gm-btn primary small" data-a="now">${t("start_now")}</button>` : ''}<button class="gm-btn small" data-a="home">${t("go_out")}</button></div>
       </div>
     </div>
-    <div class="nr-dock"><button class="gm-btn primary" data-a="lobby">🌐 로비로 돌아가기</button><button class="gm-btn" data-a="live">📋 온라인 순위</button></div>
-    <div class="nr-emotes">${EMOTES.map((e, i) => `<button data-e="${e}" title="${i + 6}번 키">${e}</button>`).join('')}</div>
+    <div class="nr-dock"><button class="gm-btn primary" data-a="lobby">${t("back_to_the_lobby")}</button><button class="gm-btn" data-a="live">${t("online_ranking")}</button></div>
+    <div class="nr-emotes">${EMOTES.map((e, i) => `<button data-e="${e}" title="${t("key_number", { v1: i + 6 })}">${e}</button>`).join('')}</div>
     <div class="nr-res">
       <div class="card">
-        <h3>🏁 온라인 결과 <small>방 ${esc(net.code)}</small></h3>
-        <p class="nr-again-help">한 판 더 하려면 모두 같은 방의 로비로 돌아가 준비 완료를 눌러요. 방장이 출발해요.</p>
+        <h3>${t("online_results")} <small>${t("room", { v4: esc(net.code) })}</small></h3>
+        <p class="nr-again-help">${t("to_get_one_more_game_go")}</p>
         <div class="rows"></div>
-        <div class="btns"><button class="gm-btn primary" data-a="lobby">↺ 같은 방에서 다시 하기</button><button class="gm-btn" data-a="home">홈으로</button><button class="gm-btn small" data-a="hide">닫기</button></div>
+        <div class="btns"><button class="gm-btn primary" data-a="lobby">${t("do_it_again_in_the_same")}</button><button class="gm-btn" data-a="home">${t("home_4")}</button><button class="gm-btn small" data-a="hide">${t("close")}</button></div>
       </div>
     </div>`;
   document.body.appendChild(root);
@@ -482,7 +483,7 @@ function createUi(net, { roster, isHost, onStartNow, onLobby, onHome }) {
     if (main && resOpen && !main.classList.contains('nr-inline-actions')) {
       // 온라인은 혼자 재시작/다음 맵 대신 같은 방으로 돌아감. 기존 결과 버튼 줄 안에 둠.
       main.classList.add('nr-inline-actions');
-      main.innerHTML = '<button class="gm-btn primary big" data-a="lobby" title="같은 방의 로비로 돌아가 모두 준비한 뒤 출발해요">↻ 같은 방에서 다시 하기</button><button class="gm-btn big" data-a="live">📋 온라인 순위</button>';
+      main.innerHTML = `<button class="gm-btn primary big" data-a="lobby" title="${t("go_back_to_the_lobby_of")}">${t("again_in_the_same_room")}</button><button class="gm-btn big" data-a="live">${t("online_ranking")}</button>`;
       main.addEventListener('click', onClick);
     }
     root.classList.toggle('embedded', !!main && resOpen);
@@ -504,25 +505,25 @@ function createUi(net, { roster, isHost, onStartNow, onLobby, onHome }) {
     toast,
     refresh() {
       const n = net.players.size + 1;
-      $('.nr-badge .cnt').textContent = `${n}명`;
-      $('.nr-badge .ping').textContent = isHost ? '방장' : net.link ? `${Math.round(net.ping)} ms` : '끊김';
+      $('.nr-badge .cnt').textContent = t("name_2", { v0: n });
+      $('.nr-badge .ping').textContent = isHost ? t("the_boss") : net.link ? `${Math.round(net.ping)} ms` : t("cut_off");
       $('.nr-badge').classList.toggle('bad', !isHost && !net.link);
       // 대기 목록
       if ($('.nr-wait').classList.contains('on')) {
-        const rows = [`<div class="pl ok"><i>✓</i>${esc(netName(net))} <small>(나)</small></div>`];
-        for (const pl of net.players.values()) rows.push(`<div class="pl ok"><i>✓</i>${esc(pl.name)} <small>${esc(pl.carName || '')}</small></div>`);
+        const rows = [`<div class="pl ok"><i>✓</i>${esc(netName(net))} <small>${t("you_2")}</small></div>`];
+        for (const pl of net.players.values()) rows.push(`<div class="pl ok"><i>✓</i>${esc(pl.name)} <small>${esc(displayCarName(pl.carName || ''))}</small></div>`);
         // 로비에 있었지만 아직 연결 안 된 사람
-        for (const p of roster) if (p.pid !== net.pid && !net.players.has(p.pid)) rows.push(`<div class="pl wait"><i>⏳</i>${esc(p.name)} <small>불러오는 중…</small></div>`);
+        for (const p of roster) if (p.pid !== net.pid && !net.players.has(p.pid)) rows.push(`<div class="pl wait"><i>⏳</i>${esc(p.name)} <small>${t("calling")}</small></div>`);
         $('.nr-wait .list').innerHTML = rows.join('');
         if (!net.started && !$('.nr-wait .st').classList.contains('bad') && !$('.nr-wait .st').dataset.fixed) {
-          $('.nr-wait .st').textContent = isHost ? `다른 선수를 기다리는 중… (${n}명 연결됨)` : net.link ? '방장의 출발 신호를 기다리는 중…' : $('.nr-wait .st').textContent;
+          $('.nr-wait .st').textContent = isHost ? t("waiting_for_another_player_connected_to", { v0: n }) : net.link ? t("waiting_for_the_departure_signal_of") : $('.nr-wait .st').textContent;
         }
       }
       if (resOpen) renderResults();
     },
     countdown(at) {
       cdAt = at;
-      $('.nr-wait .st').textContent = '모두 모였어요! 곧 출발 신호가 켜져요';
+      $('.nr-wait .st').textContent = t("everyone_got_together_the_start_signal");
       $('.nr-wait .st').dataset.fixed = '1';
       const b = $('[data-a=now]');
       if (b) b.remove();
@@ -530,12 +531,12 @@ function createUi(net, { roster, isHost, onStartNow, onLobby, onHome }) {
     started() {
       cdAt = 0;
       $('.nr-wait').classList.remove('on');
-      toast(`🏁 ${net.players.size + 1}명이 함께 출발!`);
+      toast(t("people_depart_together", { v0: net.players.size + 1 }));
     },
     frame(dt) {
       if (cdAt && net) {
         const left = Math.max(0, (cdAt - (net.isHost ? performance.now() : net.link ? net.link.hostNow() : performance.now())) / 1000);
-        $('.nr-wait .cd').textContent = left > 0 ? `출발 신호까지 ${left.toFixed(1)}초` : '';
+        $('.nr-wait .cd').textContent = left > 0 ? t("seconds_until_the_start_signal", { v0: left.toFixed(1) }) : '';
       }
       refreshT += dt;
       if (refreshT > 0.5) {
@@ -580,9 +581,9 @@ function createUi(net, { roster, isHost, onStartNow, onLobby, onHome }) {
         const pos = i + 1;
         const medal = r.finished ? ['🥇', '🥈', '🥉'][i] || `${pos}` : `${pos}`;
         const right = r.finished
-          ? `<span class="t">${fmt(r.time)}</span><span class="gap">${lead && r !== lead ? '+' + (r.time - lead.time).toFixed(3) : r.best ? '최고 랩 ' + fmt(r.best) : ''}</span>`
-          : `<span class="t dim">${r.gone ? '나감' : '달리는 중…'}</span><span class="gap">LAP ${r.lap || 1}</span>`;
-        return `<div class="row${r.me ? ' me' : ''}${r.finished ? '' : ' run'}"><span class="pos">${medal}</span><span class="nm"><b>${esc(r.name)}${r.me ? ' (나)' : ''}</b><small>${esc(r.carName || '')}</small></span>${right}</div>`;
+          ? `<span class="t">${fmt(r.time)}</span><span class="gap">${lead && r !== lead ? '+' + (r.time - lead.time).toFixed(3) : r.best ? `${t("best_lap_3")} ` + fmt(r.best) : ''}</span>`
+          : `<span class="t dim">${r.gone ? t("go_out_2") : t("while_running")}</span><span class="gap">LAP ${r.lap || 1}</span>`;
+        return `<div class="row${r.me ? ' me' : ''}${r.finished ? '' : ' run'}"><span class="pos">${medal}</span><span class="nm"><b>${esc(r.name)}${r.me ? ` ${t("you_2")}` : ''}</b><small>${esc(displayCarName(r.carName || ''))}</small></span>${right}</div>`;
       })
       .join('');
   }
@@ -590,9 +591,9 @@ function createUi(net, { roster, isHost, onStartNow, onLobby, onHome }) {
 }
 function netName() {
   try {
-    return new URLSearchParams(location.search).get('name') || '나';
+    return new URLSearchParams(location.search).get('name') || t("you");
   } catch {
-    return '나';
+    return t("you");
   }
 }
 

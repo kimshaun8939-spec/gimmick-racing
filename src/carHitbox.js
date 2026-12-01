@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { ConvexHull } from 'three/addons/math/ConvexHull.js';
 import { createCarModel, normalizeLook } from './carModel.js';
 const profiles=new Map(), objects=new WeakMap(), DEFAULT_LOOK={};
+const transformScratch = new WeakMap();
 const EPS=1e-7, UP=new THREE.Vector3(0,1,0), Z=new THREE.Vector3(0,0,1);
 const clamp=x=>Math.max(0,Math.min(1,x));
 const HB_Q=typeof location!=='undefined'?new URLSearchParams(location.search).get('hbtol'):null;
@@ -69,8 +70,8 @@ function bounds(points,padding=0,work){
   const hull=padding?raw.map((p,i)=>{
     const prev=raw[(i+raw.length-1)%raw.length],next=raw[(i+1)%raw.length];
     const ax=p[0]-prev[0],az=p[1]-prev[1],al=Math.hypot(ax,az),bx=next[0]-p[0],bz=next[1]-p[1],bl=Math.hypot(bx,bz);
-    const n1=[az/al,-ax/al],n2=[bz/bl,-bx/bl],d=Math.max(.001,1+n1[0]*n2[0]+n1[1]*n2[1]);
-    return [p[0]+padding*(n1[0]+n2[0])/d,p[1]+padding*(n1[1]+n2[1])/d];
+    const n1x=az/al,n1z=-ax/al,n2x=bz/bl,n2z=-bx/bl,d=Math.max(.001,1+n1x*n2x+n1z*n2z);
+    return [p[0]+padding*(n1x+n2x)/d,p[1]+padding*(n1z+n2z)/d];
   }):raw;
   return {front:maxZ+padding,back:-minZ+padding,half:Math.max(-minX,maxX)+padding,bottom:minY-padding,height:maxY-minY+2*padding,points,hull,rawHull:raw};
 }
@@ -233,7 +234,25 @@ export function hitboxFor(source={}){
     frames.push(reserve);
   }
   const transform=full=>{
-    const points=[],wq=new THREE.Quaternion();
+    // 외부에 공개하는 3D 점은 새로 만들고, 외곽을 계산할 작업 점만 재사용한다.
+    let scratch;
+    if (!full) {
+      scratch = transformScratch.get(s);
+      if (!scratch) {
+        scratch = { points: [], vectors: [], wheel: new THREE.Quaternion() };
+        transformScratch.set(s, scratch);
+      }
+      scratch.points.length = 0;
+    }
+    const points = scratch ? scratch.points : [];
+    const wq = scratch ? scratch.wheel : new THREE.Quaternion();
+    let used = 0;
+    const copy = v => {
+      if (!scratch) return v.clone();
+      const i = used++;
+      const out = scratch.vectors[i] ?? (scratch.vectors[i] = new THREE.Vector3());
+      return out.copy(v);
+    };
     for(const f of frames)for(const g of f.groups){
       wq.setFromAxisAngle(UP,g.front?-steer*.42:0);
       if(!full&&g.outline){
@@ -241,8 +260,8 @@ export function hitboxFor(source={}){
         // 캐시는 그룹당 마지막 각도 하나뿐이라 주행 시간만큼 늘어나지 않는다.
         const angle=g.front?steer:0;
         if(g.cachedSteer!==angle){g.cachedSteer=angle;g.steered=g.outline.map(v=>v.clone().sub(g.pivot).applyQuaternion(wq).add(g.pivot));}
-        for(const v of g.steered)points.push(driftAngle===0?v:v.clone().applyQuaternion(drift));
-      }else for(const v of g.points){const x=v.clone().sub(g.pivot).applyQuaternion(g.wheel?wq:q).add(g.pivot);if(driftAngle!==0)x.applyQuaternion(drift);points.push(x);}
+        for(const v of g.steered)points.push(driftAngle===0?v:copy(v).applyQuaternion(drift));
+      }else for(const v of g.points){const x=copy(v).sub(g.pivot).applyQuaternion(g.wheel?wq:q).add(g.pivot);if(driftAngle!==0)x.applyQuaternion(drift);points.push(x);}
     }
     return points;
   };

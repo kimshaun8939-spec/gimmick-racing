@@ -1,0 +1,29 @@
+.pwa-install[hidden] { display: none !important; }
+#home .pwa-install { min-height: 44px; margin-inline-start: 8px; white-space: nowrap; }
+@media (pointer: coarse) {
+  body > #home { inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+}
+.pwa-guide {
+  box-sizing: border-box;
+  width: min(360px, calc(100vw - 36px));
+  max-height: calc(100dvh - 32px);
+  padding: clamp(14px, 5vw, 24px);
+  color: #fff;
+  background: #151c2b;
+  border: 1px solid #ffcf3f70;
+  border-radius: 20px;
+  font: 600 15px/1.45 "Pretendard", sans-serif;
+  text-align: center;
+}
+.pwa-guide::backdrop { background: #080b13b8; }
+.pwa-guide h2 { margin: 0 0 14px; font-size: 24px; }
+.pwa-guide p { margin: 12px 0; }
+.pwa-guide .gm-btn { min-height: 44px; }
+.pwa-steps { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.pwa-steps > span:not(.pwa-arrow) { display: grid; justify-items: center; gap: 6px; }
+.pwa-steps i {
+  display: grid; place-items: center; width: 46px; height: 46px;
+  border-radius: 11px; background: #eef3ff; color: #1c59b8; font: 700 32px/1 system-ui; font-style: normal;
+}
+.pwa-steps img { width: 46px; height: 46px; border-radius: 11px; }
+.pwa-arrow { color: #ffcf3f; }

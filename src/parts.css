@@ -456,3 +456,12 @@
  #home#home .g2-detail .pu-tools{grid-column:2;grid-row:4;align-self:end}
  #home#home .g2-detail .pu-tools .gm-btn{padding:4px 2px;font-size:10px;min-width:0}
 }
+:lang(en) #home#home .g2-detail .pu-stats > div {
+  grid-template-columns: 62px minmax(0, 1fr) 32px;
+}
+:lang(en) #home .pu-stats > div > span {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}

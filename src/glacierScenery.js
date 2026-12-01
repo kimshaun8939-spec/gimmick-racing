@@ -10,6 +10,7 @@
 //     움직이는 것은 이름을 붙임. 표지판·광고판은 그림 한 장(묶음)에 모아 재질 하나
 //   - 충돌: 원기둥 충돌체 격자 (collideCar, addCollider). 도로 가장자리(연석 끝)에서 3 m 안에는 충돌체를 두지 않음
 import * as THREE from 'three';
+import { reducedGraphics } from './gfxConfig.js';
 import { buildAlpineRanges } from './gfxTerrain.js';
 import { spruceGeometry } from './gfxTrees.js';
 import { gfx2Enabled, glacierSurface } from './gfxTextures.js';
@@ -30,11 +31,13 @@ const UP = new THREE.Vector3(0, 1, 0);
 const GC = 5; // 지형 격자 한 칸 (트랙 지형 메시와 같게)
 
 export function buildGlacierScenery(track, scene) {
+  const compact = reducedGraphics();
   const t0 = performance.now();
   const gfx2 = gfx2Enabled();
   const rand = seededRandom(4471);
   const noise = makeNoise(8123);
   const group = new THREE.Group();
+  group.userData.mobileBatch = true;
   group.name = 'glacierScenery';
   scene.add(group);
   const animators = []; // (time, dt, car) => void
@@ -225,7 +228,8 @@ export function buildGlacierScenery(track, scene) {
     if (!cam) return;
     const cx = cam.position.x, cz = cam.position.z;
     for (const R of ranged) {
-      if ((cx - R.lx) ** 2 + (cz - R.lz) ** 2 < (R.range * 0.12) ** 2) continue;
+      const refresh = (compact && R.minRange ? R.minRange : R.range) * .12;
+      if ((cx - R.lx) ** 2 + (cz - R.lz) ** 2 < refresh ** 2) continue;
       R.lx = cx;
       R.lz = cz;
       const r2 = R.range * R.range;
@@ -1364,8 +1368,9 @@ export function buildGlacierScenery(track, scene) {
           if(data.river){const r=data.river;if(Math.abs((x-r.x)*-r.dz+(z-r.z)*r.dx)<r.halfW+10&&Math.abs((x-r.x)*r.dx+(z-r.z)*r.dz)<r.halfLen+250)continue;}
           list.push({...o,x,z,y:groundY(x,z)-.3,sx:o.sx*.72,sy:o.sy*.76,sz:o.sz*.72});
         }
-        instanced(spruceGeometry(v,false),M.spruceNear,list,{name:'gfx3SpruceNear'+v,lod:170});
-        instanced(spruceGeometry(v,true),M.spruce,list,{name:'gfx3SpruceMid'+v,lod:560,minLod:170});
+        const nearLimit = compact ? 105 : 170;
+        instanced(spruceGeometry(v,false),M.spruceNear,list,{name:'gfx3SpruceNear'+v,lod:nearLimit});
+        instanced(spruceGeometry(v,true),M.spruce,list,{name:'gfx3SpruceMid'+v,lod:compact?480:560,minLod:nearLimit});
       }
       const saplings=near.filter((o,i)=>i%4===0 && roadClear(o.x,o.z)<32).map((o,i)=>{
         const x=o.x+3,z=o.z+1,h=1.8+1.2*(.5+.5*Math.sin(i*7.13));
@@ -1374,8 +1379,10 @@ export function buildGlacierScenery(track, scene) {
       instanced(spruceGeometry(1,true),M.spruce,saplings,{name:'gfx3ForestEdge',lod:220});
     } else {
       const g1=snowPineGeo(3),g2=snowPineGeo(11,6),half=Math.floor(near.length/2);
-      instanced(g1,M.vcol,near.slice(0,half),{name:'glacierPinesA',shadow:true,lod:560});
-      instanced(g2,M.vcol,near.slice(half),{name:'glacierPinesB',shadow:true,lod:560});
+      const nearLimit = compact ? 130 : 560;
+      instanced(g1,M.vcol,near.slice(0,half),{name:'glacierPinesA',shadow:true,lod:nearLimit});
+      instanced(g2,M.vcol,near.slice(half),{name:'glacierPinesB',shadow:true,lod:nearLimit});
+      if (compact) instanced(farPineGeo(),M.vcolFlat,near,{name:'glacierPinesSimple',lod:500,minLod:nearLimit});
     }
     // 먼 숲: 상자 끝 안쪽 띠 + 산자락 (원뿔 하나)
     for (let k = 0; k < 5200; k++) {

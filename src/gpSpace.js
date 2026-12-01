@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 import { gpSpaceRock, gpPlanetMaterial, gpRockDetail } from './gfxGp.js';
 // 구름섬 그랑프리 · 우주 차원
 //
@@ -1388,7 +1389,7 @@ export function buildSpace(track, scene, { cloudObjects = [], skyFog = null } = 
     if (announce) {
       flash = 1;
       labelT = 2.2;
-      label.textContent = space ? '🌌 우주 차원' : '☁ 구름섬 귀환';
+      label.textContent = space ? t("universe_dimensional") : t("return_to_cloud_island");
       fx.style.background = space ? 'radial-gradient(circle, rgba(255,255,255,0.9) 0%, rgba(139,92,255,0.75) 45%, rgba(10,8,40,0.9) 100%)' : 'radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(160,220,255,0.7) 50%, rgba(255,255,255,0.85) 100%)';
       whoosh(space);
     }

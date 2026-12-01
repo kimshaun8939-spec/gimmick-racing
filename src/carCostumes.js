@@ -1,11 +1,12 @@
+import { localized } from './i18n.js';
 // 차종별 전용 복장. 데이터/선택/UI는 분리, 미리보기에는 잠긴 복장도 입힐 수 있음.
 import * as THREE from 'three';
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 const catalog = await fetch(new URL('../data/costumes.json', import.meta.url), { cache: 'no-cache' })
   .then(r => r.ok ? r.json() : {}).catch(() => ({}));
-const all = Object.entries(catalog).flatMap(([carId, rows]) => rows.map(c => ({ ...c, carId })));
+const all = Object.entries(catalog).flatMap(([carId, rows]) => rows.map(c => ({ ...localized(c), carId })));
 const byId = new Map(all.map(c => [c.id, c]));
-export function listCostumes(carId) { return (catalog[carId] || []).map(c => ({ ...c, carId, look: { ...c.look } })); }
+export function listCostumes(carId) { return (catalog[carId] || []).map(c => ({ ...localized(c), carId, look: { ...c.look } })); }
 export function costumeOf(id) { const c = byId.get(id); return c ? { ...c, look: { ...c.look } } : null; }
 export function applyCostume(look, id) {
   const base = typeof look === 'object' && look ? look : { style: 'f1', body: look || '#e8463a' };

@@ -5,13 +5,14 @@ import { gfxSurface } from './gfxTextures.js';
 import { smoothVisualGeometry } from './gfxTerrain.js';
 import { broadleafGeometry, spruceGeometry } from './gfxTrees.js';
 const plants=new Map();
-export function gpPlantGeometry(type){
+export function gpPlantGeometry(type, far = false){
  if(!gpOn()||!['pine','round','blossom'].includes(type))return null;
- if(!plants.has(type)){
-  const g=type==='pine'?spruceGeometry(1,false,{snow:false,leaf:'#4c9b4e'}):broadleafGeometry(type==='blossom'?2:1,false,{leaf:type==='blossom'?'#ffb4d1':'#68bc46',segments:6,rings:4});
-  g.scale(type==='pine'?8:8.8,type==='pine'?9.8:9,type==='pine'?8:8.8);plants.set(type,g);
+ const key = far ? type + ':far' : type;
+ if(!plants.has(key)){
+  const g=type==='pine'?spruceGeometry(1,far,{snow:false,leaf:'#4c9b4e'}):broadleafGeometry(type==='blossom'?2:1,far,{leaf:type==='blossom'?'#ffb4d1':'#68bc46',segments:far?4:6,rings:far?2:4});
+  g.scale(type==='pine'?8:8.8,type==='pine'?9.8:9,type==='pine'?8:8.8);plants.set(key,g);
  }
- return plants.get(type);
+ return plants.get(key);
 }
 function layered(mat){
  gfxSurface(mat,'rock',{snow:false});const before=mat.onBeforeCompile;

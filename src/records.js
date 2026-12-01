@@ -7,6 +7,26 @@
 import { gridStart } from './ghostStart.js';
 import { recKey, baseMap, keyVer, isCurrentKey } from './mapVer.js';
 const KEY = 'gimmick.records';
+const WEEKEND_KEY = 'gimmick.weekendRecords';
+
+export const weekendRecords = {
+  get(key, car) {
+    try { return JSON.parse(localStorage.getItem(WEEKEND_KEY) || '{}')[key]?.[car] || null; }
+    catch { return null; }
+  },
+  save(key, car, result) {
+    if (!Number.isFinite(result.race) || !Number.isFinite(result.lap)) return false;
+    try {
+      const all = JSON.parse(localStorage.getItem(WEEKEND_KEY) || '{}') || {};
+      const byCar = all[key] ||= {};
+      const previous = byCar[car];
+      const bestRace = !previous || result.race < previous.race;
+      byCar[car] = { ...(bestRace ? result : previous), lap: Math.min(result.lap, previous?.lap ?? Infinity) };
+      localStorage.setItem(WEEKEND_KEY, JSON.stringify(all));
+      return bestRace;
+    } catch { return false; }
+  },
+};
 
 function readAll() {
   try {
@@ -140,9 +160,4 @@ export const records = {
   },
 };
 
-export function fmtTime(sec) {
-  if (!isFinite(sec) || sec == null) return '--:--.---';
-  const m = Math.floor(sec / 60);
-  const s = sec - m * 60;
-  return `${m}:${s.toFixed(3).padStart(6, '0')}`;
-}
+export { formatTime as fmtTime } from './i18n.js';

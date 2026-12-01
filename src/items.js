@@ -1,3 +1,4 @@
+import { t as translateText } from './i18n.js';
 // 아이템전 (?mode=item): 봇 레이스 + 아이템 상자·아이템 5종 (드리프트 게이지는 2026-11-15에 없앰)
 //   - 상자: 코스 직선 6~9곳에 4개씩 한 줄 (샘플에서 자동으로 고름: 점프·물·자석·루프·포털 근처는 뺌)
 //   - 아이템: 🚀 부스터 / 🛡 방어막 / 🛢 기름 웅덩이 / 🎯 유도 로켓 / ⚡ 전기 충격 (뒤쪽 순위만)
@@ -6,11 +7,11 @@
 import * as THREE from 'three';
 
 export const ITEMS = {
-  boost: { icon: '🚀', name: '부스터' },
-  shield: { icon: '🛡', name: '방어막' },
-  oil: { icon: '🛢', name: '기름 웅덩이' },
-  rocket: { icon: '🎯', name: '유도 로켓' },
-  shock: { icon: '⚡', name: '전기 충격' },
+  boost: { icon: '🚀', name: translateText("booster") },
+  shield: { icon: '🛡', name: translateText("shield") },
+  oil: { icon: '🛢', name: translateText("oil_puddle") },
+  rocket: { icon: '🎯', name: translateText("induction_rocket") },
+  shock: { icon: '⚡', name: translateText("electric_shock") },
 };
 const KINDS = Object.keys(ITEMS);
 
@@ -287,7 +288,7 @@ export function createItems(o) {
       lastBlocked = true;
       send({ k: 'fx', fx: 'block' });
       if (isMe(e)) {
-        say('🛡 방어막이 막았어요!');
+        say(translateText("the_shield_has_been_blocked"));
         sfx('block');
         hudDirty = true;
       }
@@ -299,8 +300,8 @@ export function createItems(o) {
     s.hits++;
     s.hitFxT = 0.6; // 맞은 차 둘레가 잠깐 빨갛게
     if (isMe(e)) {
-      say(text + ' · 잠깐 감속해요. 가속해서 속도를 되찾아요');
-      s.notice = text.startsWith('🛢') ? '🛢 기름 · 감속!' : '🎯 로켓 · 감속!';
+      say(text + ` ${translateText("slow_down_for_a_while_accelerate")}`);
+      s.notice = text.startsWith('🛢') ? translateText("oil_deceleration") : translateText("rocket_deceleration");
       s.noticeT = 2;
       sfx('hit');
       if (hud.flash) hud.flash('#ff6a4a', 0.5);
@@ -321,7 +322,7 @@ export function createItems(o) {
       ? ahead.filter((x) => x.progress - e.progress < CFG.rocketRange / L).sort((a, b) => a.progress - b.progress)[0]
       : null;
     if ((kind === 'rocket' && !target) || (kind === 'shock' && !ahead.length)) {
-      if (me) say(ahead.length ? '앞차가 너무 멀어요 · 가까워지면 쓰세요' : '앞에 차가 없어요 · 나중에 쓰세요');
+      if (me) say(ahead.length ? translateText("the_car_in_front_is_too") : translateText("i_don_t_have_a_car_2"));
       return false;
     }
     if (kind === 'rocket' && !rockets.some((r) => !r.on)) return false;
@@ -332,7 +333,7 @@ export function createItems(o) {
     s.used++;
     if (me) {
       hudDirty = true;
-      const messages = { boost: '🚀 부스터! 잠깐 빨라져요', shield: '🛡 방어막! 다음 공격을 한 번 막아요', oil: '🛢 뒤에 기름을 놓았어요. 뒤차가 밟으면 감속해요', rocket: '🎯 앞차를 향해 로켓 발사!' };
+      const messages = { boost: translateText("booster_it_gets_faster_for_a"), shield: translateText("defense_block_the_next_attack_once"), oil: translateText("i_put_the_oil_on_the"), rocket: translateText("launch_a_rocket_towards_the_vehicle") };
       if (messages[kind]) say(messages[kind]);
     }
     if (kind === 'boost') {
@@ -381,21 +382,21 @@ export function createItems(o) {
         }
         if (xs.shieldT > 0) {
           xs.shieldT = 0;
-          if (isMe(x)) say('🛡 방어막이 전기 충격을 막았어요!'), (hudDirty = true);
+          if (isMe(x)) say(translateText("the_shield_blocked_the_electric_shock")), (hudDirty = true);
           continue;
         }
         carOf(x).itemSlowT = CFG.shockSec;
         xs.shockT = CFG.shockSec;
         n++;
         if (isMe(x)) {
-          say(`⚡ ${e.name}의 전기 충격! 잠깐 느려져요`);
+          say(translateText("s_electric_shock_slow_down_for", { v0: e.name }));
           sfx('shock');
           if (hud.flash) hud.flash('#fff25a', 0.5);
         }
       }
       if (me) {
         sfx('shock');
-        say(n ? `⚡ 앞차 ${n}대가 느려졌어요!` : '🛡 앞차의 방어막이 전기 충격을 막았어요');
+        say(n ? translateText("slowed_cars_ahead", { v0: n }) : translateText("the_shield_of_the_car_in"));
         if (hud.flash) hud.flash('#fff25a', 0.3);
       }
     }
@@ -428,7 +429,7 @@ export function createItems(o) {
     const all = racers();
     if (!hintDone && raceT > 1.2) {
       hintDone = true;
-      say(document.body.classList.contains('touch-on') ? '🎁 상자를 지나 아이템 획득 → 화면 위 아이템 칸을 눌러 사용해요' : `🎁 상자를 지나면 아이템! ${keyLabel('booster', 'E')} 키로 사용해요`);
+      say(document.body.classList.contains('touch-on') ? translateText("acquire_items_through_the_box_click") : translateText("after_passing_the_box_the_item", { v0: keyLabel('booster', 'E') }));
     }
     // 상자
     for (const row of rows) {
@@ -499,7 +500,7 @@ export function createItems(o) {
         const dx = p.x - oil.pos.x, dz = p.z - oil.pos.z;
         if (dx * dx + dz * dz < (CFG.oilR + 0.9) ** 2 && Math.abs(p.y - oil.pos.y) < 1.6 && c.grounded) {
           const blocked = st(e).shieldT > 0;
-          const got = hit(e, CFG.oilSlow, '🛢 기름을 밟았어요!');
+          const got = hit(e, CFG.oilSlow, translateText("i_stepped_on_the_oil"));
           if (got || blocked) {
             oil.t = 0;
             oil.mesh.visible = false;
@@ -524,9 +525,9 @@ export function createItems(o) {
         pointAt(r.d, r.lat, _v2);
         if (r.d >= td - 4) {
           if (_v2.distanceToSquared(tp) < 100) {
-            const got = hit(t, CFG.rocketSlow, `🎯 ${r.owner.name}의 로켓에 맞았어요!`);
+            const got = hit(t, CFG.rocketSlow, translateText("it_hit_the_rocket_of", { v0: r.owner.name }));
             if (isMe(t) && r.owner.remote && (got || lastBlocked)) send({ k: 'hit', by: pidOf(r.owner), what: 'rocket', blocked: !got });
-            if (isMe(r.owner) && !t.remote) say(`🎯 ${t.name} 명중!`), sfx('hit'); // (온라인 상대는 '맞았다'는 답이 오면 알림)
+            if (isMe(r.owner) && !t.remote) say(translateText("hit", { v0: t.name })), sfx('hit'); // (온라인 상대는 '맞았다'는 답이 오면 알림)
             r.life = 0;
           } else if (r.d > td + 14) r.life = 0; // 지름길·비행 중이라 놓침
         }
@@ -583,11 +584,11 @@ body.touch-on #itemHud { left: 50%; bottom: auto; top: 70px; transform: translat
   document.body.classList.add('item-race');
   const box = document.createElement('div');
   box.id = 'itemHud';
-  box.innerHTML = `<div class="col"><div class="fx" role="status"></div><div class="item-name"></div></div><div class="slot s2" title="다음 아이템 · 지금 것을 쓰면 이 칸이 앞으로 와요"></div><button type="button" class="slot s1" aria-label="아이템 사용"><span></span><kbd></kbd></button>`;
+  box.innerHTML = `<div class="col"><div class="fx" role="status"></div><div class="item-name"></div></div><div class="slot s2" title="${translateText("next_item_if_you_use_the")}"></div><button type="button" class="slot s1" aria-label="${translateText("use_of_items")}"><span></span><kbd></kbd></button>`;
   document.body.appendChild(box);
   const warn = document.createElement('div');
   warn.id = 'itemWarn';
-  warn.textContent = '⚠ 로켓!';
+  warn.textContent = translateText("rocket_2");
   document.body.appendChild(warn);
   const el = { s1: box.querySelector('.s1'), s1i: box.querySelector('.s1 span'), kbd: box.querySelector('kbd'), s2: box.querySelector('.s2'), fx: box.querySelector('.fx') };
   for (const ev of ['pointerdown', 'touchstart']) {
@@ -616,16 +617,16 @@ body.touch-on #itemHud { left: 50%; bottom: auto; top: 70px; transform: translat
     if (hudDirty) {
       el.s2.textContent = s.slots[1] ? ITEMS[s.slots[1]].icon : '';
       el.s2.className = 'slot s2' + (s.slots[1] ? ' has' : '');
-      el.kbd.textContent = document.body.classList.contains('touch-on') ? '누르기' : keyLabel('booster', 'E');
+      el.kbd.textContent = document.body.classList.contains('touch-on') ? translateText("pressure") : keyLabel('booster', 'E');
       const item = s.slots[0] && ITEMS[s.slots[0]];
-      box.querySelector('.item-name').textContent = item ? item.icon + ' ' + item.name + ' · 지금 사용' : '🎁 상자를 통과해 획득';
-      el.s1.setAttribute('aria-label', item ? item.name + ' 사용' : '빈 아이템 칸 · 상자를 통과해 획득해요');
-      el.s2.setAttribute('aria-label', s.slots[1] ? '다음 아이템: ' + ITEMS[s.slots[1]].name : '다음 아이템 없음');
+      box.querySelector('.item-name').textContent = item ? item.icon + ' ' + item.name + ` ${translateText("use_now")}` : translateText("acquired_through_the_box");
+      el.s1.setAttribute('aria-label', item ? item.name + ` ${translateText("use")}` : translateText("empty_items_can_be_obtained_by"));
+      el.s2.setAttribute('aria-label', s.slots[1] ? `${translateText("next_item")} ` + ITEMS[s.slots[1]].name : translateText("no_next_item"));
       hudDirty = false;
     }
     const c = carOf(raceSys.me);
     if (s.noticeT > 0) s.noticeT = Math.max(0, s.noticeT - dt);
-    const fx = s.noticeT > 0 ? s.notice : s.shieldT > 0 ? `🛡 ${Math.ceil(s.shieldT)}초` : c.itemBoostT > 0 ? '🚀 부스터!' : c.itemSlowT > 0 ? '⚡ 감전!' : '';
+    const fx = s.noticeT > 0 ? s.notice : s.shieldT > 0 ? translateText("s_3", { v0: Math.ceil(s.shieldT) }) : c.itemBoostT > 0 ? translateText("booster_2") : c.itemSlowT > 0 ? translateText("electric_shock_2") : '';
     if (fx !== lastFx) el.fx.textContent = lastFx = fx;
     const w = rockets.some((r) => r.on && r.target === raceSys.me);
     if (w !== warnOn) warn.style.display = (warnOn = w) ? 'block' : 'none';
@@ -750,7 +751,7 @@ body.touch-on #itemHud { left: 50%; bottom: auto; top: 70px; transform: translat
   function netRecv(m, from) {
     if (!online || !m || from === myPid) return;
     const ent = remotes().find((e) => pidOf(e) === from) || null;
-    const who = ent || { remote: true, id: 'net:' + from, name: m.n || '상대', progress: 0, view: { pos: new THREE.Vector3(), up: UP, fwd: UP } };
+    const who = ent || { remote: true, id: 'net:' + from, name: m.n || translateText("opponent"), progress: 0, view: { pos: new THREE.Vector3(), up: UP, fwd: UP } };
     const me = raceSys.me;
     if (m.k === 'fx') {
       if (!ent) return;
@@ -784,20 +785,20 @@ body.touch-on #itemHud { left: 50%; bottom: auto; top: 70px; transform: translat
       if (s.shieldT > 0) {
         s.shieldT = 0;
         hudDirty = true;
-        say('🛡 방어막이 전기 충격을 막았어요!');
+        say(translateText("the_shield_blocked_the_electric_shock"));
         send({ k: 'fx', fx: 'block' });
         return;
       }
       carOf(me).itemSlowT = CFG.shockSec;
       s.shockT = CFG.shockSec;
-      say(`⚡ ${who.name}의 전기 충격! 잠깐 느려져요`);
+      say(translateText("s_electric_shock_slow_down_for", { v0: who.name }));
       sfx('shock');
       if (hud.flash) hud.flash('#fff25a', 0.5);
     } else if (m.k === 'hit') {
       if (ent && !m.blocked) st(ent).hitFxT = 0.6;
       if (m.by !== myPid) return;
-      if (m.what === 'oil') say(m.blocked ? `🛡 ${who.name}의 방어막이 기름을 막았어요` : `🛢 ${who.name} 님이 내 기름을 밟았어요!`);
-      else say(m.blocked ? `🛡 ${who.name}의 방어막에 막혔어요` : `🎯 ${who.name} 명중!`);
+      if (m.what === 'oil') say(m.blocked ? translateText("s_shield_blocked_the_oil", { v0: who.name }) : translateText("stepped_on_my_oil", { v0: who.name }));
+      else say(m.blocked ? translateText("i_m_stuck_with_the_shield", { v0: who.name }) : translateText("hit", { v0: who.name }));
       if (!m.blocked) sfx('hit');
     }
   }

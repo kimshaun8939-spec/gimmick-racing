@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // 드라이빙 아카데미 레슨 진행 코드 (2026-11-12): 레슨마다 연습 자리 · 시범 주행 계획 · 따라 하기 판정 · 성적표 줄
 //   글자·목록은 academyStore.js, 화면·진행은 academy.js, 시범 주행·코치 화면은 tutorialDemo.js를 같이 씀
 //   연습 자리는 레이싱 라인·코너 분석(car.cornerInfo)에서 자동으로 고름 (t 값을 적어 두지 않음 → 코스가 바뀌어도 따라감)
@@ -226,7 +227,7 @@ function cornerRec(ctx, P) {
       const by = Object.fromEntries(res.rows.map((r) => [r.id, r]));
       // 공통 판정이 놓치는 제동 구간 밖의 브레이크도 성적표에 설명.
       if ((!P.brakeKind || P.brakeKind === 'brake') && drill.R.brakeD == null && X.brakeT > 0.1) {
-        by.brake = row('brake', 'bad', '브레이크 시점', X.firstBrakeM >= P.dB ? '브레이크를 늦게 밟아 코너 앞 제동을 놓쳤어요. 빨간 라인에서 더 일찍 밟아요' : '제동 구간에 들어오기 전에 브레이크를 밟았어요. 직선에서 가속하고 빨간 라인에서 짧게 밟아요');
+        by.brake = row('brake', 'bad', t("break_point"), X.firstBrakeM >= P.dB ? t("i_missed_the_braking_in_front") : t("i_hit_the_brakes_before_entering"));
       }
       return { res, by };
     },
@@ -235,12 +236,12 @@ function cornerRec(ctx, P) {
 /** 코너 탈출이 왜 좋지 않았는지 */
 function exitWhy(ctx, c) {
   const k = ctx.car.cfg.corner || {};
-  if (!c) return '코너를 끝까지 못 지났어요';
-  if (c.noBrake === false) return '에이펙스 뒤에 브레이크를 밟았어요';
-  if (c.thrAvg != null && c.thrAvg < (k.exitThrottle ?? 0.75)) return `에이펙스를 지난 뒤에는 ${ctx.kbd('throttle')}를 놓지 말고 꾹 유지해요`;
-  if (c.latErr != null && c.latErr > (k.exitTol ?? 2.5)) return '탈출에서 바깥쪽까지 넓게 (라인을 따라)';
-  if (c.ratio != null && c.ratio < (k.exitSpeedRatio ?? 0.8)) return '너무 느려요. 브레이크 키를 더 일찍 떼요';
-  return '잔디에 닿았어요';
+  if (!c) return t("i_couldn_t_get_past_the");
+  if (c.noBrake === false) return t("i_hit_the_brakes_behind_the");
+  if (c.thrAvg != null && c.thrAvg < (k.exitThrottle ?? 0.75)) return t("after_passing_apex_do_not_let", { v0: ctx.kbd('throttle') });
+  if (c.latErr != null && c.latErr > (k.exitTol ?? 2.5)) return t("extremely_wide_from_the_escape_to");
+  if (c.ratio != null && c.ratio < (k.exitSpeedRatio ?? 0.8)) return t("it_s_so_slow_release_the");
+  return t("i_touched_the_grass");
 }
 const row = (id, ok, title, text) => ({ id, ok, title, text });
 
@@ -267,16 +268,16 @@ export function _setDemoLook(v) {
 
 // ------------------------------------------------------------------ 순간 띠 · 글자 만들기
 /** 띠의 '브레이크' 칸 이름: 이 차로 브레이크가 필요 없는 코너면 '가속 떼기' / '그대로' */
-const bName = (P) => (!P.brakeKind || P.brakeKind === 'brake' ? '브레이크' : P.brakeKind === 'lift' ? `${keybinds.label('throttle')} 떼기` : '그대로');
+const bName = (P) => (!P.brakeKind || P.brakeKind === 'brake' ? t("brake") : P.brakeKind === 'lift' ? t("remove", { v0: keybinds.label('throttle') }) : t("like_that"));
 function stripOf(list) {
   return { ids: list.map((x) => x[0]), names: Object.fromEntries(list), alias: { approach: list[0][0] } };
 }
 
 // ------------------------------------------------------------------ 레슨들
 const DRV_TXT = {
-  rwd: () => `이 차는 <b>뒷바퀴 굴림</b>이라 ${keybinds.label('throttle')}를 떼면 꼬리가 조금 더 돌아요. 코너 앞에서 잠깐 떼고 다시 눌러 봐요.`,
-  fwd: () => `이 차는 <b>앞바퀴 굴림</b>이라 코너에서 ${keybinds.label('throttle')}를 세게 밟으면 앞이 바깥으로 밀려요. 탈출에선 핸들을 풀면서 밟아요.`,
-  awd: () => '이 차는 <b>네 바퀴 굴림</b>이라 떼거나 밟아도 차분한 편이에요.',
+  rwd: () => `${t("this_car")} <b>${t("rear_wheel_driven")}</b>${t("if_you_take_off_the_the", { v0: keybinds.label('throttle') })}`,
+  fwd: () => `${t("this_car")} <b>${t("front_wheel_drive")}</b>${t("if_you_step_hard_on_the", { v0: keybinds.label('throttle') })}`,
+  awd: () => `${t("this_car")} <b>${t("four_wheel_drive")}</b>${t("it_s_kind_of_calm_when")}`,
 };
 const drvTxt = (ctx) => (DRV_TXT[ctx.car.cfg.drivetrain || 'rwd'] || DRV_TXT.rwd)();
 
@@ -287,17 +288,17 @@ RUN.brake = {
   demo: true,
   spot: (ctx) => ctx.spots.brake,
   intro: (ctx, c) => `
-    <p>코너 전 <b>직선 끝</b>에서 <b>한 번에 세게</b> 밟고, 코너에 들어가기 전에 속도를 다 줄여요. 늦으면 밖으로 밀리고, 일찍이면 시간을 버려요.</p>
-    ${steps([['①', `직선에서는 ${ctx.kbd('throttle')} 끝까지`], ['②', `라인이 <b style="color:#ff6b5e">빨개지면</b> ${ctx.kbd('brake')} 꾹`], ['③', '핸들은 <b>곧게</b> (꺾으며 꾹 = 밀림)'], ['④', '코너 속도만큼만 줄이기']])}
-    ${why(`브레이크를 밟으면 무게가 <b>앞바퀴</b>로 쏠려서 앞이 땅을 꽉 눌러요 → 잘 서고, 핸들도 잘 들어요. 그래서 <b>곧게 세게</b> 줄이고 꺾기 시작할 때는 브레이크 키를 짧게 톡톡 누르다가 떼요.`)}
-    <p class="tut-tip">💡 '적당히 밟는' 습관이 있다면: 이번엔 <b>더 늦게, 더 세게, 더 짧게</b> 밟아 봐요. 짧고 센 브레이크가 더 빨라요. 도로 옆 <b>150 · 100 · 50</b> 표지판도 도와줘요.</p>`,
+    <p>${t("before_the_corner")} <b>${t("straight_end")}</b>${t("in_2")} <b>${t("hard_at_once")}</b> ${t("step_on_and_slow_down_before")}</p>
+    ${steps([['①', t("in_a_straight_line_to_the", { v0: ctx.kbd('throttle') })], ['②', `${t("the_line")} <b style="color:#ff6b5e">${t("if_it_turns_red")}</b> ${t("hold_on_to", { v0: ctx.kbd('brake') })}`], ['③', `${t("the_handle")} <b>${t("straight_up")}</b> ${t("breaking_down_jungle")}`], ['④', t("reduce_only_corner_speed")]])}
+    ${why(`${t("when_you_hit_the_brakes_you")} <b>${t("front_wheel")}</b>${t("because_it_is_focused_the_front")} <b>${t("straight_straight")}</b> ${t("when_starting_to_shorten_and_break")}`)}
+    <p class="tut-tip">${t("if_you_have_a_habit_of")} <b>${t("later_harder_shorter")}</b> ${t("take_a_look_short_and_slender")} <b>150 · 100 · 50</b> ${t("help_with_signs_too")}</p>`,
   plan: (ctx, c) => {
     const P = basePlan(ctx, c, runUp(ctx, c));
-    P.badge = `🎬 시범 · ${ctx.cname(c)} 브레이크 포인트`;
+    P.badge = t("demonstration_break_point", { v0: ctx.cname(c) });
     return P;
   },
-  task: (ctx, P) => `${ctx.cname(P.c)}: 라인이 빨개지면 ${ctx.K('brake')} <b>곧게 세게</b> → 코너 속도까지만`,
-  goals: ['브레이크 시점', '한 번에 세게', '코너 속도', '탈출 가속'],
+  task: (ctx, P) => `${t("when_the_line_turns_red", { v0: ctx.cname(P.c), v1: ctx.K('brake') })} <b>${t("straight_straight")}</b> ${t("only_up_to_corner_speed")}`,
+  goals: [t("break_point"), t("hard_at_once"), t("corner_speed"), t("escape_acceleration")],
   judge(ctx, P) {
     const R = cornerRec(ctx, P);
     return {
@@ -308,18 +309,18 @@ RUN.brake = {
         const X = R.X, D = R.drill.R;
         const rows = [by.brake];
         // (핸들 곧게는 판정 안 함: 코너에 따라 레이싱 라인이 브레이크 중에 이미 꺾이기 시작해서 자동 운전도 꺾으며 밟음)
-        if (D.brakeD == null) rows.push(row('hard', 'bad', '한 번에 세게', X.brakeT > 0.1 ? `브레이크는 밟았지만 코너 앞 제동 구간에서 밟아야 해요 (최대 ${Math.round(X.brakePeak * 100)}%)` : '브레이크를 안 밟았어요'));
-        else if (X.brkMax === 0 && !Number.isFinite(D.minV)) rows.push(row('hard', 'bad', '한 번에 세게', '코너 앞 제동 구간까지 못 갔어요. 먼저 직선에서 가속한 뒤 빨간 라인에서 짧게 꾹 눌러요'));
-        else if (X.brkMax < 0.55) rows.push(row('hard', 'bad', '한 번에 세게', `너무 살살 밟았어요 (${Math.round(X.brkMax * 100)}%). 짧게 꾹!`));
-        else if (X.brkMax < 0.8) rows.push(row('hard', 'meh', '한 번에 세게', `조금 약해요 (${Math.round(X.brkMax * 100)}%). 처음엔 끝까지 꾹`));
-        else rows.push(row('hard', 'ok', '한 번에 세게', `좋아요! ${Math.round(X.brkMax * 100)}%로 꾹 밟았어요`));
+        if (D.brakeD == null) rows.push(row('hard', 'bad', t("hard_at_once"), X.brakeT > 0.1 ? t("the_brakes_were_stepped_on_but", { v0: Math.round(X.brakePeak * 100) }) : t("i_didn_t_hit_the_brake")));
+        else if (X.brkMax === 0 && !Number.isFinite(D.minV)) rows.push(row('hard', 'bad', t("hard_at_once"), t("i_couldn_t_go_to_the")));
+        else if (X.brkMax < 0.55) rows.push(row('hard', 'bad', t("hard_at_once"), t("i_stepped_on_it_too_gently", { v0: Math.round(X.brkMax * 100) })));
+        else if (X.brkMax < 0.8) rows.push(row('hard', 'meh', t("hard_at_once"), t("it_s_a_little_weak_at", { v0: Math.round(X.brkMax * 100) })));
+        else rows.push(row('hard', 'ok', t("hard_at_once"), t("okay_i_stepped_on_it_with", { v0: Math.round(X.brkMax * 100) })));
         const ratio = D.minV < Infinity ? D.minV / P.vMin : 0;
-        if (!ratio) rows.push(row('speed', 'bad', '코너 속도', '코너까지 못 갔어요'));
-        else if (D.offT > 0.4 || res.respawn) rows.push(row('speed', 'bad', '코너 속도', `도로 밖으로 나갔어요 (코너 최저 ${kmh(D.minV)} km/h). 라인을 따라 꺾고 속도를 맞춰요`));
-        else if (ratio < 0.78) rows.push(row('speed', 'bad', '코너 속도', `너무 많이 줄였어요: ${kmh(D.minV)} km/h (목표 약 ${kmh(P.vMin)}). 덜 밟아도 돼요`));
-        else if (ratio < 0.9) rows.push(row('speed', 'meh', '코너 속도', `조금 많이 줄였어요: ${kmh(D.minV)} km/h (목표 약 ${kmh(P.vMin)})`));
-        else if (ratio > 1.15) rows.push(row('speed', 'bad', '코너 속도', `아직 빨라요: ${kmh(D.minV)} km/h (목표 약 ${kmh(P.vMin)}). 조금 더 줄여요`));
-        else rows.push(row('speed', 'ok', '코너 속도', `딱 맞아요: ${kmh(D.minV)} km/h (목표 약 ${kmh(P.vMin)})`));
+        if (!ratio) rows.push(row('speed', 'bad', t("corner_speed"), t("i_couldn_t_get_to_the")));
+        else if (D.offT > 0.4 || res.respawn) rows.push(row('speed', 'bad', t("corner_speed"), t("i_went_out_of_the_road", { v0: kmh(D.minV) })));
+        else if (ratio < 0.78) rows.push(row('speed', 'bad', t("corner_speed"), t("reduced_too_much_km_h_targeted", { v0: kmh(D.minV), v1: kmh(P.vMin) })));
+        else if (ratio < 0.9) rows.push(row('speed', 'meh', t("corner_speed"), t("reduced_a_bit_km_h_target", { v0: kmh(D.minV), v1: kmh(P.vMin) })));
+        else if (ratio > 1.15) rows.push(row('speed', 'bad', t("corner_speed"), t("it_s_still_fast_km_h", { v0: kmh(D.minV), v1: kmh(P.vMin) })));
+        else rows.push(row('speed', 'ok', t("corner_speed"), t("perfect_fit_km_h_targeted_about", { v0: kmh(D.minV), v1: kmh(P.vMin) })));
         rows.push(by.gas);
         return { rows, respawn: res.respawn };
       },
@@ -332,15 +333,15 @@ RUN.trail = {
   demo: true,
   spot: (ctx) => ctx.spots.trail,
   intro: (ctx, c) => `
-    <p>속도는 <b>직선에서 거의 다</b> 줄이고, 꺾기 시작할 때 브레이크 키를 <b>톡톡 (짧게 여러 번)</b> 누르다가 에이펙스 전에 떼요. 이게 트레일 브레이킹이에요.</p>
-    ${steps([['①', `직선에서 ${ctx.kbd('brake')} 세게`], ['②', `꺾으면서 ${ctx.kbd('brake')} <b>톡톡 (짧게 여러 번)</b>`], ['③', '에이펙스 전에 다 떼기'], ['④', `에이펙스 뒤 ${ctx.kbd('throttle')} 꾹`]])}
-    ${why(`가속하는 동안엔 앞바퀴 무게가 가벼워져서 <b>핸들이 덜 들어요</b>. 반대로 브레이크 키를 짧게 톡톡 누르면 앞이 눌려서 <b>더 잘 돌아요</b>. 대신 꺾으면서 <b>세게</b> 밟으면 앞바퀴가 미끄러져 밖으로 밀려요.`)}
-    <p class="tut-tip">💡 코너 입구에서 차가 바깥으로 밀린다면 → 꺾기 시작할 때 브레이크 키를 바로 끝내지 말고 <b>약 0.1초씩 짧게 한두 번 더</b> 눌러 보세요. 키보드는 반만 누를 수 없으니 눌렀다 떼기를 반복해요.</p>`,
+    <p>${t("the_speed_is")} <b>${t("almost_everything_in_a_straight_line")}</b> ${t("reduce_and_turn_the_brake_key")} <b>${t("tok_tok_short_many_times")}</b> ${t("press_and_release_before_apex_this")}</p>
+    ${steps([['①', t("in_a_straight_line_hard", { v0: ctx.kbd('brake') })], ['②', `${t("while_bending", { v0: ctx.kbd('brake') })} <b>${t("tok_tok_short_many_times")}</b>`], ['③', t("remove_everything_before_apex")], ['④', t("hold_on_to_after_apex", { v0: ctx.kbd('throttle') })]])}
+    ${why(`${t("the_weight_of_the_front_wheels")} <b>${t("the_handle_is_less_lifted")}</b>${t("conversely_if_you_press_the_brake")} <b>${t("go_back_better")}</b>${t("instead_of_breaking_it")} <b>${t("harder")}</b> ${t("when_you_step_on_it_the")}`)}
+    <p class="tut-tip">${t("if_the_car_is_pushed_outside")} <b>${t("short_about_0_1_seconds_one")}</b> ${t("try_pressing_it_since_the_keyboard")}</p>`,
   plan: (ctx, c) => {
     const P = cornerPlan(ctx.game, c, runUp(ctx, c));
     P.driver = () => lineDriver(ctx.game, { look: 0.15 }); // 넓은 연석 위 에이펙스: 너무 멀리 보면 안쪽 잔디까지 깎음
     const bEnd = P.dB + Math.max(8, 0.22 * (P.dA - P.dB));
-    P.badge = `🎬 시범 · ${ctx.cname(c)} 트레일 브레이킹`;
+    P.badge = t("demonstration_trail_breaking", { v0: ctx.cname(c) });
     P.moments = [
       { id: 'straight', a: -1e9, b: P.dB - 0.3 * P.vB, ts: 1 },
       { id: 'brake', a: P.dB - 0.3 * P.vB, b: bEnd, ts: 1, pulse: { ts: 0.3, sec: 1.1 } },
@@ -349,17 +350,17 @@ RUN.trail = {
       { id: 'gas', a: P.dA + 8, b: 1e9, ts: 1 },
     ];
     P.momentAt = (m) => P.moments.find((x) => m >= x.a && m < x.b) || P.moments[0];
-    P.strip = stripOf([['straight', '직선'], ['brake', '세게'], ['trail', '브레이크 톡톡'], ['apex', '에이펙스'], ['gas', '가속']]);
+    P.strip = stripOf([['straight', t("beeline")], ['brake', t("harder")], ['trail', t("break_tok_tok")], ['apex', t("apex")], ['gas', t("acceleration")]]);
     const B = ctx.kbd('brake'), S = ctx.kbd(P.turnKey), T = ctx.kbd('throttle');
     P.texts = (id, coach) =>
       coach
-        ? { straight: [`${T} 꾹`, ''], brake: [`${B} 세게!`, '곧게'], trail: [`${S} + ${B} 톡톡`, '짧게 눌렀다 떼기'], apex: ['브레이크 다 떼기', '안쪽에 붙기'], gas: [`${T} 꾹!`, ''] }[id]
+        ? { straight: [t("hold_on_to", { v0: T }), ''], brake: [t("hard_2", { v0: B }), t("straight_up")], trail: [t("label", { v0: S, v1: B }), t("short_press_and_release")], apex: [t("remove_all_brakes"), t("attaching_inside")], gas: [t("hold_on_to_2", { v0: T }), ''] }[id]
         : {
-            straight: [`직선에서는 ${T} 꾹`, `코너 <b>바깥(${P.outName})</b>에서 들어갈 준비`],
-            brake: [`먼저 직선에서 ${B} 세게!`, '속도는 여기서 거의 다 줄여요'],
-            trail: [`꺾으면서 ${B} <b>톡톡 (짧게 여러 번)</b>`, '앞바퀴가 눌려서 차 머리가 안쪽으로 잘 들어가요'],
-            apex: ['에이펙스 전에 브레이크 다 떼기', `${P.inName} 연석을 스쳐요`],
-            gas: [`이제 ${T} 꾹!`, '핸들을 풀면서'],
+            straight: [t("in_a_straight_line_hold_down", { v0: T }), `${t("corner")} <b>${t("outside_2", { v0: P.outName })}</b>${t("ready_to_get_in")}`],
+            brake: [t("first_hard_in_straight_lines", { v0: B }), t("the_speed_is_almost_all_slow")],
+            trail: [`${t("while_bending", { v0: B })} <b>${t("tok_tok_short_many_times")}</b>`, t("the_front_wheels_are_pressed_so")],
+            apex: [t("remove_all_brakes_before_apex"), t("swipe_the_curb", { v0: P.inName })],
+            gas: [t("now_hold_on_to", { v0: T }), t("while_loosening_the_handle")],
           }[id];
     // 시범: 직선에서는 세게, 꺾을 때는 S를 0.1초 누르고 0.22초 떼는 톡톡 입력.
     let trailStart = null;
@@ -384,8 +385,8 @@ RUN.trail = {
     };
     return P;
   },
-  task: (ctx, P) => `${ctx.cname(P.c)}: 직선에서 ${ctx.K('brake')} 세게 → 꺾으면서 ${ctx.K('brake')} <b>톡톡</b> → 에이펙스 전에 떼기`,
-  goals: ['브레이크 시점', '꺾으며 브레이크 톡톡', '에이펙스 전에 떼기', '에이펙스'],
+  task: (ctx, P) => `${t("in_a_straight_line_while_bending", { v0: ctx.cname(P.c), v1: ctx.K('brake'), v2: ctx.K('brake') })} <b>${t("tok_tok")}</b> ${t("remove_before_apex")}`,
+  goals: [t("break_point"), t("break_it_and_tap_the_break"), t("take_it_off_before_apex"), t("apex")],
   cue: (P, id) => ({ straight: 'throttle', brake: 'brake', trail: P.turnKey, apex: null, gas: 'throttle' })[id],
   judge(ctx, P) {
     const R = cornerRec(ctx, P);
@@ -397,14 +398,14 @@ RUN.trail = {
         const X = R.X;
         const rows = [by.brake];
         // 약 0.1초씩 두 번 누르면 페달 상승·하강을 합쳐 약 0.28~0.3초. 프레임 오차를 허용해 0.24초부터 ✓.
-        if (X.trailT >= 0.24 && X.hardTurnT < 0.35) rows.push(row('trail', 'ok', '꺾으며 브레이크 톡톡', `좋아요! 꺾으며 브레이크를 짧게 썼어요 (합계 ${t1(X.trailT)}초)`));
-        else if (X.hardTurnT >= 0.35) rows.push(row('trail', 'meh', '꺾으며 브레이크 톡톡', `꺾으면서 너무 세게 밟았어요 → 앞이 밀려요. ${ctx.kbd('brake')}를 꾹 누르지 말고 짧게 눌렀다 떼요`));
-        else if (X.trailT >= 0.1) rows.push(row('trail', 'meh', '꺾으며 브레이크 톡톡', `짧게 쓴 시간이 부족해요 (합계 ${t1(X.trailT)}초). 꺾기 시작할 때 ${ctx.kbd('brake')}를 짧게 한두 번 더 눌러요`));
-        else rows.push(row('trail', 'bad', '꺾으며 브레이크 톡톡', `꺾으며 브레이크를 쓴 시간이 부족해요. 꺾기 시작할 때 ${ctx.kbd('brake')}를 약 0.1초씩 톡톡 눌러요`));
+        if (X.trailT >= 0.24 && X.hardTurnT < 0.35) rows.push(row('trail', 'ok', t("break_it_and_tap_the_break"), t("okay_i_broke_and_wrote_the", { v0: t1(X.trailT) })));
+        else if (X.hardTurnT >= 0.35) rows.push(row('trail', 'meh', t("break_it_and_tap_the_break"), t("i_stepped_on_it_too_hard", { v0: ctx.kbd('brake') })));
+        else if (X.trailT >= 0.1) rows.push(row('trail', 'meh', t("break_it_and_tap_the_break"), t("i_don_t_have_enough_time", { v0: t1(X.trailT), v1: ctx.kbd('brake') })));
+        else rows.push(row('trail', 'bad', t("break_it_and_tap_the_break"), t("i_don_t_have_enough_time_2", { v0: ctx.kbd('brake') })));
         const passed = R.drill.R.passApexT != null;
-        if (!passed) rows.push(row('release', 'bad', '에이펙스 전에 떼기', '에이펙스까지 못 갔어요'));
-        else if (X.lastBrkD != null && X.lastBrkD > P.dA + 2) rows.push(row('release', 'bad', '에이펙스 전에 떼기', '에이펙스를 지나서도 밟았어요. 안쪽 연석에 닿기 전엔 다 떼요'));
-        else rows.push(row('release', 'ok', '에이펙스 전에 떼기', '에이펙스 전에 깔끔하게 뗐어요'));
+        if (!passed) rows.push(row('release', 'bad', t("take_it_off_before_apex"), t("i_couldn_t_even_go_to")));
+        else if (X.lastBrkD != null && X.lastBrkD > P.dA + 2) rows.push(row('release', 'bad', t("take_it_off_before_apex"), t("i_even_stepped_on_it_after")));
+        else rows.push(row('release', 'ok', t("take_it_off_before_apex"), t("i_took_it_off_cleanly_before")));
         rows.push(by.apex);
         return { rows, respawn: res.respawn };
       },
@@ -417,14 +418,14 @@ RUN.lift = {
   demo: true,
   spot: (ctx) => ctx.spots.lift,
   intro: (ctx, c) => `
-    <p>브레이크까지는 필요 없는 <b>빠른 코너</b>에서는 ${ctx.kbd('throttle')}를 <b>잠깐 떼기만</b> 해도 차 머리가 안쪽으로 조여져요. 라인 밖으로 나갈 것 같을 때 ${ctx.kbd('throttle')}를 톡 떼는 그 느낌이 바로 이 기술이에요!</p>
-    ${steps([['①', `코너 앞에서 ${ctx.kbd('throttle')} 톡 떼기`], ['②', `${ctx.kbd(c.side > 0 ? 'right' : 'left')} 꺾기 (브레이크 없이)`], ['③', '머리가 안쪽으로 들어오면'], ['④', `다시 ${ctx.kbd('throttle')} 꾹`]])}
-    ${why(`${ctx.kbd('throttle')}를 떼면 무게가 <b>앞으로</b> 쏠려 앞바퀴가 눌리고 <b>더 잘 돌아요</b>. 밟고 있으면 앞이 들려서 덜 돌아요. 오래 꾹 밟다가 코너 한가운데서 <b>확</b> 떼면 뒤가 가벼워져 <b>꼬리가 살짝</b> 돌아요(리프트오프). ${drvTxt(ctx)}`)}
-    <p class="tut-tip">💡 ${ctx.kbd('throttle')}를 <b>자주</b> 떼야 한다면 = 코너에 너무 빨리 들어간 거예요. 그땐 코너 앞에서 브레이크 키를 짧게 톡 누르는 게 더 빨라요.</p>`,
+    <p>${t("you_don_t_even_need_a")} <b>${t("fast_corner")}</b>${t("in_3", { v0: ctx.kbd('throttle') })} <b>${t("just_take_it_off_for_a")}</b> ${t("yet_the_car_s_head_is", { v1: ctx.kbd('throttle') })}</p>
+    ${steps([['①', t("tap_in_front_of_the_corner", { v0: ctx.kbd('throttle') })], ['②', t("bending_without_brake", { v0: ctx.kbd(c.side > 0 ? 'right' : 'left') })], ['③', t("if_your_head_goes_inward")], ['④', t("hold_on_to_again", { v0: ctx.kbd('throttle') })]])}
+    ${why(`${t("when_the_is_removed_the_weight", { v0: ctx.kbd('throttle') })} <b>${t("forward_2")}</b> ${t("the_front_wheel_is_pulled_and")} <b>${t("go_back_better")}</b>${t("if_you_step_on_it_you")} <b>${t("sure")}</b> ${t("if_you_take_it_off_the")} <b>${t("the_tail_is_slightly")}</b> ${t("go_back_lift_off", { v1: drvTxt(ctx) })}`)}
+    <p class="tut-tip">${t("label_2", { v4: ctx.kbd('throttle') })} <b>${t("often")}</b> ${t("if_you_have_to_take_it")}</p>`,
   plan: (ctx, c) => {
     const P = cornerPlan(ctx.game, c, runUp(ctx, c));
     P.driver = () => lineDriver(ctx.game, { look: 0.14 }); // 아주 빠른 스위퍼: 멀리 보면 안쪽을 깎아 잔디로 (0.2 → 동, 0.12~0.14 → 은)
-    P.badge = `🎬 시범 · ${ctx.cname(c)} 리프트오프`;
+    P.badge = t("demonstration_liftoff", { v0: ctx.cname(c) });
     const liftA = P.dB - 0.35 * P.vB;
     const liftB = Math.max(liftA + 10, Math.min(P.dA - 12, liftA + 0.9 * P.vB)); // 떼는 시간은 약 0.9초 (짧게 톡)
     P.moments = [
@@ -434,16 +435,16 @@ RUN.lift = {
       { id: 'gas', a: P.dA + 6, b: 1e9, ts: 1, pulse: { ts: 0.4, sec: 0.9 } },
     ];
     P.momentAt = (m) => P.moments.find((x) => m >= x.a && m < x.b) || P.moments[0];
-    P.strip = stripOf([['straight', '직선'], ['lift', `${keybinds.label('throttle')} 떼기`], ['apex', '에이펙스'], ['gas', '다시 꾹']]);
+    P.strip = stripOf([['straight', t("beeline")], ['lift', t("remove", { v0: keybinds.label('throttle') })], ['apex', t("apex")], ['gas', t("hold_on_again")]]);
     const T = ctx.kbd('throttle'), S = ctx.kbd(P.turnKey);
     P.texts = (id, coach) =>
       coach
-        ? { straight: [`${T} 꾹`, ''], lift: [`${T} 톡 떼기 + ${S}`, '브레이크 없이'], apex: ['안쪽에 붙기', ''], gas: [`다시 ${T} 꾹!`, ''] }[id]
+        ? { straight: [t("hold_on_to", { v0: T }), ''], lift: [t("tap", { v0: T, v1: S }), t("without_brake")], apex: [t("attaching_inside"), ''], gas: [t("hold_on_to_again_2", { v0: T }), ''] }[id]
         : {
-            straight: [`${T} 꾹 · 바깥(${P.outName})으로`, '브레이크가 필요 없는 빠른 코너예요'],
-            lift: [`${T}만 톡 떼고 ${S} 꺾기`, '앞이 눌려서 차 머리가 안쪽으로 조여져요'],
-            apex: ['머리가 들어오면 안쪽에 붙기', '브레이크는 한 번도 안 밟았어요'],
-            gas: [`다시 ${T} 꾹!`, '핸들을 풀면서 끝까지'],
+            straight: [t("hook_outward", { v0: T, v1: P.outName }), t("it_s_a_fast_corner_that")],
+            lift: [t("just_remove_the_and_break_the", { v0: T, v1: S }), t("the_front_is_pressed_and_the")],
+            apex: [t("when_the_head_comes_in_stick"), t("i_never_hit_the_brakes")],
+            gas: [t("hold_on_to_again_2", { v0: T }), t("while_loosening_the_handle_till_the")],
           }[id];
     P.demoCtl = (c, cur, car) => {
       // 브레이크 대신 액셀만 뗌
@@ -455,8 +456,8 @@ RUN.lift = {
     };
     return P;
   },
-  task: (ctx, P) => `${ctx.cname(P.c)}: 브레이크 없이 ${ctx.K('throttle')}만 <b>톡 떼서</b> 돌고, 에이펙스 뒤 다시 꾹`,
-  goals: ['가속 떼기 (브레이크 없이)', '짧게 떼기', '길 안에서', '다시 가속'],
+  task: (ctx, P) => `${t("only_without_brake", { v0: ctx.cname(P.c), v1: ctx.K('throttle') })} <b>${t("tap_it_off")}</b> ${t("turn_around_and_hold_back_after")}`,
+  goals: [t("accelerate_off_without_brake"), t("take_it_short"), t("on_the_road"), t("accelerate_again")],
   cue: (P, id) => ({ straight: 'throttle', lift: P.turnKey, apex: null, gas: 'throttle' })[id],
   judge(ctx, P) {
     const R = cornerRec(ctx, P);
@@ -467,16 +468,16 @@ RUN.lift = {
         const { res, by } = R.rows();
         const X = R.X;
         const rows = [];
-        if (X.liftT >= 0.12 && X.brkInLift < 0.15) rows.push(row('lift', 'ok', `${keybinds.label('throttle')} 떼기 (브레이크 없이)`, `좋아요! 브레이크 없이 ${keybinds.label('throttle')}만 떼서 돌았어요`));
-        else if (X.liftT >= 0.12) rows.push(row('lift', 'meh', `${keybinds.label('throttle')} 떼기 (브레이크 없이)`, `${ctx.kbd('throttle')}는 뗐는데 브레이크도 ${t1(X.brkInLift)}초 밟았어요. 여긴 떼기만 해도 돼요`));
-        else if (X.brkInLift >= 0.15) rows.push(row('lift', 'meh', `${keybinds.label('throttle')} 떼기 (브레이크 없이)`, `브레이크로 돌았어요. 이번엔 ${ctx.kbd('throttle')}만 떼 보세요`));
-        else rows.push(row('lift', 'bad', `${keybinds.label('throttle')} 떼기 (브레이크 없이)`, `계속 밟고 있었어요. 코너 앞에서 ${ctx.kbd('throttle')}를 잠깐 떼요`));
-        if (X.liftMax <= 0) rows.push(row('short', 'bad', '짧게 떼기', '떼지 않았어요'));
-        else if (X.liftMax > 1.6) rows.push(row('short', 'meh', '짧게 떼기', `${t1(X.liftMax)}초나 뗐어요. 길게 떼면 느려져요 (0.3~1초면 충분)`));
-        else rows.push(row('short', 'ok', '짧게 떼기', `${t1(X.liftMax)}초만 짧게 뗐어요`));
-        if (res.respawn || X.offT > 0.6) rows.push(row('stay', 'bad', '길 안에서', `밖으로 나갔어요. ${keybinds.label('throttle')}를 조금 더 일찍 떼요`));
-        else if (X.offT > 0.15) rows.push(row('stay', 'meh', '길 안에서', '바퀴가 잔디에 살짝 닿았어요'));
-        else rows.push(row('stay', 'ok', '길 안에서', '라인 안에서 잘 돌았어요'));
+        if (X.liftT >= 0.12 && X.brkInLift < 0.15) rows.push(row('lift', 'ok', t("remove_the_without_brake", { v0: keybinds.label('throttle') }), t("okay_i_just_took_off_the", { v0: keybinds.label('throttle') })));
+        else if (X.liftT >= 0.12) rows.push(row('lift', 'meh', t("remove_the_without_brake", { v0: keybinds.label('throttle') }), t("the_was_removed_but_the_brakes", { v0: ctx.kbd('throttle'), v1: t1(X.brkInLift) })));
+        else if (X.brkInLift >= 0.15) rows.push(row('lift', 'meh', t("remove_the_without_brake", { v0: keybinds.label('throttle') }), t("i_turned_on_the_brakes_just", { v0: ctx.kbd('throttle') })));
+        else rows.push(row('lift', 'bad', t("remove_the_without_brake", { v0: keybinds.label('throttle') }), t("i_kept_stepping_on_it_take", { v0: ctx.kbd('throttle') })));
+        if (X.liftMax <= 0) rows.push(row('short', 'bad', t("take_it_short"), t("i_didn_t_take_it_off")));
+        else if (X.liftMax > 1.6) rows.push(row('short', 'meh', t("take_it_short"), t("i_took_it_off_in_seconds", { v0: t1(X.liftMax) })));
+        else rows.push(row('short', 'ok', t("take_it_short"), t("i_only_took_seconds_short", { v0: t1(X.liftMax) })));
+        if (res.respawn || X.offT > 0.6) rows.push(row('stay', 'bad', t("on_the_road"), t("i_went_out_take_the_a", { v0: keybinds.label('throttle') })));
+        else if (X.offT > 0.15) rows.push(row('stay', 'meh', t("on_the_road"), t("the_wheels_lightly_touched_the_grass")));
+        else rows.push(row('stay', 'ok', t("on_the_road"), t("it_went_well_inside_the_line")));
         rows.push(by.gas);
         return { rows, respawn: res.respawn };
       },
@@ -489,30 +490,30 @@ RUN.late = {
   demo: true,
   spot: (ctx) => ctx.spots.late,
   intro: (ctx, c) => `
-    <p>코너 뒤에 <b>긴 직선</b>(약 ${Math.round((c.runAfter || 300) / 10) * 10} m)이 있으면, 코너에서 조금 손해를 봐도 <b>탈출 속도</b>가 직선 끝까지 이어져요. 그래서 <b>조금 늦게 꺾고</b>, 에이펙스를 지나면 <b>바로 꾹</b>!</p>
-    ${steps([['①', '바깥에서 조금 더 참기'], ['②', '늦게, 한 번에 꺾기'], ['③', '에이펙스 = 코너 뒤쪽'], ['④', `바로 ${ctx.kbd('throttle')} 꾹 → 직선`]])}
-    ${why(`에이펙스를 지나 ${ctx.kbd('throttle')}를 꾹 밟고 라인대로 나가면 <b>좋은 탈출</b> 보너스로 살짝 빨라져요. 늦게 꺾으면 핸들을 빨리 풀 수 있어서 더 일찍 밟을 수 있어요. ${(ctx.car.cfg.drivetrain || 'rwd') === 'fwd' ? '앞바퀴 굴림은 밟을 때 앞이 밀리니 핸들을 풀면서 밟아요.' : '너무 일찍 꾹 밟으면 꼬리가 흐를 수 있으니 핸들을 풀면서 밟아요.'}`)}
-    <p class="tut-tip">💡 성적표에 <b>직선 끝 속도</b>가 나와요. 코너가 조금 느려도 이 숫자가 높으면 성공이에요.</p>`,
+    <p>${t("behind_the_corner")} <b>${t("long_straight_line_2")}</b>${t("if_approximately_m_even_if_there", { v0: Math.round((c.runAfter || 300) / 10) * 10 })} <b>${t("escape_speed")}</b>${t("it_continues_to_the_end_of")} <b>${t("breaking_up_a_little_late")}</b>${t("after_passing_apex")} <b>${t("just_hold_on")}</b>!</p>
+    ${steps([['①', t("be_patient_outside")], ['②', t("late_break_at_once")], ['③', t("apex_behind_the_corner")], ['④', t("just_hold_on_to_straight_line", { v0: ctx.kbd('throttle') })]])}
+    ${why(`${t("if_you_go_through_apex_and", { v0: ctx.kbd('throttle') })} <b>${t("good_escape")}</b> ${t("as_a_bonus_it_s_a", { v1: (ctx.car.cfg.drivetrain || 'rwd') === 'fwd' ? t("when_you_step_on_the_front") : t("if_you_step_on_it_too") })}`)}
+    <p class="tut-tip">${t("on_the_transcript")} <b>${t("straight_end_speed")}</b>${t("it_s_coming_out_even_if")}</p>`,
   plan: (ctx, c) => {
     const P = basePlan(ctx, c, runUp(ctx, c));
-    P.badge = `🎬 시범 · ${ctx.cname(c)} 탈출`;
+    P.badge = t("demonstration_escape_from", { v0: ctx.cname(c) });
     P.vCheckD = P.dX + Math.min(150, Math.max(60, (c.runAfter || 200) - 40));
     P.end = P.vCheckD + 15;
     P.moments = P.moments.map((x) => (x.id === 'out' ? { ...x, b: P.vCheckD - 30 } : x));
     P.moments.push({ id: 'run', a: P.vCheckD - 30, b: 1e9, ts: 1 });
     P.momentAt = (m) => P.moments.find((x) => m >= x.a && m < x.b) || P.moments[0];
-    P.strip = stripOf([['straight', '직선'], ['brake', bName(P)], ['turn', '늦게 꺾기'], ['apex', '에이펙스'], ['gas', '바로 꾹'], ['out', '탈출'], ['run', '직선 속도']]);
+    P.strip = stripOf([['straight', t("beeline")], ['brake', bName(P)], ['turn', t("breaking_late")], ['apex', t("apex")], ['gas', t("just_hold_on")], ['out', t("escape")], ['run', t("straight_speed")]]);
     const T = ctx.kbd('throttle'), S = ctx.kbd(P.turnKey);
     P.texts = (id, coach) =>
       ({
-        turn: coach ? [`늦게 ${S}`, ''] : [`조금 참았다가 ${S} 한 번에`, '늦게 꺾으면 에이펙스 뒤로 핸들을 빨리 풀어요'],
-        gas: coach ? [`바로 ${T} 꾹!`, ''] : [`에이펙스 지나자마자 ${T} 꾹!`, '여기서 밟은 만큼 직선이 빨라져요'],
-        run: coach ? ['직선 끝 속도!', ''] : ['직선 끝까지 속도가 이어져요', '탈출이 빠르면 직선 전체가 빨라요'],
+        turn: coach ? [t("late", { v0: S }), ''] : [t("after_a_little_bit_at_once", { v0: S }), t("if_you_break_it_late_you")],
+        gas: coach ? [t("just_hold_on_to", { v0: T }), ''] : [t("as_soon_as_apex_passes_hold", { v0: T }), t("the_straight_line_is_faster_as")],
+        run: coach ? [t("straight_end_speed_2"), ''] : [t("the_speed_continues_to_the_end"), t("if_the_escape_is_fast_the")],
       })[id] || null;
     return P;
   },
-  task: (ctx, P) => `${ctx.cname(P.c)}: 늦게 꺾고, 에이펙스 뒤 <b>바로</b> ${ctx.K('throttle')} → 직선 속도!`,
-  goals: ['브레이크', '에이펙스', '바로 가속', '직선 속도'],
+  task: (ctx, P) => `${t("beat_late_after_apex", { v0: ctx.cname(P.c) })} <b>${t("right_away")}</b> ${t("straight_speed_2", { v1: ctx.K('throttle') })}`,
+  goals: [t("brake"), t("apex"), t("acceleration_right_away"), t("straight_speed")],
   judge(ctx, P) {
     const R = cornerRec(ctx, P);
     return {
@@ -523,14 +524,14 @@ RUN.late = {
         const X = R.X, D = R.drill.R;
         const rows = [by.brake, by.apex];
         const c = X.corners[P.c.k];
-        if (c && c.goodExit && D.gasDelay != null && D.gasDelay < 0.6) rows.push(row('gas', 'ok', '바로 가속', `좋은 탈출! 에이펙스 뒤 ${t1(D.gasDelay)}초에 꾹`));
-        else if (c && c.goodExit) rows.push(row('gas', 'meh', '바로 가속', `좋은 탈출이지만 꾹 밟기까지 ${D.gasDelay != null ? t1(D.gasDelay) + '초' : '오래'} 걸렸어요. 더 빨리!`));
-        else rows.push(row('gas', 'bad', '바로 가속', exitWhy(ctx, c)));
-        if (X.vEnd == null) rows.push(row('run', 'bad', '직선 속도', '직선까지 못 갔어요'));
+        if (c && c.goodExit && D.gasDelay != null && D.gasDelay < 0.6) rows.push(row('gas', 'ok', t("acceleration_right_away"), t("good_escape_hold_on_to_seconds", { v0: t1(D.gasDelay) })));
+        else if (c && c.goodExit) rows.push(row('gas', 'meh', t("acceleration_right_away"), t("it_s_a_good_escape_but", { v0: D.gasDelay != null ? t1(D.gasDelay) + t("s") : t("long") })));
+        else rows.push(row('gas', 'bad', t("acceleration_right_away"), exitWhy(ctx, c)));
+        if (X.vEnd == null) rows.push(row('run', 'bad', t("straight_speed"), t("i_couldn_t_get_to_the_2")));
         else {
           const r = X.vEnd / Math.max(1, X.vPlan);
-          const txt = `${kmh(X.vEnd)} km/h (목표 ${kmh(X.vPlan)})`;
-          rows.push(r >= 0.93 ? row('run', 'ok', '직선 속도', `빨라요! ${txt}`) : r >= 0.88 ? row('run', 'meh', '직선 속도', `조금 모자라요: ${txt}`) : row('run', 'bad', '직선 속도', `느려요: ${txt}. 탈출에서 더 일찍 꾹`));
+          const txt = t("km_h_target", { v0: kmh(X.vEnd), v1: kmh(X.vPlan) });
+          rows.push(r >= 0.93 ? row('run', 'ok', t("straight_speed"), t("it_s_fast", { v0: txt })) : r >= 0.88 ? row('run', 'meh', t("straight_speed"), t("a_little_lacking", { v0: txt })) : row('run', 'bad', t("straight_speed"), t("it_s_slow_hold_on_to", { v0: txt })));
         }
         return { rows, respawn: res.respawn };
       },
@@ -547,10 +548,10 @@ RUN.chain = {
     const [a, b] = pair;
     const same = a.side === b.side;
     return `
-    <p><b>${ctx.cname(a)}</b> 바로 뒤에 <b>${ctx.cname(b)}</b>가 붙어 있어요. 이런 곳은 두 코너를 <b>하나로</b> 생각해요: 첫 코너 탈출이 둘째 코너의 <b>진입 자리</b>가 돼요.</p>
-    ${steps([['①', `${ctx.cname(a)}: 에이펙스 + 좋은 탈출`], ['②', same ? '바깥으로 너무 나가지 않기' : `둘째 코너 바깥(${b.side > 0 ? '왼쪽' : '오른쪽'})에 자리 잡기`], ['③', `${ctx.cname(b)}: 에이펙스`], ['④', '둘 다 깔끔 = 연계 ×2']])}
-    ${why(`깔끔한 코너(에이펙스 + 좋은 탈출)를 <b>이어서</b> 하면 '연계 ×n' 보너스가 점점 커져요. 첫 코너에서 욕심내서 빨리 들어가면 탈출이 밀려서 둘째 코너까지 망쳐요 → <b>첫 코너는 조금 차분하게</b>.`)}
-    <p class="tut-tip">💡 첫 코너 탈출에서 밀린다면 ${ctx.kbd('throttle')}를 톡 떼서(리프트오프) 머리를 다시 안쪽으로 넣어요.</p>`;
+    <p><b>${ctx.cname(a)}</b> ${t("right_behind")} <b>${ctx.cname(b)}</b>${t("is_attached_there_are_two_corners")} <b>${t("in_one")}</b> ${t("i_think_the_first_corner_escape")} <b>${t("entry_seat")}</b>${t("it_s_okay")}</p>
+    ${steps([['①', t("apex_good_escape", { v0: ctx.cname(a) })], ['②', same ? t("don_t_go_out_too_far") : t("secondly_located_outside_the_corner", { v0: b.side > 0 ? t("left") : t("right_side") })], ['③', t("apex_2", { v0: ctx.cname(b) })], ['④', t("both_are_neat_linkage_2")]])}
+    ${why(`${t("a_neat_corner_apex_good_escape")} <b>${t("next_4")}</b> ${t("when_you_do_the_linked_n")} <b>${t("the_first_corner_is_a_little")}</b>.`)}
+    <p class="tut-tip">${t("if_you_re_pushed_out_of", { v4: ctx.kbd('throttle') })}</p>`;
   },
   plan: (ctx, pair) => {
     const [a, b] = pair;
@@ -562,7 +563,7 @@ RUN.chain = {
     P.d2X = d(b.exitI);
     P.d2Pre = Math.min(P.d2A - 25, P.d2B - 0.3 * Math.max(20, b.vBrake));
     P.end = P.d2X + 35;
-    P.badge = `🎬 시범 · ${ctx.cname(a)}→${ctx.cname(b)} 연속 코너`;
+    P.badge = t("demonstration_continuous_corner", { v0: ctx.cname(a), v1: ctx.cname(b) });
     const mid = Math.min(P.dX, P.d2Pre - 5);
     P.moments = [
       { id: 'straight', a: -1e9, b: P.dB - 0.3 * P.vB, ts: 1 },
@@ -573,24 +574,24 @@ RUN.chain = {
       { id: 'gas', a: P.d2A + 6, b: 1e9, ts: 1 },
     ];
     P.momentAt = (m) => P.moments.find((x) => m >= x.a && m < x.b) || P.moments[0];
-    P.strip = stripOf([['straight', '직선'], ['c1', ctx.cname(a)], ['apex1', '탈출'], ['link', '자리 잡기'], ['apex2', ctx.cname(b)], ['gas', '가속']]);
+    P.strip = stripOf([['straight', t("beeline")], ['c1', ctx.cname(a)], ['apex1', t("escape")], ['link', t("take_a_seat")], ['apex2', ctx.cname(b)], ['gas', t("acceleration")]]);
     const T = ctx.kbd('throttle'), B = ctx.kbd('brake');
-    const out2 = b.side > 0 ? '왼쪽' : '오른쪽';
+    const out2 = b.side > 0 ? t("left") : t("right_side");
     P.texts = (id, coach) =>
       coach
-        ? { straight: [`${T} 꾹`, ''], c1: [`${ctx.cname(a)} · ${P.brakeKind === 'brake' ? B : P.brakeKind === 'lift' ? '톡 떼기' : '그대로'}`, ''], apex1: ['에이펙스 → 탈출', ''], link: [a.side === b.side ? '밖으로 너무 나가지 않기' : `${out2}에 자리 잡기`, ''], apex2: [`${ctx.cname(b)} 에이펙스`, ''], gas: [`${T} 꾹!`, ''] }[id]
+        ? { straight: [t("hold_on_to", { v0: T }), ''], c1: [`${ctx.cname(a)} · ${P.brakeKind === 'brake' ? B : P.brakeKind === 'lift' ? t("tap_off") : t("like_that")}`, ''], apex1: [t("apex_escape"), ''], link: [a.side === b.side ? t("don_t_go_out_too_much") : t("take_a_seat_in", { v0: out2 }), ''], apex2: [t("apex_3", { v0: ctx.cname(b) }), ''], gas: [t("hold_on_to_2", { v0: T }), ''] }[id]
         : {
-            straight: [`두 코너를 한 번에!`, `${ctx.cname(a)} 다음 바로 ${ctx.cname(b)}`],
-            c1: [`${ctx.cname(a)}: ${P.brakeKind === 'brake' ? `${B}로 차분하게` : P.brakeKind === 'lift' ? `${T}를 잠깐 떼고 (톡, 브레이크 없이)` : `브레이크 없이 그대로`}`, '첫 코너는 욕심내지 않기'],
-            apex1: ['에이펙스 → 깔끔한 탈출', '여기서 밀리면 다음 코너도 늦어져요'],
-            link: [a.side === b.side ? '바깥 끝까지 나가지 말고' : `다음 코너 바깥(${out2})으로`, `${ctx.cname(b)}에 들어갈 자리를 만들어요`],
-            apex2: [`${ctx.cname(b)} 에이펙스`, '안쪽 연석을 스쳐요'],
-            gas: [`${T} 꾹! 연계 ×2`, '둘 다 깔끔하면 보너스'],
+            straight: [t("two_corners_at_once"), t("right_after", { v0: ctx.cname(a), v1: ctx.cname(b) })],
+            c1: [`${ctx.cname(a)}: ${P.brakeKind === 'brake' ? t("calm_down_with", { v0: B }) : P.brakeKind === 'lift' ? t("take_off_the_for_a_while", { v0: T }) : t("as_it_is_without_break")}`, t("don_t_be_greedy_for_the")],
+            apex1: [t("apex_clean_escape"), t("if_you_get_pushed_here_the")],
+            link: [a.side === b.side ? t("don_t_go_out_all_the") : t("to_the_next_corner", { v0: out2 }), t("create_a_seat_for", { v0: ctx.cname(b) })],
+            apex2: [t("apex_3", { v0: ctx.cname(b) }), t("swipe_the_inner_curb")],
+            gas: [t("hold_on_to_linkage_2", { v0: T }), t("if_both_are_neat_a_bonus")],
           }[id];
     return P;
   },
-  task: (ctx, P) => `${ctx.cname(P.c)}→${ctx.cname(P.c2)}: 첫 코너 깔끔 → 자리 잡기 → 둘째 코너 깔끔 = <b>연계 ×2</b>`,
-  goals: ['첫 코너 탈출', '둘째 코너 자리', '둘째 코너', '연계 ×2'],
+  task: (ctx, P) => `${t("the_first_corner_is_neat_settlement", { v0: ctx.cname(P.c), v1: ctx.cname(P.c2) })} <b>${t("linkage_2")}</b>`,
+  goals: [t("first_corner_escape"), t("second_corner_seat"), t("second_corner"), t("linkage_2")],
   cue: (P, id) => ({ straight: 'throttle', c1: P.brakeKind === 'brake' ? 'brake' : P.turnKey, apex1: 'throttle', link: null, apex2: P.c2.side > 0 ? 'right' : 'left', gas: 'throttle' })[id],
   judge(ctx, P) {
     const R = cornerRec(ctx, P);
@@ -606,15 +607,15 @@ RUN.chain = {
         const X = R.X;
         const a = X.corners[P.c.k], b = X.corners[P.c2.k];
         const rows = [];
-        rows.push(a && a.clean ? row('c1', 'ok', `${ctx.cname(P.c)} 탈출`, '깔끔한 코너!') : a && a.goodExit ? row('c1', 'meh', `${ctx.cname(P.c)} 탈출`, '탈출은 좋은데 에이펙스를 놓쳤어요') : row('c1', 'bad', `${ctx.cname(P.c)} 탈출`, exitWhy(ctx, a)));
-        if (X.outLat2 == null) rows.push(row('pos', 'bad', '둘째 코너 자리', '둘째 코너까지 못 갔어요'));
+        rows.push(a && a.clean ? row('c1', 'ok', t("escape_2", { v0: ctx.cname(P.c) }), t("clean_corner")) : a && a.goodExit ? row('c1', 'meh', t("escape_2", { v0: ctx.cname(P.c) }), t("escape_is_good_but_i_missed")) : row('c1', 'bad', t("escape_2", { v0: ctx.cname(P.c) }), exitWhy(ctx, a)));
+        if (X.outLat2 == null) rows.push(row('pos', 'bad', t("second_corner_seat"), t("i_couldn_t_get_to_the_3")));
         else {
           const want = Math.max(c2line, -4);
           const e = X.outLat2 - want;
-          rows.push(e <= 2 ? row('pos', 'ok', '둘째 코너 자리', '좋은 자리에서 들어갔어요') : e <= 4.5 ? row('pos', 'meh', '둘째 코너 자리', `조금 안쪽이었어요 (${t1(e)} m). 첫 코너 탈출을 라인대로`) : row('pos', 'bad', '둘째 코너 자리', `너무 안쪽(${t1(e)} m)에서 들어갔어요. 첫 코너를 차분하게`));
+          rows.push(e <= 2 ? row('pos', 'ok', t("second_corner_seat"), t("i_got_in_a_good_seat")) : e <= 4.5 ? row('pos', 'meh', t("second_corner_seat"), t("it_was_a_little_inside_m", { v0: t1(e) })) : row('pos', 'bad', t("second_corner_seat"), t("it_went_inside_too_much_m", { v0: t1(e) })));
         }
-        rows.push(b && b.clean ? row('c2', 'ok', `${ctx.cname(P.c2)}`, X.apex2 === 'apexPerfect' ? '완벽한 에이펙스 + 좋은 탈출!' : '깔끔한 코너!') : b && b.goodExit ? row('c2', 'meh', `${ctx.cname(P.c2)}`, '탈출은 좋은데 에이펙스를 놓쳤어요') : row('c2', 'bad', `${ctx.cname(P.c2)}`, exitWhy(ctx, b)));
-        rows.push(b && b.chain >= 2 ? row('chain', 'ok', '연계', `연계 ×${b.chain}! 보너스가 커졌어요`) : a && b && a.goodExit && b.goodExit ? row('chain', 'meh', '연계', '거의 다 왔어요: 두 코너 모두 에이펙스까지 맞히면 연계') : row('chain', 'bad', '연계', '두 코너를 모두 깔끔하게 돌면 연계 ×2'));
+        rows.push(b && b.clean ? row('c2', 'ok', `${ctx.cname(P.c2)}`, X.apex2 === 'apexPerfect' ? t("perfect_apex_good_escape") : t("clean_corner")) : b && b.goodExit ? row('c2', 'meh', `${ctx.cname(P.c2)}`, t("escape_is_good_but_i_missed")) : row('c2', 'bad', `${ctx.cname(P.c2)}`, exitWhy(ctx, b)));
+        rows.push(b && b.chain >= 2 ? row('chain', 'ok', t("link"), t("linked_the_bonus_has_grown", { v0: b.chain })) : a && b && a.goodExit && b.goodExit ? row('chain', 'meh', t("link"), t("almost_all_of_them_have_arrived")) : row('chain', 'bad', t("link"), t("if_you_go_around_both_corners")));
         return { rows, respawn: res.respawn };
       },
     };
@@ -626,24 +627,24 @@ RUN.kerb = {
   demo: true,
   spot: (ctx) => ctx.spots.kerb,
   intro: (ctx, c) => `
-    <p>빨강·흰 줄무늬 <b>연석</b>도 달릴 수 있는 길이에요. 안쪽 연석을 밟으면 코너가 <b>덜 휘고</b>, 탈출에서 바깥 연석까지 쓰면 핸들을 <b>더 빨리 풀어요</b>.</p>
-    ${steps([['①', '바깥에서 들어가기'], ['②', '에이펙스: <b>안쪽 연석</b> 밟기'], ['③', `${ctx.kbd('throttle')} 꾹 + 바깥 연석까지`], ['④', '잔디(초록)는 밟지 않기']])}
-    ${why('연석 위에선 차가 <b>드르륵</b> 떨리고 접지력이 <b>조금</b> 줄어요. 그래서 연석 위에서 급하게 꺾거나 세게 밟지 말고 <b>부드럽게</b>. 연석을 넘어 잔디까지 가면 크게 느려져요.')}
-    <p class="tut-tip">💡 에이펙스 판정은 차가 안쪽 끝에 붙을수록 '완벽한 에이펙스'가 돼요.</p>`,
+    <p>${t("red_and_white_stripes")} <b>${t("curb")}</b>${t("it_s_also_a_way_to")} <b>${t("less_bending")}</b>${t("if_you_use_from_escape_to")} <b>${t("release_it_faster")}</b>.</p>
+    ${steps([['①', t("go_outside")], ['②', `${t("apex_4")} <b>${t("inner_curb")}</b> ${t("step_on")}`], ['③', t("hook_up_to_the_outside_curb", { v0: ctx.kbd('throttle') })], ['④', t("do_not_step_on_the_grass")]])}
+    ${why(`${t("the_car_is_on_the_curb")} <b>${t("drooling")}</b> ${t("trembling_and_traction")} <b>${t("little")}</b> ${t("reduce_so_don_t_bend_in")} <b>${t("softly")}</b>${t("if_you_go_beyond_the_curb")}`)}
+    <p class="tut-tip">${t("the_apex_judgment_becomes_perfect_apex")}</p>`,
   plan: (ctx, c) => {
     const P = basePlan(ctx, c, runUp(ctx, c));
-    P.badge = `🎬 시범 · ${ctx.cname(c)} 연석`;
-    P.strip = stripOf([['straight', '직선'], ['brake', bName(P)], ['turn', '꺾기'], ['apex', '안쪽 연석'], ['gas', '가속'], ['out', '바깥 연석']]);
+    P.badge = t("demonstration_curb", { v0: ctx.cname(c) });
+    P.strip = stripOf([['straight', t("beeline")], ['brake', bName(P)], ['turn', t("break")], ['apex', t("inner_curb")], ['gas', t("acceleration")], ['out', t("outer_curb")]]);
     P.moments = P.moments.map((x) => (x.id === 'out' ? { ...x, pulse: { ts: 0.35, sec: 1.0 } } : x.id === 'brake' ? { ...x, pulse: null } : x));
     P.texts = (id, coach) =>
       ({
-        apex: coach ? ['안쪽 연석 밟기', ''] : ['안쪽 연석을 밟아요', `${P.inName} 빨강·흰 줄 위로 바퀴 하나`],
-        out: coach ? ['바깥 연석까지', ''] : ['탈출은 바깥 연석까지 넓게', '잔디(초록)는 밟지 않기'],
+        apex: coach ? [t("stepping_on_the_inner_curb"), ''] : [t("step_on_the_inner_curb"), t("one_wheel_over_red_and_white", { v0: P.inName })],
+        out: coach ? [t("to_the_outside_curbs"), ''] : [t("escape_is_wide_to_the_outside"), t("do_not_step_on_the_grass")],
       })[id] || null;
     return P;
   },
-  task: (ctx, P) => `${ctx.cname(P.c)}: <b>안쪽 연석</b> → ${ctx.K('throttle')} → <b>바깥 연석</b>까지, 잔디는 안 밟기`,
-  goals: ['안쪽 연석', '에이펙스', '바깥 연석', '잔디 안 밟기'],
+  task: (ctx, P) => `${ctx.cname(P.c)}: <b>${t("inner_curb")}</b> → ${ctx.K('throttle')} → <b>${t("outer_curb")}</b>${t("until_don_t_step_on_the")}`,
+  goals: [t("inner_curb"), t("apex"), t("outer_curb"), t("don_t_step_on_the_grass")],
   judge(ctx, P) {
     const R = cornerRec(ctx, P);
     return {
@@ -653,10 +654,10 @@ RUN.kerb = {
         const { res, by } = R.rows();
         const X = R.X;
         const rows = [];
-        rows.push(X.kerbIn > 0.08 ? row('kin', 'ok', '안쪽 연석', `안쪽 연석을 ${t1(X.kerbIn)}초 밟았어요`) : row('kin', R.drill.R.apexBest > P.hw - 2.5 ? 'meh' : 'bad', '안쪽 연석', R.drill.R.apexBest > -Infinity ? `연석까지 ${t1(Math.max(0, P.hw - 0.6 - R.drill.R.apexBest))} m 모자라요. 더 ${P.inName}으로` : '에이펙스까지 못 갔어요'));
-        rows.push(R.drill.R.apex === 'apexPerfect' ? row('apex', 'ok', '에이펙스', '완벽한 에이펙스!') : R.drill.R.apex ? row('apex', 'meh', '에이펙스', '에이펙스 성공 (안쪽 끝까지 붙으면 완벽)') : by.apex);
-        rows.push(X.kerbOut > 0.08 ? row('kout', 'ok', '바깥 연석', '탈출에서 바깥 연석까지 썼어요') : row('kout', 'meh', '바깥 연석', '탈출을 조금 더 넓게: 바깥 연석까지 써도 돼요'));
-        rows.push(res.respawn || X.offT > 0.6 ? row('grass', 'bad', '잔디 안 밟기', `잔디에 ${t1(X.offT)}초 있었어요`) : X.offT > 0.15 ? row('grass', 'meh', '잔디 안 밟기', '잔디에 살짝 닿았어요. 연석까지만') : row('grass', 'ok', '잔디 안 밟기', '연석까지만 깔끔하게!'));
+        rows.push(X.kerbIn > 0.08 ? row('kin', 'ok', t("inner_curb"), t("i_stepped_on_the_inner_curb", { v0: t1(X.kerbIn) })) : row('kin', R.drill.R.apexBest > P.hw - 2.5 ? 'meh' : 'bad', t("inner_curb"), R.drill.R.apexBest > -Infinity ? t("not_enough_m_until_the_curb", { v0: t1(Math.max(0, P.hw - 0.6 - R.drill.R.apexBest)), v1: P.inName }) : t("i_couldn_t_even_go_to")));
+        rows.push(R.drill.R.apex === 'apexPerfect' ? row('apex', 'ok', t("apex"), t("perfect_apex")) : R.drill.R.apex ? row('apex', 'meh', t("apex"), t("apex_success_perfect_if_you_stick")) : by.apex);
+        rows.push(X.kerbOut > 0.08 ? row('kout', 'ok', t("outer_curb"), t("from_escape_to_outside_curbs")) : row('kout', 'meh', t("outer_curb"), t("escape_a_little_wider_you_can")));
+        rows.push(res.respawn || X.offT > 0.6 ? row('grass', 'bad', t("don_t_step_on_the_grass"), t("there_was_a_candle_on_the", { v0: t1(X.offT) })) : X.offT > 0.15 ? row('grass', 'meh', t("don_t_step_on_the_grass"), t("it_touched_the_grass_lightly_only")) : row('grass', 'ok', t("don_t_step_on_the_grass"), t("just_clean_up_to_the_curb")));
         return { rows, respawn: res.respawn };
       },
     };
@@ -735,15 +736,15 @@ RUN.slip = {
   needsBot: true,
   spot: (ctx) => (ctx.spots.straight && paceCar(ctx) ? ctx.spots.straight : null),
   intro: (ctx) => `
-    <p>앞차 <b>바로 뒤</b>는 바람이 막혀서 공기 저항이 줄어요(<b>슬립스트림</b> 💨). 붙어 있는 동안 <b>바로 빨라져서</b> 앞차를 따라잡아요.</p>
-    ${steps([['①', '앞차 뒤에 바짝 (줄 맞추기)'], ['②', `💨 붙은 채로 ${ctx.kbd('throttle')} 꾹`], ['③', `거의 닿으면 ${ctx.kbd('left')}/${ctx.kbd('right')} 살짝 옆으로`], ['④', '나란히 → 추월!']])}
-    ${why('앞차 뒤 약 45 m 안, 같은 줄에서 받을 수 있고 <b>가까울수록 세요</b>. 옆으로 빠져도 효과가 <b>잠깐 이어져</b> 추월을 도와줘요. 앞차에 <b>가까이 붙었다가</b> 옆으로 나가요. 코너 앞에서 나가면 브레이크 때문에 추월하기 어려워요 → <b>직선 중간</b>에.')}
-    <p class="tut-tip">💡 이 레슨에서는 앞차(연습용 차)가 일정한 속도로 달려 줘요. 진짜 레이스에서도 똑같이 돼요.</p>`,
+    <p>${t("limber")} <b>${t("right_behind_it")}</b>${t("the_air_resistance_is_reduced_due")}<b>${t("slipstream")}</b> ${t("while_it_s_stuck")} <b>${t("it_got_faster_right_away")}</b> ${t("catch_up_on_the_car_in")}</p>
+    ${steps([['①', t("close_to_the_back_of_the")], ['②', t("hold_on_to_3", { v0: ctx.kbd('throttle') })], ['③', t("when_you_barely_touch_it_lightly", { v0: ctx.kbd('left'), v1: ctx.kbd('right') })], ['④', t("side_by_side_overtake")]])}
+    ${why(`${t("you_can_get_it_in_the")} <b>${t("the_closer_you_are_the_more")}</b>${t("even_if_it_falls_to_the")} <b>${t("continuing_for_a_moment")}</b> ${t("help_me_overtake_on_the_car")} <b>${t("i_got_close_to_it")}</b> ${t("go_out_to_the_side_if")} <b>${t("straight_middle")}</b>${t("eh")}`)}
+    <p class="tut-tip">${t("in_this_lesson_the_car_in")}</p>`,
   plan(ctx, S) {
     const { N, ds } = ctx;
     const P = {
       c: { num: 0, side: 1 }, N, ds, i0: ctx.W(S.i0 - Math.round(40 / ds)), vMin: 0, side: 1, turnKey: 'right', outKey: 'left',
-      badge: '🎬 시범 · 슬립스트림',
+      badge: t("demonstration_sleep_stream"),
     };
     P.dist = (idx) => {
       const m = ctx.W(idx - P.i0) * ds;
@@ -768,16 +769,16 @@ RUN.slip = {
     P.moments = [{ id: 'chase', a: -1e9, b: 1e9, ts: 1 }];
     P._mo = { chase: { id: 'chase', ts: 1 }, draft: { id: 'draft', ts: 1, pulse: { ts: 0.4, sec: 1.0 } }, out: { id: 'out', ts: 1, pulse: { ts: 0.35, sec: 1.2 } }, pass: { id: 'pass', ts: 1 } };
     P.momentAt = () => P._mo[P.state()];
-    P.strip = stripOf([['chase', '뒤에 붙기'], ['draft', '💨 빨라짐'], ['out', '옆으로'], ['pass', '추월']]);
+    P.strip = stripOf([['chase', t("attach_to_the_back")], ['draft', t("faster")], ['out', t("sideways_2")], ['pass', t("overtaken")]]);
     const T = ctx.kbd('throttle'), Lk = ctx.kbd('left'), Rk = ctx.kbd('right');
     P.texts = (id, coach) =>
       coach
-        ? { chase: [`앞차 뒤로 · ${T} 꾹`, ''], draft: ['💨 붙어 있기', '빨라지는 중'], out: ['지금 옆으로!', `${Lk} 또는 ${Rk} 살짝`], pass: ['추월!', `${T} 꾹`] }[id]
+        ? { chase: [t("behind_the_front_car_hold_the", { v0: T }), ''], draft: [t("it_s_stuck"), t("it_s_getting_faster")], out: [t("right_now"), t("or_light", { v0: Lk, v1: Rk })], pass: [t("overtaking"), t("hold_on_to", { v0: T })] }[id]
         : {
-            chase: [`앞차 바로 뒤로! ${T} 꾹`, '같은 줄에 맞추면 바람이 막혀요'],
-            draft: ['💨 슬립스트림 — 바로 빨라져요', '붙어 있는 만큼 앞차에 가까워져요'],
-            out: ['거의 닿았으면 이제 옆으로', `${Lk} 살짝 → 앞차 옆으로`],
-            pass: ['추월!', '빨라진 속도 그대로 앞으로'],
+            chase: [t("right_behind_the_car_in_front", { v0: T }), t("if_you_hit_the_same_line")],
+            draft: [t("slipstream_getting_faster_right_away"), t("as_much_as_they_are_attached")],
+            out: [t("if_you_ve_barely_touched_it"), t("lightly_next_to_the_car_in", { v0: Lk })],
+            pass: [t("overtaking"), t("moving_forward_as_fast")],
           }[id];
     // 시범: 라인 따라 앞차 뒤에 붙어 있다가 6 m까지 따라잡으면 옆(왼쪽 3.4 m)으로
     P.driver = () =>
@@ -808,8 +809,8 @@ RUN.slip = {
     if (P.place) P.place();
   },
   cleanup: (ctx) => releasePace(paceCar(ctx)),
-  task: (ctx) => `앞차 뒤에 바짝 붙어 💨 빨라지기 → 거의 닿으면 옆으로 → <b>추월!</b>`,
-  goals: ['💨 뒤에 붙기', '따라잡기', '추월'],
+  task: (ctx) => `${t("it_sticks_close_to_the_back")} <b>${t("overtaking")}</b>`,
+  goals: [t("stick_to_the_back"), t("catch_up"), t("overtaken")],
   cue: (P, id) => ({ chase: 'throttle', draft: 'throttle', out: 'left', pass: 'throttle' })[id],
   judge(ctx, P) {
     const rs = ctx.game.raceSys, me = () => (rs && rs.me) || {};
@@ -831,10 +832,10 @@ RUN.slip = {
       prog: () => [X.draftT > 1.2, X.closest != null && X.closest > -8, X.ahead != null && X.ahead > 2],
       result() {
         const rows = [];
-        rows.push(X.draftT >= 1.2 ? row('draft', 'ok', '💨 뒤에 붙기', `${t1(X.draftT)}초 동안 슬립스트림을 받았어요`) : X.draftT > 0.3 ? row('draft', 'meh', '💨 뒤에 붙기', `${t1(X.draftT)}초만 받았어요. 줄을 앞차에 맞춰 더 오래`) : row('draft', 'bad', '💨 뒤에 붙기', '앞차 바로 뒤, 같은 줄로 들어가요'));
+        rows.push(X.draftT >= 1.2 ? row('draft', 'ok', t("stick_to_the_back"), t("i_received_a_slipstream_for_seconds", { v0: t1(X.draftT) })) : X.draftT > 0.3 ? row('draft', 'meh', t("stick_to_the_back"), t("i_only_got_seconds_leave_the", { v0: t1(X.draftT) })) : row('draft', 'bad', t("stick_to_the_back"), t("just_behind_the_front_car_go")));
         const cl = X.ahead != null && X.ahead > 0 ? 0 : X.closest;
-        rows.push(cl != null && cl > -8 ? row('close', 'ok', '따라잡기', '앞차 바로 뒤까지 따라잡았어요') : cl != null && cl > -16 ? row('close', 'meh', '따라잡기', `${Math.round(-cl)} m까지 왔어요. 더 오래 붙어 있어요`) : row('close', 'bad', '따라잡기', '앞차와 거리가 줄지 않았어요. 같은 줄로 바짝'));
-        rows.push(X.ahead != null && X.ahead > 2 ? row('pass', 'ok', '추월', `앞차보다 ${Math.round(X.ahead)} m 앞!`) : X.ahead != null && X.ahead > -8 ? row('pass', 'meh', '추월', '나란히까지 왔어요. 거의 닿으면 바로 옆으로') : row('pass', 'bad', '추월', '추월하지 못했어요'));
+        rows.push(cl != null && cl > -8 ? row('close', 'ok', t("catch_up"), t("i_caught_up_right_behind_the")) : cl != null && cl > -16 ? row('close', 'meh', t("catch_up"), t("i_ve_reached_the_m_it", { v0: Math.round(-cl) })) : row('close', 'bad', t("catch_up"), t("the_distance_from_the_car_in")));
+        rows.push(X.ahead != null && X.ahead > 2 ? row('pass', 'ok', t("overtaken"), t("in_front_of_the_car_in", { v0: Math.round(X.ahead) })) : X.ahead != null && X.ahead > -8 ? row('pass', 'meh', t("overtaken"), t("it_came_to_the_side_by")) : row('pass', 'bad', t("overtaken"), t("i_couldn_t_pass_it")));
         return { rows, respawn: X.respawn };
       },
     };
@@ -853,14 +854,14 @@ RUN.drs = {
     return z && paceCar(ctx) ? z : null;
   },
   intro: (ctx) => `
-    <p>도로 위 <b>DRS DETECTION</b> 점선을 지날 때 앞차와 <b>1초 안</b>이면, 다음 <b>DRS ZONE</b> 직선에서 내 차 뒷날개가 <b>저절로 열려요</b> → 공기 저항이 줄어 더 빨라져요.</p>
-    ${steps([['①', '감지선 전에 앞차에 1초 안으로'], ['②', "'DRS 가능' 칩 확인"], ['③', `DRS ZONE에서 ${ctx.kbd('throttle')} 꾹 (날개 열림)`], ['④', `${ctx.kbd('brake')}를 밟으면 닫혀요`]])}
-    ${why('열린 날개는 바람을 덜 받아서 최고 속도가 조금 올라가요. 브레이크를 밟으면 그 구간에선 다시 닫혀요 → 직선 끝 <b>브레이크 지점까지</b> 꾹. 슬립스트림과 같이 받으면 더 세요.')}
-    <p class="tut-tip">💡 DRS는 앞차가 있을 때만 돼요 (혼자·타임 어택에선 없음). 레이스 출발 뒤 15초부터 써요.</p>`,
+    <p>${t("on_the_road_2")} <b>DRS DETECTION</b> ${t("when_passing_the_dotted_line")} <b>${t("in_less_than_1_second")}</b>${t("if_this_is_the_case_then")} <b>DRS ZONE</b> ${t("in_a_straight_line_my_car")} <b>${t("it_opens_automatically")}</b> ${t("the_air_resistance_is_reduced_and")}</p>
+    ${steps([['①', t("before_the_detection_line_the_vehicle")], ['②', t("check_the_drs_possible_chip")], ['③', t("squeeze_in_drs_zone_wing_opens", { v0: ctx.kbd('throttle') })], ['④', t("it_closes_when_you_step_on", { v0: ctx.kbd('brake') })]])}
+    ${why(`${t("the_open_wings_receive_less_wind")} <b>${t("to_the_break_point")}</b> ${t("hold_on_if_you_get_it")}`)}
+    <p class="tut-tip">${t("drs_only_works_when_there_is")}</p>`,
   plan(ctx, z) {
     const { N, ds, W } = ctx;
     const det = W(Math.round(z.detT * N)), zs = W(Math.round(z.startT * N)), ze = W(Math.round(z.endT * N));
-    const P = { c: { num: 0, side: 1 }, N, ds, i0: W(det - Math.round(260 / ds)), vMin: 0, side: 1, turnKey: 'right', outKey: 'left', badge: '🎬 시범 · DRS' };
+    const P = { c: { num: 0, side: 1 }, N, ds, i0: W(det - Math.round(260 / ds)), vMin: 0, side: 1, turnKey: 'right', outKey: 'left', badge: t("demonstration_drs") };
     P.dist = (idx) => {
       const m = W(idx - P.i0) * ds;
       return m > ctx.track.length / 2 ? m - ctx.track.length : m;
@@ -879,17 +880,17 @@ RUN.drs = {
       { id: 'zone', a: P.dZs + 60, b: 1e9, ts: 1 },
     ];
     P.momentAt = (m) => P.moments.find((x) => m >= x.a && m < x.b) || P.moments[0];
-    P.strip = stripOf([['close', '1초 안으로'], ['detect', '감지선'], ['wait', 'DRS 가능'], ['open', '날개 열림'], ['zone', '끝까지 꾹']]);
+    P.strip = stripOf([['close', t("within_1_second")], ['detect', t("sense_line")], ['wait', t("drs_possible")], ['open', t("wing_open")], ['zone', t("hold_on_to_the_end")]]);
     const T = ctx.kbd('throttle'), B = ctx.kbd('brake');
     P.texts = (id, coach) =>
       coach
-        ? { close: [`앞차에 붙기 · ${T}`, ''], detect: ['감지선!', '1초 안?'], wait: ['DRS 가능', ''], open: ['날개 열림!', `${T} 꾹`], zone: [`${B} 밟지 않기`, ''] }[id]
+        ? { close: [t("attached_to_the_car_in_front", { v0: T }), ''], detect: [t("sensation_line"), t("not_in_1_second")], wait: [t("drs_possible"), ''], open: [t("wings_open"), t("hold_on_to", { v0: T })], zone: [t("do_not_step_on", { v0: B }), ''] }[id]
         : {
-            close: ['앞차와 1초 안으로!', '감지선까지 바짝 따라가요'],
-            detect: ['DRS DETECTION 점선', '여기서 앞차와 1초 안이면 DRS 가능'],
-            wait: ["'DRS 가능' — 직선을 기다려요", '날개는 DRS ZONE에서 저절로 열려요'],
-            open: ['DRS ZONE: 날개 열림!', `${T} 꾹 → 앞차를 따라잡아요`],
-            zone: [`${B}를 밟으면 닫혀요`, '직선 끝 브레이크 지점까지 꾹'],
+            close: [t("within_1_second_with_the_car"), t("follow_closely_to_the_detection_line")],
+            detect: [t("drs_detection_dotted_line"), t("drs_is_possible_within_1_second")],
+            wait: [t("drs_possible_wait_for_a_straight"), t("wings_open_spontaneously_in_the_drs")],
+            open: [t("drs_zone_wings_open"), t("hold_on_to_catch_up_with", { v0: T })],
+            zone: [t("it_closes_when_you_step_on", { v0: B }), t("hold_the_straight_end_to_the")],
           }[id];
     P.driver = () => lineDriver(ctx.game, { edge: 4, offset: () => (P._side || 0) });
     P.demoCtl = (c, cur, car) => {
@@ -929,8 +930,8 @@ RUN.drs = {
     }
   },
   cleanup: (ctx) => releasePace(paceCar(ctx)),
-  task: () => `감지선에서 앞차와 <b>1초 안</b> → DRS ZONE에서 날개 열고 끝까지 꾹`,
-  goals: ['1초 안 (DRS 가능)', '날개 열림', '브레이크로 닫지 않기', '따라잡기'],
+  task: () => `${t("from_the_detecting_line_the_vehicle")} <b>${t("in_less_than_1_second")}</b> ${t("open_the_wings_in_the_drs")}`,
+  goals: [t("within_1_second_drs_possible"), t("wing_open"), t("do_not_close_with_a_brake"), t("catch_up")],
   cue: (P, id) => ({ close: 'throttle', detect: 'throttle', wait: 'throttle', open: 'throttle', zone: 'throttle' })[id],
   judge(ctx, P) {
     const rs = ctx.game.raceSys;
@@ -954,11 +955,11 @@ RUN.drs = {
       prog: () => [X.armed, X.open, X.open && !X.closedByBrake, X.gap0 != null && X.gap1 != null && X.gap1 > X.gap0 + 5],
       result() {
         const rows = [];
-        rows.push(X.armed ? row('arm', 'ok', '1초 안 (DRS 가능)', '감지선에서 1초 안이었어요') : row('arm', 'bad', '1초 안 (DRS 가능)', '감지선에서 앞차와 1초보다 멀었어요. 더 바짝'));
-        rows.push(X.open ? row('open', 'ok', '날개 열림', 'DRS가 열렸어요!') : row('open', X.armed ? 'meh' : 'bad', '날개 열림', X.armed ? 'DRS ZONE까지 땅 위에서 꾹 밟아요' : '먼저 감지선에서 1초 안으로'));
-        rows.push(X.open && !X.closedByBrake ? row('keep', 'ok', '브레이크로 닫지 않기', '끝까지 열고 달렸어요') : X.closedByBrake ? row('keep', 'bad', '브레이크로 닫지 않기', '직선에서 브레이크를 밟아 닫혔어요') : row('keep', 'meh', '브레이크로 닫지 않기', '날개가 열려야 볼 수 있어요'));
+        rows.push(X.armed ? row('arm', 'ok', t("within_1_second_drs_possible"), t("it_was_less_than_1_second")) : row('arm', 'bad', t("within_1_second_drs_possible"), t("it_was_farther_from_the_vehicle")));
+        rows.push(X.open ? row('open', 'ok', t("wing_open"), t("drs_is_open")) : row('open', X.armed ? 'meh' : 'bad', t("wing_open"), X.armed ? t("i_step_on_the_ground_until") : t("first_within_1_second_from_the")));
+        rows.push(X.open && !X.closedByBrake ? row('keep', 'ok', t("do_not_close_with_a_brake"), t("i_opened_it_to_the_end")) : X.closedByBrake ? row('keep', 'bad', t("do_not_close_with_a_brake"), t("i_hit_the_brake_in_a")) : row('keep', 'meh', t("do_not_close_with_a_brake"), t("you_can_only_see_it_when")));
         const g = X.gap0 != null && X.gap1 != null ? X.gap1 - X.gap0 : null;
-        rows.push(g != null && X.gap1 > 2 ? row('pass', 'ok', '따라잡기', `추월! (${Math.round(g)} m 따라잡음)`) : g != null && g > 5 ? row('pass', 'ok', '따라잡기', `${Math.round(g)} m 따라잡았어요`) : g != null && g > 0 ? row('pass', 'meh', '따라잡기', `${Math.round(g)} m만 따라잡았어요`) : row('pass', 'bad', '따라잡기', '거리를 못 줄였어요'));
+        rows.push(g != null && X.gap1 > 2 ? row('pass', 'ok', t("catch_up"), t("overtaking_catch_up_with_m", { v0: Math.round(g) })) : g != null && g > 5 ? row('pass', 'ok', t("catch_up"), t("i_caught_up_with_m", { v0: Math.round(g) })) : g != null && g > 0 ? row('pass', 'meh', t("catch_up"), t("i_only_caught_up_with_the", { v0: Math.round(g) })) : row('pass', 'bad', t("catch_up"), t("i_couldn_t_reduce_the_distance")));
         return { rows, respawn: X.respawn };
       },
     };
@@ -980,14 +981,14 @@ RUN.fly = {
   demo: true,
   spot: (ctx) => (ctx.track.runway ? ctx.track.runway : null),
   intro: (ctx) => `
-    <p>그랑프리 <b>활주로</b>에 올라서면 비행 모드! <b>약 94 km/h</b>가 넘으면 ${ctx.K('climb')}로 이륙해서 하늘의 <b>고리 4개</b>를 지나고 <b>착륙장</b>에 내려요.</p>
-    ${steps([['①', `활주로에서 ${ctx.kbd('throttle')} 꾹`], ['②', `${ctx.K('climb')} 이륙`], ['③', `고리 가운데로 (${ctx.K('climb')} 위 · ${ctx.K('dive')} 아래)`], ['④', '착륙장에 부드럽게']])}
-    ${why(`비행 중 ${ctx.kbd('left')}/${ctx.kbd('right')}는 날개를 기울여 <b>크게</b> 돌아요(바로 꺾이지 않아요) → 다음 고리를 <b>미리</b> 보고 기울여요. 하늘길에서 50 m 넘게 벗어나면 자동으로 내려와요. 너무 느리면(약 58 km/h 아래) 떨어져요.`)}
-    <p class="tut-tip">💡 고리는 가운데를 노리면 위아래 실수를 해도 지나가요.</p>`,
+    <p>${t("grand_prix")} <b>${t("airstrip")}</b>${t("flight_mode_when_climbing_up")} <b>${t("about_94_km_h")}</b>${t("if_it_exceeds_take_off_to", { v0: ctx.K('climb') })} <b>${t("4_hooks")}</b>${t("after_passing_by")} <b>${t("landing_site")}</b>${t("get_off_on")}</p>
+    ${steps([['①', t("hold_down_on_the_runway", { v0: ctx.kbd('throttle') })], ['②', t("take_off", { v0: ctx.K('climb') })], ['③', t("in_the_middle_of_the_hook", { v0: ctx.K('climb'), v1: ctx.K('dive') })], ['④', t("gently_on_the_landing_site")]])}
+    ${why(`${t("in_flight_tilt_their_wings", { v0: ctx.kbd('left'), v1: ctx.kbd('right') })} <b>${t("large")}</b> ${t("turn_around_not_bending_right_away")} <b>${t("already")}</b> ${t("look_and_tilt_if_you_deviate")}`)}
+    <p class="tut-tip">${t("if_you_aim_for_the_middle")}</p>`,
   plan(ctx) {
     const { N, ds, track, car } = ctx;
     const iRun = track.nearest(track.runway.start.pos).index % N;
-    const P = { c: { num: 0, side: 1 }, N, ds, i0: ctx.W(iRun - Math.round(260 / ds)), vMin: 0, side: 1, turnKey: 'right', outKey: 'left', badge: '🎬 시범 · 비행 루트' };
+    const P = { c: { num: 0, side: 1 }, N, ds, i0: ctx.W(iRun - Math.round(260 / ds)), vMin: 0, side: 1, turnKey: 'right', outKey: 'left', badge: t("demonstration_flight_route") };
     P.dist = (idx) => {
       const m = ctx.W(idx - P.i0) * ds;
       return m > track.length / 2 ? m - track.length : m;
@@ -1012,17 +1013,17 @@ RUN.fly = {
       if (P.st.flown) return M.land;
       return car.mode === 'fly' ? M.runway : M.drive;
     };
-    P.strip = stripOf([['drive', '활주로로'], ['runway', '가속'], ['takeoff', '이륙'], ['rings', '고리 4개'], ['land', '착륙']]);
+    P.strip = stripOf([['drive', t("on_the_runway")], ['runway', t("acceleration")], ['takeoff', t("take_off_2")], ['rings', t("4_hooks")], ['land', t("landing")]]);
     const T = ctx.kbd('throttle'), C = ctx.K('climb'), Dv = ctx.K('dive');
     P.texts = (id, coach) =>
       coach
-        ? { drive: ['활주로 쪽으로', ''], runway: [`${T} 꾹`, '94 km/h 넘으면'], takeoff: [`${C} 이륙!`, ''], rings: ['고리 가운데로', `${C} 위 · ${Dv} 아래`], land: ['착륙장에 부드럽게', ''] }[id]
+        ? { drive: [t("towards_the_runway"), ''], runway: [t("hold_on_to", { v0: T }), t("if_it_is_over_94_km")], takeoff: [t("take_off_3", { v0: C }), ''], rings: [t("in_the_middle_of_the_ring"), t("above_below", { v0: C, v1: Dv })], land: [t("gently_on_the_landing_site"), ''] }[id]
         : {
-            drive: ['활주로 입구로!', '본 도로에서 갈라져요'],
-            runway: [`활주로 = 비행 모드 · ${T} 꾹`, '약 94 km/h를 넘기면 날 수 있어요'],
-            takeoff: [`${C} 이륙!`, '기수를 들어 올려요'],
-            rings: ['고리 가운데로', `다음 고리를 미리 보고 기울여요 · ${C} 위 · ${Dv} 아래`],
-            land: ['착륙장에 내려요', '땅에 닿으면 저절로 차로 돌아와요'],
+            drive: [t("to_the_runway_entrance"), t("it_splits_on_this_road")],
+            runway: [t("runway_flight_mode_hold_on", { v0: T }), t("it_can_fly_by_over_94")],
+            takeoff: [t("take_off_3", { v0: C }), t("lift_the_rider")],
+            rings: [t("in_the_middle_of_the_ring"), t("look_ahead_to_the_next_ring", { v0: C, v1: Dv })],
+            land: [t("get_off_at_the_landing_site"), t("when_it_touches_the_ground_it")],
           }[id];
     P.driver = () => botDemoDriver(ctx);
     P.demoCtl = (c, cur) => {
@@ -1040,8 +1041,8 @@ RUN.fly = {
     ctx.placeRolling(P.i0, 0.9);
     P.st.y0 = ctx.car.pos.y;
   },
-  task: (ctx) => `활주로에서 ${ctx.K('climb')} 이륙 → <b>고리 4개</b> → 착륙장`,
-  goals: ['이륙', '고리 4개', '하늘길 안에서', '착륙'],
+  task: (ctx) => `${t("take_off_from_the_runway", { v0: ctx.K('climb') })} <b>${t("4_hooks")}</b> ${t("landing_site_2")}`,
+  goals: [t("take_off_2"), t("4_hooks"), t("in_the_sky_road"), t("landing")],
   cue: (P, id) => ({ drive: 'throttle', runway: 'throttle', takeoff: 'climb', rings: null, land: null })[id],
   judge(ctx, P) {
     const car = ctx.car;
@@ -1067,10 +1068,10 @@ RUN.fly = {
       prog: () => [X.took, X.rings >= nRings, X.took && !X.forced, X.landed],
       result() {
         const rows = [];
-        rows.push(X.took ? row('take', 'ok', '이륙', '이륙 성공!') : row('take', 'bad', '이륙', `활주로에서 ${ctx.K('climb')}를 눌러 이륙해요`));
-        rows.push(X.rings >= nRings ? row('ring', 'ok', `고리 ${nRings}개`, `${X.rings}개 모두 통과!`) : X.rings >= Math.ceil(nRings / 2) ? row('ring', 'meh', `고리 ${nRings}개`, `${X.rings} / ${nRings}개. 다음 고리를 미리 보고 기울여요`) : row('ring', 'bad', `고리 ${nRings}개`, `${X.rings} / ${nRings}개`));
-        rows.push(!X.took ? row('zone', 'bad', '하늘길 안에서', '날아야 볼 수 있어요') : X.forced ? row('zone', 'bad', '하늘길 안에서', '하늘길을 벗어나 강제 착륙했어요') : row('zone', 'ok', '하늘길 안에서', '하늘길을 잘 따라갔어요'));
-        rows.push(X.landed && !X.forced ? row('land', 'ok', '착륙', '부드럽게 착륙!') : X.landed ? row('land', 'meh', '착륙', '내리긴 했어요 (강제 착륙)') : row('land', 'bad', '착륙', '착륙하지 못했어요'));
+        rows.push(X.took ? row('take', 'ok', t("take_off_2"), t("takeoff_success")) : row('take', 'bad', t("take_off_2"), t("take_off_on_the_runway_by", { v0: ctx.K('climb') })));
+        rows.push(X.rings >= nRings ? row('ring', 'ok', t("gory", { v0: nRings }), t("all_passed", { v0: X.rings })) : X.rings >= Math.ceil(nRings / 2) ? row('ring', 'meh', t("gory", { v0: nRings }), t("preview_the_next_ring_and_tilt", { v0: X.rings, v1: nRings })) : row('ring', 'bad', t("gory", { v0: nRings }), t("label_3", { v0: X.rings, v1: nRings })));
+        rows.push(!X.took ? row('zone', 'bad', t("in_the_sky_road"), t("you_can_only_see_it_when_2")) : X.forced ? row('zone', 'bad', t("in_the_sky_road"), t("i_took_off_the_sky_and")) : row('zone', 'ok', t("in_the_sky_road"), t("i_followed_the_sky_well")));
+        rows.push(X.landed && !X.forced ? row('land', 'ok', t("landing"), t("landing_smoothly")) : X.landed ? row('land', 'meh', t("landing"), t("i_got_off_forced_landing")) : row('land', 'bad', t("landing"), t("couldn_t_land")));
         return { rows, respawn: X.respawn };
       },
     };
@@ -1082,14 +1083,14 @@ RUN.boat = {
   demo: true,
   spot: (ctx) => ctx.spots.water,
   intro: (ctx) => `
-    <p>물에 닿으면 저절로 <b>배</b>가 돼요. 배는 옆으로 잘 미끄러져서 <b>크게</b> 돌아요. 그래서 굽은 물길은 <b>들어가기 전에 미리</b> 조금씩 꺾어요.</p>
-    ${steps([['①', `${ctx.kbd('throttle')}로 물까지`], ['②', '배로 변신 (자동)'], ['③', '굽기 전에 미리 꺾기'], ['④', `곧은 물은 ${ctx.kbd('throttle')} 끝까지`]])}
-    ${why('배는 핸들을 꺾어도 진행 방향이 천천히 따라와요(옆으로 미끄러짐). 늦게 꺾으면 부표 줄 밖으로 밀려 느려져요. 물에서 액셀을 떼면 가라앉을 수 있어요.')}
-    <p class="tut-tip">💡 물살 무늬가 휘는 곳 = 미리 꺾을 준비.</p>`,
+    <p>${t("when_it_comes_in_contact_with_2")} <b>${t("ship")}</b>${t("it_s_okay_the_belly_glides")} <b>${t("large")}</b> ${t("go_back_so_the_curved_waterway")} <b>${t("before_entering")}</b> ${t("it_breaks_little_by_little")}</p>
+    ${steps([['①', t("up_to_water_with", { v0: ctx.kbd('throttle') })], ['②', t("transformation_into_a_boat_automatic")], ['③', t("pre_break_before_baking")], ['④', t("straight_water_to_the_end_of", { v0: ctx.kbd('throttle') })]])}
+    ${why(t("even_if_you_turn_the_steering"))}
+    <p class="tut-tip">${t("a_place_where_the_water_swing")}</p>`,
   plan(ctx, wr) {
     const { N, ds, W, track, car } = ctx;
     const iw0 = W(Math.round(wr.t0 * N)), iw1 = W(Math.round(wr.t1 * N));
-    const P = { c: { num: 0, side: 1 }, N, ds, i0: W(iw0 - Math.round(150 / ds)), vMin: 0, side: 1, turnKey: 'right', outKey: 'left', badge: '🎬 시범 · 배 물길' };
+    const P = { c: { num: 0, side: 1 }, N, ds, i0: W(iw0 - Math.round(150 / ds)), vMin: 0, side: 1, turnKey: 'right', outKey: 'left', badge: t("demonstration_boat_waterway") };
     P.dist = (idx) => {
       const m = W(idx - P.i0) * ds;
       return m > track.length / 2 ? m - track.length : m;
@@ -1122,17 +1123,17 @@ RUN.boat = {
       if (m < P.dW0 + 25) return MO.splash;
       return turning() ? MO.turn : MO.straight;
     };
-    P.strip = stripOf([['shore', '물까지'], ['splash', '배 변신'], ['straight', '곧은 물'], ['turn', '미리 꺾기'], ['out', '땅으로']]);
+    P.strip = stripOf([['shore', t("to_the_water")], ['splash', t("pear_transformation_2")], ['straight', t("straight_water")], ['turn', t("breaking_in_advance")], ['out', t("to_the_ground")]]);
     const T = ctx.kbd('throttle');
     P.texts = (id, coach) =>
       coach
-        ? { shore: [`${T} 꾹`, ''], splash: ['배로 변신!', `${T} 계속`], straight: ['곧은 물 · 꾹', ''], turn: ['미리 꺾기', ''], out: ['땅으로!', ''] }[id]
+        ? { shore: [t("hold_on_to", { v0: T }), ''], splash: [t("transform_into_a_boat"), t("continue_with", { v0: T })], straight: [t("straight_water_2"), ''], turn: [t("breaking_in_advance"), ''], out: [t("to_the_land"), ''] }[id]
         : {
-            shore: [`${T} 꾹, 바다로!`, '물에 닿으면 저절로 배가 돼요'],
-            splash: ['배로 변신!', '물에서는 액셀을 떼지 않아요'],
-            straight: [`곧은 물: ${T} 끝까지`, '핸들은 똑바로'],
-            turn: ['굽은 곳: 미리 꺾기', '배는 옆으로 미끄러지며 천천히 돌아요'],
-            out: ['땅에 올라오면 다시 차로', ''],
+            shore: [t("hold_on_to_the_sea", { v0: T }), t("when_it_comes_in_contact_with_3")],
+            splash: [t("transform_into_a_boat"), t("do_not_remove_the_accelerator_from")],
+            straight: [t("straight_water_to_the_end", { v0: T }), t("the_handle_is_straight")],
+            turn: [t("bend_pre_break"), t("the_boat_slides_sideways_and_turns")],
+            out: [t("when_you_get_to_the_ground"), ''],
           }[id];
     P.driver = () => lineDriver(ctx.game, { look: 0.16 });
     P.demoCtl = (c, cur) => {
@@ -1144,8 +1145,8 @@ RUN.boat = {
   place(ctx, P) {
     ctx.placeRolling(P.i0, 0.8, 18);
   },
-  task: () => '굽은 물길은 미리 꺾고, 가속은 끝까지 → 빠르게 건너기',
-  goals: ['배로 변신', '물 구간 시간', '가라앉지 않기'],
+  task: () => t("cut_the_curved_water_in_advance"),
+  goals: [t("transformed_into_a_ship"), t("water_section_time"), t("don_t_sink")],
   cue: (P, id) => ({ shore: 'throttle', splash: 'throttle', straight: 'throttle', turn: 'throttle', out: 'throttle' })[id],
   judge(ctx, P) {
     const car = ctx.car;
@@ -1168,10 +1169,10 @@ RUN.boat = {
       prog: () => [X.boat, X.tOut != null && X.tOut - X.tIn <= P.waterTarget, X.boat && !X.sink],
       result() {
         const rows = [];
-        rows.push(X.boat ? row('boat', 'ok', '배로 변신', '물에서 배가 됐어요') : row('boat', 'bad', '배로 변신', '물까지 못 갔어요'));
+        rows.push(X.boat ? row('boat', 'ok', t("transformed_into_a_ship"), t("i_m_hungry_in_the_water")) : row('boat', 'bad', t("transformed_into_a_ship"), t("i_couldn_t_even_get_to")));
         const wt = X.tIn != null && X.tOut != null ? X.tOut - X.tIn : null;
-        rows.push(wt == null ? row('time', 'bad', '물 구간 시간', '물을 끝까지 못 건넜어요') : wt <= P.waterTarget ? row('time', 'ok', '물 구간 시간', `${t1(wt)}초 (목표 ${t1(P.waterTarget)}초)`) : wt <= P.waterTarget * 1.12 ? row('time', 'meh', '물 구간 시간', `${t1(wt)}초 (목표 ${t1(P.waterTarget)}초). 굽기 전에 미리 꺾어요`) : row('time', 'bad', '물 구간 시간', `${t1(wt)}초 (목표 ${t1(P.waterTarget)}초)`));
-        rows.push(!X.boat ? row('sink', 'bad', '가라앉지 않기', '물까지 못 갔어요') : X.sink || X.respawn ? row('sink', 'bad', '가라앉지 않기', '가라앉았어요. 물에서는 액셀을 계속') : row('sink', 'ok', '가라앉지 않기', '끝까지 떠서 건넜어요'));
+        rows.push(wt == null ? row('time', 'bad', t("water_section_time"), t("i_couldn_t_cross_the_water")) : wt <= P.waterTarget ? row('time', 'ok', t("water_section_time"), t("seconds_target", { v0: t1(wt), v1: t1(P.waterTarget) })) : wt <= P.waterTarget * 1.12 ? row('time', 'meh', t("water_section_time"), t("seconds_target_before_baking_cut", { v0: t1(wt), v1: t1(P.waterTarget) })) : row('time', 'bad', t("water_section_time"), t("seconds_target", { v0: t1(wt), v1: t1(P.waterTarget) })));
+        rows.push(!X.boat ? row('sink', 'bad', t("don_t_sink"), t("i_couldn_t_even_get_to")) : X.sink || X.respawn ? row('sink', 'bad', t("don_t_sink"), t("it_has_subsided_continue_the_accelerator")) : row('sink', 'ok', t("don_t_sink"), t("i_crossed_over_to_the_end")));
         return { rows, respawn: X.respawn };
       },
     };
@@ -1184,9 +1185,9 @@ RUN.lap = {
   standing: true,
   spot: (ctx) => (ctx.line ? { lap: true } : null),
   intro: (ctx, s, target) => `
-    <p>출발 신호부터 <b>한 바퀴</b>. 복귀(${ctx.K('respawn')}) 없이, 잔디는 거의 밟지 않고, <b>${fmt(target)}</b> 안에 들어오면 합격이에요.</p>
-    ${steps([['①', '불이 꺼지면 출발'], ['②', '배운 것 모두: 브레이크·에이펙스·탈출'], ['③', '잔디 · 복귀 없이'], ['④', `목표 ${fmt(target)}`]])}
-    <p class="tut-tip">💡 한 바퀴가 끝나면 바로 성적표가 나와요. 무리하지 말고 깔끔하게!</p>`,
+    <p>${t("from_the_starting_signal")} <b>${t("one_lap")}</b>${t("without_a_return_the_lawn_is", { v0: ctx.K('respawn') })} <b>${fmt(target)}</b> ${t("if_you_get_inside_you_pass")}</p>
+    ${steps([['①', t("start_when_the_lights_go_out_2")], ['②', t("everything_i_learned_break_apex_escape")], ['③', t("no_lawn_or_return")], ['④', t("goal", { v0: fmt(target) })]])}
+    <p class="tut-tip">${t("after_one_lap_the_report_card")}</p>`,
   target(ctx) {
     // 목표 = 이 차 레이싱 라인 속도 계획 시간 × 1.06 + 출발 3초 (계획 시간은 '완벽한 운전'이라 사람에게는 빡빡함)
     const prof = ctx.car._lineProfile || (ctx.car.lineSpeed(0), ctx.car._lineProfile);
@@ -1195,8 +1196,8 @@ RUN.lap = {
     return Math.round((t * 1.06 + 3) * 10) / 10;
   },
   plan: (ctx) => ({ lap: true, end: 1e9, N: ctx.N, ds: ctx.ds, i0: 0, dist: () => 0, c: { num: 0, side: 1 }, side: 1 }),
-  task: (ctx, P) => `깔끔한 한 바퀴 · 목표 <b>${fmt(P.target)}</b>`,
-  goals: ['완주', '복귀 없이', '잔디 거의 없이', '목표 시간'],
+  task: (ctx, P) => `${t("a_clean_round_goal")} <b>${fmt(P.target)}</b>`,
+  goals: [t("completion_2"), t("without_a_comeback"), t("without_grass"), t("target_time")],
   judge(ctx, P) {
     const car = ctx.car, race = ctx.race;
     const X = { respawns: 0, offT: 0, time: null };
@@ -1210,10 +1211,10 @@ RUN.lap = {
       prog: () => [X.time != null, X.respawns === 0, X.offT < 1, X.time != null && X.time <= P.target],
       result() {
         const rows = [];
-        rows.push(X.time != null ? row('done', 'ok', '완주', `한 바퀴 ${fmt(X.time)}`) : row('done', 'bad', '완주', '한 바퀴를 못 끝냈어요'));
-        rows.push(X.respawns === 0 ? row('resp', 'ok', '복귀 없이', '복귀 없이 달렸어요') : row('resp', 'bad', '복귀 없이', `복귀 ${X.respawns}번`));
-        rows.push(X.offT < 1 ? row('off', 'ok', '잔디 거의 없이', `잔디 ${t1(X.offT)}초`) : X.offT < 3 ? row('off', 'meh', '잔디 거의 없이', `잔디 ${t1(X.offT)}초 (1초 안이면 ✓)`) : row('off', 'bad', '잔디 거의 없이', `잔디 ${t1(X.offT)}초`));
-        rows.push(X.time == null ? row('time', 'bad', '목표 시간', '—') : X.time <= P.target ? row('time', 'ok', '목표 시간', `${fmt(X.time)} ≤ ${fmt(P.target)}`) : X.time <= P.target * 1.03 ? row('time', 'meh', '목표 시간', `${fmt(X.time)} (목표 ${fmt(P.target)}, ${t1(X.time - P.target)}초 모자람)`) : row('time', 'bad', '목표 시간', `${fmt(X.time)} (목표 ${fmt(P.target)})`));
+        rows.push(X.time != null ? row('done', 'ok', t("completion_2"), t("one_lap_2", { v0: fmt(X.time) })) : row('done', 'bad', t("completion_2"), t("i_couldn_t_finish_one_lap")));
+        rows.push(X.respawns === 0 ? row('resp', 'ok', t("without_a_comeback"), t("i_ran_without_a_comeback")) : row('resp', 'bad', t("without_a_comeback"), t("return", { v0: X.respawns })));
+        rows.push(X.offT < 1 ? row('off', 'ok', t("without_grass"), t("grass_seconds", { v0: t1(X.offT) })) : X.offT < 3 ? row('off', 'meh', t("without_grass"), t("grass_seconds_in_1_second", { v0: t1(X.offT) })) : row('off', 'bad', t("without_grass"), t("grass_seconds", { v0: t1(X.offT) })));
+        rows.push(X.time == null ? row('time', 'bad', t("target_time"), '—') : X.time <= P.target ? row('time', 'ok', t("target_time"), `${fmt(X.time)} ≤ ${fmt(P.target)}`) : X.time <= P.target * 1.03 ? row('time', 'meh', t("target_time"), t("target_is_not_enough", { v0: fmt(X.time), v1: fmt(P.target), v2: t1(X.time - P.target) })) : row('time', 'bad', t("target_time"), t("target", { v0: fmt(X.time), v1: fmt(P.target) })));
         return { rows, respawn: false };
       },
     };
@@ -1230,5 +1231,5 @@ function steps(list) {
   return `<div class="ac-steps">${list.map(([n, t]) => `<div><span>${n}</span><em>${t}</em></div>`).join('')}</div>`;
 }
 function why(html) {
-  return `<div class="ac-why"><b>🔬 차는 이렇게 움직여요</b><p>${html}</p></div>`;
+  return `<div class="ac-why"><b>${t("the_car_moves_like_this")}</b><p>${html}</p></div>`;
 }

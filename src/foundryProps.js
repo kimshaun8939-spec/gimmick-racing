@@ -1,3 +1,4 @@
+import { t as translateText } from './i18n.js';
 // 공정한 컨베이어: 시간에 따라 바뀌지 않고, 차종·봇에 같은 가속도를 적용.
 // 12 m 진입·이탈 완충, 차가 도로 위에 접지했을 때만. 방향은 움직이는 화살표와 같음.
 import * as THREE from 'three';
@@ -13,9 +14,9 @@ export function buildFoundryProps(track,scene){
  const toast=document.createElement('div');toast.id='foundryToast';toast.style.cssText='position:fixed;left:50%;top:94px;transform:translateX(-50%);z-index:5;pointer-events:none;opacity:0;transition:opacity .2s;color:#ffe4ac;background:#142f3aee;border:1px solid #b3a077;border-radius:9px;padding:10px 20px;font-family:Malgun Gothic,sans-serif;text-align:center;max-width:calc(100vw - 32px);box-sizing:border-box;box-shadow:0 3px 14px #142f3840';
  const title=document.createElement('div'),hint=document.createElement('div');title.style.cssText='font-size:clamp(14px,2.1vw,20px);font-weight:900;line-height:1.4';hint.style.cssText='font-size:clamp(12px,1.7vw,15px);line-height:1.6;color:#d2e9de';toast.append(title,hint);document.body.append(toast);
  let clock=0,lastWarning='';
- const warnings=belts.map(b=>({id:b.id,t0:b.t0,t1:b.t1,kind:'belt',name:b.name,msg:b.type==='split'?'민트 ↑ 가속 · 황색 ↓ 감속 · 민트 쪽이 빨라요':'오른쪽으로 밀려요 → 왼쪽 조향으로 중심 유지'}));
- warnings.push({id:'table',t0:track.turntable.t-track.turntable.radius/track.length,t1:track.turntable.t+track.turntable.radius/track.length,kind:'table',name:'빙글 원판',msg:'중앙을 곧게 통과하면 빨라요 · 가장자리는 회전 방향으로 밀림'});
- const bowl=track.data.bank?.[0];if(bowl)warnings.push({id:'bowl',...bowl,kind:'bank',name:'쇳물 그릇 코너',msg:'경사진 도로를 따라 부드럽게 꺾어요 · 안쪽 선 유지'});
+ const warnings=belts.map(b=>({id:b.id,t0:b.t0,t1:b.t1,kind:'belt',name:b.name,msg:b.type==='split'?translateText("foundryprops_label_0"):translateText("foundryprops_label_1")}));
+ warnings.push({id:'table',t0:track.turntable.t-track.turntable.radius/track.length,t1:track.turntable.t+track.turntable.radius/track.length,kind:'table',name:translateText("foundryprops_label_2"),msg:translateText("foundryprops_label_3")});
+ const bowl=track.data.bank?.[0];if(bowl)warnings.push({id:'bowl',...bowl,kind:'bank',name:translateText("foundryprops_label_4"),msg:translateText("foundryprops_label_5")});
  const state=new WeakMap();const effects={forward:0,reverse:0,cross:0,turntable:0,bots:0};
  const active=(t,b)=>t>=b.t0&&t<=b.t1;
  function apply(car,dt,player){if(!car?.trackInfo)return;const n=car.trackInfo,t=n.t;let changed=false;const table=track.turntable;if(table&&car.grounded&&table.inDisk(car.pos)){changed=true;const dx=car.pos.x-table.center.x,dz=car.pos.z-table.center.z,edge=smooth((table.radius-Math.hypot(dx,dz))/5);car.vel.x+=dz*table.angularSpeed*table.friction*edge*dt;car.vel.z-=dx*table.angularSpeed*table.friction*edge*dt;if(player)effects.turntable+=dt;}const st=state.get(car)||{belt:null};state.set(car,st);let id=null;for(const b of belts){if(!active(t,b)||Math.abs(n.lateral)>n.sample.hw-.4||!car.grounded||car.pos.y>n.sample.pos.y+3)continue;id=b.id;changed=true;const w=smooth((t-b.t0)*track.length/12)*smooth((b.t1-t)*track.length/12);if(b.type==='split'){// 1.5 m 중앙 이음새에서는 방향이 부드럽게 바뀜.
@@ -27,7 +28,7 @@ export function buildFoundryProps(track,scene){
  if(t!=null){w=warnings.find(v=>t>=v.t0&&t<=v.t1);active=!!w;
  if(!w)for(const v of warnings){const d=((v.t0-t+1)%1)*track.length;if(d<160&&d<dist){dist=d;w=v;}}
  }
- if(w){if(lastWarning!==w.id){lastWarning=w.id;audio.cue(w.kind);}title.textContent=(active?'':Math.ceil(dist/10)*10+' m 앞 · ')+w.name;hint.textContent=w.msg;toast.style.opacity='1';}
+ if(w){if(lastWarning!==w.id){lastWarning=w.id;audio.cue(w.kind);}title.textContent=(active?'':Math.ceil(dist/10)*10+translateText("foundryprops_label_6"))+w.name;hint.textContent=w.msg;toast.style.opacity='1';}
  else{toast.style.opacity='0';lastWarning='';}
  audio.update(clock,car);for(const b of window.game?.raceSys?.bots||[])if(b.car&&b.car!==car)apply(b.car,dt,false);
  }

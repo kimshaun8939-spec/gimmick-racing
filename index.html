@@ -3,7 +3,14 @@
 <head>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Crect width=%27100%27 height=%27100%27 rx=%2724%27 fill=%27%23ffcc45%27/%3E%3Ctext x=%2750%27 y=%2772%27 text-anchor=%27middle%27 font-size=%2770%27%3E🏁%3C/text%3E%3C/svg%3E">
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#101521" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="트랜스폼 레이서" />
+  <link rel="manifest" href="src/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="src/art/app/icon-180.png" />
+  <link rel="stylesheet" href="src/pwa.css" />
   <style>
     html.lx-arriving { background:var(--lx-first-color) var(--lx-first-frame,none) center / 100% 100% fixed no-repeat; }
     html.lx-arriving body { background:transparent; }
@@ -16,6 +23,16 @@
     }
   </style>
   <script>
+    // 첫 로딩 장면은 모듈이 오기 전에 보여요.
+    (() => {
+      let saved;
+      try { saved = localStorage.getItem("gimmick.lang"); } catch {}
+      const lang = saved === "ko" || saved === "en" ? saved : navigator.language && !/^ko(?:-|$)/i.test(navigator.language) ? "en" : "ko";
+      document.documentElement.lang = lang;
+      window.__earlyText = (ko, en) => lang === "en" ? en : ko;
+      document.querySelector('meta[name="apple-mobile-web-app-title"]').content = window.__earlyText("트랜스폼 레이서", "Transform Racer");
+      if (lang === "en") document.querySelector('link[rel="manifest"]').href = "src/i18n/manifest.en.webmanifest";
+    })();
     // 페이지가 바뀌어도 터널이 그려질 때까지 마지막 장면을 먼저 띄워요.
     try {
       const ticket = JSON.parse(sessionStorage.getItem('gimmick.launchIn') || 'null');
@@ -40,7 +57,7 @@
   </script>
   <link rel="stylesheet" href="src/launchFx.css">
   <script src="src/launchFx.js"></script>
-  <title>트랜스폼 레이서</title>
+  <title data-i18n="brand">트랜스폼 레이서</title>
   <style>
     :root {
       --hud-bg: rgba(12, 16, 26, 0.55);
@@ -398,7 +415,7 @@
     <div id="topLeft" class="panel">
       <div id="lap">LAP 1/3</div>
       <div id="time">0:00.000</div>
-      <div id="best">최고 랩 --:--.---</div>
+      <div id="best" data-i18n="best_lap_empty">최고 랩 --:--.---</div>
       <div id="sectorRow"><div class="sec"><b>S1</b><span>-</span></div><div class="sec"><b>S2</b><span>-</span></div><div class="sec"><b>S3</b><span>-</span></div></div>
       <div id="ghostDelta"></div>
     </div>
@@ -419,22 +436,22 @@
       <div id="tach"><div id="tachFill"></div><div id="tachGreen"></div><div id="tachRed"></div></div>
       <div id="gear">1</div>
     </div>
-    <div id="gearInfo"><span id="tireState"></span><span id="shiftPerfect">완벽한 변속!</span><span id="gearMode">자동 · T</span></div>
+    <div id="gearInfo"><span id="tireState"></span><span id="shiftPerfect" data-i18n="perfect_shift">완벽한 변속!</span><span id="gearMode" data-i18n="auto_t">자동 · T</span></div>
   </div>
 
   <!-- 왼쪽 아래 조작법 안내는 없앰 (사용자 요청 2026-11-09). 조작법은 Esc 메뉴·홈 화면의 "조작법"에서 봄 -->
-  <button id="menuBtn" title="메뉴 (Esc)"><span aria-hidden="true">☰</span> 메뉴 <kbd>Esc</kbd></button>
+  <button id="menuBtn" title="메뉴 (Esc)" data-i18n-title="esc_menu"><span aria-hidden="true">☰</span> <span data-i18n="menu">메뉴</span> <kbd>Esc</kbd></button>
   <div id="fps"></div>
 
-  <div id="sinkWarn" class="hud">🌊 가라앉는 중! 가속해서 물을 건너세요</div>
+  <div id="sinkWarn" class="hud" data-i18n="sinking">🌊 가라앉는 중! 가속해서 물을 건너세요</div>
 
   <div id="forms" class="hud">
     <!-- 모드는 자동으로 바뀜 (누를 수 없음, 지금 모드만 보여 줌) -->
-    <div class="mode auto" id="modeNormal"><div class="top">🚗 일반</div><div class="hint">기본 주행</div></div>
-    <div class="mode auto" id="modeAccel"><div class="top">🔥 가속</div><div class="hint">150 km/h 넘으면 자동</div></div>
-    <div class="mode auto" id="modeBoat"><div class="top">🚤 배</div><div class="hint">물에 닿으면 자동</div></div>
-    <div class="mode auto" id="modeFly"><div class="top">✈️ 비행</div><div class="hint">활주로에서 자동</div></div>
-    <div id="boosterBtn" data-key="KeyE"><div class="top"><span class="key">E</span>🚀 부스터</div><div class="bar"><div class="fill"></div></div><div class="hint">무제한 · 3초</div></div>
+    <div class="mode auto" id="modeNormal"><div class="top" data-i18n="drive">🚗 일반</div><div class="hint" data-i18n="normal_driving">기본 주행</div></div>
+    <div class="mode auto" id="modeAccel"><div class="top" data-i18n="speed">🔥 가속</div><div class="hint" data-i18n="speed_auto">150 km/h 넘으면 자동</div></div>
+    <div class="mode auto" id="modeBoat"><div class="top" data-i18n="boat">🚤 배</div><div class="hint" data-i18n="auto_on_water">물에 닿으면 자동</div></div>
+    <div class="mode auto" id="modeFly"><div class="top" data-i18n="flight">✈️ 비행</div><div class="hint" data-i18n="flight_auto">활주로에서 자동</div></div>
+    <div id="boosterBtn" data-key="KeyE"><div class="top"><span class="key">E</span><span data-i18n="boost_mode">🚀 부스터</span></div><div class="bar"><div class="fill"></div></div><div class="hint" data-i18n="boost_time">무제한 · 3초</div></div>
   </div>
   <div id="flightInfo" class="hud"></div>
 
@@ -447,10 +464,10 @@
   <div id="draftLines"></div>
   <!-- 슬립스트림 충전 막대 + 견인 칩 (src/slipFx.js가 켜고 끔, 모양 src/raceFx.css) -->
   <div id="slipDock" class="hud">
-    <div id="towBox" title="바로 앞차와 많이 벌어져서 앞차 쪽으로 끌어당겨 주는 중"><span class="tw-ico">🧲</span><b>견인</b><div class="tw-bar"><i></i></div></div>
-    <div id="draftBox"><div class="sl-row"><span class="sl-ico">💨</span><b>슬립스트림</b><em>0%</em></div><div class="sl-bar"><i></i></div><div class="sl-tip">바짝 붙어서 충전 중…</div></div>
+    <div id="towBox" data-i18n-title="tow_help" title="바로 앞차와 많이 벌어져서 앞차 쪽으로 끌어당겨 주는 중"><span class="tw-ico">🧲</span><b data-i18n="tow_assist">견인</b><div class="tw-bar"><i></i></div></div>
+    <div id="draftBox"><div class="sl-row"><span class="sl-ico">💨</span><b data-i18n="slipstream">슬립스트림</b><em>0%</em></div><div class="sl-bar"><i></i></div><div class="sl-tip" data-i18n="charging_slipstream">바짝 붙어서 충전 중…</div></div>
   </div>
-  <div id="slingFlash"><b>⚡ 슬링샷!</b></div>
+  <div id="slingFlash"><b data-i18n="slingshot">⚡ 슬링샷!</b></div>
   <div id="introBox" class="hud"></div>
 
   <!-- 완주 결과 (hud.js가 채움) -->
@@ -459,6 +476,10 @@
   <!-- 로딩 화면 (main.js가 맵·차 이름을 채움) -->
   <div id="loading"><div class="ld"><div class="wf-a"><div class="logo">트랜스폼 레이서</div><div class="map" id="ldMap">출발 준비 중</div><div class="car" id="ldCar"></div></div><div class="wf-b"><div class="status" id="ldStatus" role="status" aria-live="polite">준비하고 있어요</div><div class="tip" id="ldTip">한 대의 차로 땅 · 물 · 하늘까지. 변신은 차가 알아서 해요.</div></div></div></div>
   <script>
+  document.querySelector('#loading .logo').textContent = window.__earlyText('트랜스폼 레이서', 'Transform Racer');
+  document.getElementById('ldMap').textContent = window.__earlyText('출발 준비 중', 'Getting ready…');
+  document.getElementById('ldStatus').textContent = window.__earlyText('준비하고 있어요', 'Getting ready…');
+  document.getElementById('ldTip').textContent = window.__earlyText('한 대의 차로 땅 · 물 · 하늘까지. 변신은 차가 알아서 해요.', 'Race on land, water, and in the air. Your car transforms automatically.');
   // wheelfx 엔진 (인라인 = 첫 화면부터 바로 보임). 모듈 쪽 이름은 src/wheelTransition.js (go · wheelOut · ready).
   // 모드: hold = 앞 페이지가 굴려 넣고 이동해 옴(가운데에서 시작) · fresh = 주소를 직접 열거나 새로고침(짧게 굴러 들어옴) · cover = 지금 화면 위로 굴러 들어와 덮음
   (function () {
@@ -778,8 +799,8 @@
       var el = document.createElement('div');
       el.id = 'wheelFx';
       el.setAttribute('role', 'status');
-      el.innerHTML = '<div class="ld"><div class="wf-a"><div class="logo">트랜스폼 레이서</div><div class="map">' + esc(o.title) + '</div><div class="car">' + esc(o.sub === '트랜스폼 레이서' ? '' : o.sub) + '</div></div>' +
-        '<div class="wf-b"><div class="status">' + esc(o.status || '준비하고 있어요') + '</div></div></div>';
+      el.innerHTML = '<div class="ld"><div class="wf-a"><div class="logo">' + window.__earlyText('트랜스폼 레이서', 'Transform Racer') + '</div><div class="map">' + esc(o.title) + '</div><div class="car">' + esc(o.sub === window.__earlyText('트랜스폼 레이서', 'Transform Racer') ? '' : o.sub) + '</div></div>' +
+        '<div class="wf-b"><div class="status">' + esc(o.status || window.__earlyText('준비하고 있어요', 'Getting ready…')) + '</div></div></div>';
       document.body.appendChild(el);
       var c = make(el, 'cover', false);
       el.__wf = c;
@@ -828,9 +849,9 @@
       if (cont && carry.sub) { var cr = document.getElementById('ldCar'); if (cr) cr.textContent = carry.sub; }
       var homePage = !new URLSearchParams(location.search).get('map');
       var st = document.getElementById('ldStatus');
-      if (st) st.textContent = cont && carry.status ? carry.status : homePage ? '홈을 준비해요' : '레이스를 준비해요';
+      if (st) st.textContent = cont && carry.status ? carry.status : homePage ? window.__earlyText('홈을 준비해요', 'Loading the main menu…') : window.__earlyText('레이스를 준비해요', 'Loading the race…');
       var tip = document.getElementById('ldTip');
-      if (homePage && tip) tip.textContent = '차와 코스를 골라 다시 달려요.';
+      if (homePage && tip) tip.textContent = window.__earlyText('차와 코스를 골라 다시 달려요.', 'Pick a car and track to race again.');
       var ticket = null;
       try {
         ticket = JSON.parse(sessionStorage.getItem(LAUNCH_KEY) || 'null');
@@ -852,6 +873,7 @@
   })();
   </script>
 
+  <script type="module" src="src/pwa.js"></script>
   <script type="module" src="src/boot.js"></script>
 </body>
 </html>

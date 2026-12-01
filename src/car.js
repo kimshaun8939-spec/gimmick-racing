@@ -872,7 +872,7 @@ export class Car {
     const tractionLimit = tire.traction * (1 + df) * loadT * drvK * surfGrip * launchK;
     const rearSpinK = drv === 'fwd' ? 0 : drv === 'awd' ? 0.5 : 1; // 헛돌 때 뒤가 약해지는 비율
     const frontSpinK = drv === 'fwd' ? 0.8 : drv === 'awd' ? 0.3 : 0; // 헛돌 때 앞이 밀리는 비율
-    const brakeLimit = tire.brakeGrip * (1 + df) * surfGrip;
+    const brakeLimit = tire.brakeGrip * (1 + df) * surfGrip * (this.tyreBrakeGrip ?? 1);
 
     // --- 엔진 → 바퀴 (drive), 브레이크·저항 (dec) ---
     let drive = 0, dec = 0, brakeOver = 0;
@@ -982,10 +982,10 @@ export class Car {
     }
     // brakecorners (2026-11-24): 옆 접지 = tire.lateral × tire.latScale(0.9, 모든 차 같게) — latBase(cfg). &grip=old = 예전(×1)
     const latB = latBase(cfg);
-    const lat = Math.max(0.5 * latB, latB * (1 + df) * surfGrip + bankLat * surfGrip); // 코너링 한계 (m/s², 경사 포함)
+    const lat = Math.max(0.5 * latB, latB * (1 + df) * surfGrip * (this.tyreLateralGrip ?? 1) + bankLat * surfGrip); // 코너링 한계 (m/s², 경사 포함)
     // steergrip: 핸들 끝 = 지금 접지 한계(앞·뒤 중 약한 쪽, 무게 이동 포함, 브레이크 쪽 뒤 감소는 빼고)의 steerGripUse배 (steerLatCap과 같은 식)
     const sLold = cfg.steerLatOld ?? cfg.steerLat;
-    const latCap = STEER_OLD ? Math.max(0.5 * sLold, sLold * (1 + (cfg.steerLatDownforce || 0) * df) * (1 - (cfg.steerLatLoad || 0) * this.load) + bankLat)
+    const latCap = STEER_OLD ? Math.max(0.5 * sLold, sLold * (1 + (cfg.steerLatDownforce || 0) * df) * (1 - (cfg.steerLatLoad || 0) * this.load) * (this.tyreLateralGrip ?? 1) + bankLat)
       : (cfg.steerGripUse ?? 0.96) * lat * Math.min(1 - (cfg.steerLatLoad || 0) * this.load, tire.rearGrip * (1 + tire.loadShift * steerRearLoad(cfg, this.load)));
     const highK = Math.min(1, latCap / (cfg.steerRate * Math.max(1, vNow)));
     const fastK = THREE.MathUtils.clamp(vNow / cfg.maxSpeed, 0, 1);

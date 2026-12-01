@@ -176,7 +176,8 @@ const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 /** 차 물리의 surfGrip 중 봇이 아는 몫 (가속 모드 접지 배수) — steergrip 조향 한계 계산용 */
 function botSurf(car) {
   const A = car.cfg.modes && car.cfg.modes.accel;
-  return A && car.mode === 'accel' ? A.gripFactor : 1;
+  const grip = A && car.mode === 'accel' ? A.gripFactor : 1;
+  return car.tyreLateralGrip < 1 ? (grip ?? 1) * car.tyreLateralGrip : grip;
 }
 
 // --- 비행 루트 (그랑프리 활주로 → 고리 4개 → 착륙장, 2026-11-10 bots-fly) ---
@@ -1747,13 +1748,16 @@ export function createBotDriver(car, track, prof, level, seed = 1, opts = {}) {
     const boosting = car.form === 'spike';
     // 브레이크를 얼마나 늦게(세게) 밟는지 (어려움일수록 1에 가까움). 추월 중 확실히 빠를 때만 최대 +5% (성격 비례)
     const kB = Math.min(1.03, (level.brakeK ?? 0.95) * Math.min(1, k) * (1 + 0.05 * lateBrake));
-    const reach = Math.round(Math.min(500, (speed * speed) / (2 * kB * gHere * cm.aBrake(30)) + 10) / ds);
+    const roadTyres = car.tyreLateralGrip < 1 && car.mode !== 'boat' && car.mode !== 'fly' && car.surface !== 'magnet';
+    const brakeGrip = roadTyres ? car.tyreBrakeGrip : 1;
+    const cornerGrip = roadTyres ? Math.sqrt(car.tyreLateralGrip) : 1;
+    const reach = Math.round(Math.min(500, (speed * speed) / (2 * kB * gHere * cm.aBrake(30) * brakeGrip) + 10) / ds);
     let tgt = Infinity, tgtWhy = 'plan', tgtQ = -1, tgtVq = 0, tgtVl = 0; // tgtQ·Vq·Vl: (진단) 목표를 정한 앞 지점·그 지점 한계·라인 한계
     const mbOn = MBRAKE && exactMaster && car.grounded && car.mode !== 'fly' && car.mode !== 'boat';
     const rampT = mbOn ? 0.5 * Math.max(0, 1 - (car.brk || 0)) / ((car.cfg.input && car.cfg.input.brakeRise) || 5) : 0; // 페달이 다 차오를 때까지 평균 걸리는 시간
     let ffDec = 0;
     const dragLoss = DRAG_BRAKE && exactMaster && car.dragMul ? (1 - car.dragMul()) * car.cfg.aero.drag : 0; // 줄어든 공기 저항 몫 (× v²)
-    const aBrk = (vq) => Math.max(0.5 * cm.aBrake(vq), cm.aBrake(vq) - dragLoss * vq * vq);
+    const aBrk = (vq) => Math.max(0.5 * cm.aBrake(vq), cm.aBrake(vq) - dragLoss * vq * vq) * brakeGrip;
     // 슬립스트림(기차)·견인·슬링샷·DRS로 차 최고 속도가 올라가면 목표 속도도 같이 (사람과 똑같이 효과를 받게, 2026-11-12 drs)
     //   직선(계획 속도가 최고 속도의 75~95%)일수록 다 받고 코너는 그대로. 예전엔 계획 속도 × k가 직선 상한이라 봇은 슬립스트림을 받아도 직선에서 더 빨라지지 않았음
     const tailwind = windZones.some(w => w.type === 'tail' && w.dir > 0 && ti.t >= w.t0 && ti.t <= w.t1);
@@ -1808,6 +1812,10 @@ export function createBotDriver(car, track, prof, level, seed = 1, opts = {}) {
       if (aeroTop > 1.001 && !prof.brake[iq]) legacyVq *= 1 + (aeroTop - 1) * clamp((prof.speed[iq] / aeroRef - 0.75) / 0.2, 0, 1);
       // 원래 쓰던 공력 보너스 목표를 낮추지 않고, 가속 제한 때문에 못 쓰던 몫만 더 활용.
       if(!exactMaster)vq = Math.max(vq, legacyVq);
+      if (roadTyres && !S[iq].roll && !S[iq].gap && !track.isWaterT?.(iq / N)) {
+        const bend = clamp((Math.abs(L.curvature[iq]) - .0012) / .0025, 0, 1);
+        vq *= 1 - bend * (1 - cornerGrip);
+      }
       if (jumpCap.size && jumpCap.has(iq)) vq = Math.min(vq, jumpCap.get(iq) * Math.min(jumpK, 1.12));
       const dq = mbOn ? Math.max(0, q * ds - speed * rampT) : q * ds;
       const allow = Math.sqrt(vq * vq + 2 * kB * gHere * aBrk(vq) * dq);

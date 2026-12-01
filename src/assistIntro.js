@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // 첫 레이스 출발 전 '주행 도움이 켜져 있어요' 카드 (사용자 요청 2026-11-15
 //   "처음 들어왔을 때 주행 보조 시스템이 켜져 있는 거 같은데 첫 주행하기 전에 알려주고 바로 끌 수 있게")
 //   - 첫 레이스 주소(rookie=1 + mode=race)에서는 settings.js가 브레이크·조향 도움·트랙션 컨트롤·부드러운 키보드 조향을 켬
@@ -18,12 +19,12 @@ const SET_KEY = 'gimmick.settings';
 
 /** 카드에 나오는 도움 (on = 첫 레이스에서 켜지는 값, off = 끈 값) */
 const ROWS = [
-  { key: 'brakeAssist', icon: '🛑', name: '브레이크 도움', desc: '코너 앞에서 너무 빠르면 자동으로 브레이크', on: 'light', off: 'off', isOn: (v) => (v || 'off') !== 'off' },
-  { key: 'steerAssist', icon: '🎯', name: '조향 도움', desc: '레이싱 라인 쪽으로 핸들을 살짝 돌려 줘요', on: 'light', off: 'off', isOn: (v) => (v || 'off') !== 'off' },
-  { key: 'tcs', icon: '🛞', name: '트랙션 컨트롤', desc: '바퀴가 헛돌면 가속을 줄여 줘요', on: true, off: false, isOn: (v) => !!v },
-  { key: 'steerRamp', icon: '⌨️', name: '부드러운 키보드 조향', desc: '키를 누르면 핸들이 서서히 꺾여요', on: 'smooth', off: 'instant', isOn: (v) => (v || 'instant') !== 'instant' },
-  { key: 'racingLine', icon: '🟢', name: '레이싱 라인', desc: '도로 위 색 선 · 초록 가속 · 빨강 브레이크', on: true, off: false, isOn: (v) => !!v },
-  { key: 'tow', icon: '🧲', name: '견인', desc: '많이 뒤처지면 가속 도움 (봇도 똑같아요)', on: true, off: false, isOn: (v) => v !== false },
+  { key: 'brakeAssist', icon: '🛑', name: t("break_help"), desc: t("automatically_breaks_in_front_of_corners"), on: 'light', off: 'off', isOn: (v) => (v || 'off') !== 'off' },
+  { key: 'steerAssist', icon: '🎯', name: t("steering_help"), desc: t("turn_the_handle_slightly_towards_the_2"), on: 'light', off: 'off', isOn: (v) => (v || 'off') !== 'off' },
+  { key: 'tcs', icon: '🛞', name: t("traction_control"), desc: t("reduce_acceleration_if_the_wheels_are"), on: true, off: false, isOn: (v) => !!v },
+  { key: 'steerRamp', icon: '⌨️', name: t("soft_keyboard_steering"), desc: t("when_you_press_the_key_the"), on: 'smooth', off: 'instant', isOn: (v) => (v || 'instant') !== 'instant' },
+  { key: 'racingLine', icon: '🟢', name: t("racing_line"), desc: t("color_line_on_the_road_green"), on: true, off: false, isOn: (v) => !!v },
+  { key: 'tow', icon: '🧲', name: t("tow_assist"), desc: t("acceleration_help_if_you_re_far"), on: true, off: false, isOn: (v) => v !== false },
 ];
 const RECORD_KEYS = ['brakeAssist', 'steerAssist']; // 켜고 달리면 결과·기록에 🛟 '도움 켬'이 남는 도움 (main.js assistOn)
 
@@ -118,27 +119,27 @@ function showCard(combinedCourse) {
     const prevFocus = document.activeElement;
     const wrap = document.createElement('div');
     wrap.className = 'gm-confirm assist-intro';
-    const menuWay = touch ? '☰ 메뉴' : usingPad ? '메뉴 버튼' : esc(keybinds.label('menu') || 'Esc');
+    const menuWay = touch ? t("menu_3") : usingPad ? t("menu_button") : esc(keybinds.label('menu') || 'Esc');
     const kOk = touch ? '' : usingPad ? padKbd(0) : '<kbd>Enter</kbd>';
     const label = (id) => esc(usingPad ? pad.label(id) : keybinds.label(id));
-    const drive = touch ? '왼쪽 조향 · 오른쪽 ▲ 가속 / ▼ 감속 · ↺ 복귀' : `${label('throttle')} 가속 · ${label('brake')} 감속 · ${label('respawn')} 복귀`;
-    const fly = touch ? '비행: ⬆ 상승 · ⬇ 하강' : `비행: ${label('climb')} 상승 · ${label('dive')} 하강`;
+    const drive = touch ? t("left_steering_right_acceleration_deceleration_return") : t("acceleration_deceleration_return", { v0: label('throttle'), v1: label('brake'), v2: label('respawn') });
+    const fly = touch ? t("flight_rise_descent") : t("flight_rises_descent", { v0: label('climb'), v1: label('dive') });
     wrap.innerHTML = `<div class="box ai-box" role="dialog" aria-modal="true" aria-labelledby="aiTitle">
-      <div class="ai-head"><span class="ai-badge">🛟</span><div><h3 id="aiTitle">주행 도움이 켜져 있어요</h3>
-      <p class="ai-sub">첫 레이스라 운전을 도와주는 기능을 켰어요. 직접 해 보고 싶으면 지금 끄세요.</p></div></div>
+      <div class="ai-head"><span class="ai-badge">🛟</span><div><h3 id="aiTitle">${t("driving_help_is_on")}</h3>
+      <p class="ai-sub">${t("it_s_the_first_race_so")}</p></div></div>
       <div class="ai-body">
-      ${combinedCourse ? `<div class="ai-course"><b>변신 연습장 · 가속 → 배 → 비행</b><p>직선·물길·활주로에서 자동 변신! 비행 대신 오른쪽 땅길로 가도 돼요.</p><p>${drive}<br>${fly}</p><p class="ai-start">빨간불 5개가 모두 꺼지면 가속! 지금은 신호가 멈춰 있어요.</p></div>` : ""}
-      <div class="ai-rows" role="group" aria-label="주행 도움">${rows
+      ${combinedCourse ? `<div class="ai-course"><b>${t("transformation_practice_range_acceleration_boat_fly")}</b><p>${t("automatic_transformation_on_straight_lines_waterways")}</p><p>${drive}<br>${fly}</p><p class="ai-start">${t("accelerate_when_all_5_red_lights")}</p></div>` : ""}
+      <div class="ai-rows" role="group" aria-label="${t("driving_help")}">${rows
         .map(
           (r) => `<button type="button" class="ai-row" role="switch" data-k="${r.key}" aria-checked="true">
           <span class="ai-ic" aria-hidden="true">${r.icon}</span><span class="ai-txt"><b>${r.name}</b><small>${r.desc}</small></span>
           <span class="ai-state"></span><span class="gm-switch on" aria-hidden="true"><i></i></span></button>`
         )
         .join('')}</div>
-      <p class="ai-note">🛟 브레이크·조향 도움을 켜고 달리면 결과에 '도움 켬'이 표시돼요</p>
+      <p class="ai-note">${t("if_you_turn_on_the_brakes")}</p>
       </div>
-      <div class="btns ai-btns"><button type="button" class="gm-btn" data-act="off">모두 끄기</button><button type="button" class="gm-btn primary" data-act="go">이대로 출발${kOk}</button></div>
-      <p class="ai-later">나중에 ${menuWay} → 설정 → 운전·도움에서 바꿀 수 있어요</p></div>`;
+      <div class="btns ai-btns"><button type="button" class="gm-btn" data-act="off">${t("turn_all_off")}</button><button type="button" class="gm-btn primary" data-act="go">${t("start_like_this", { v2: kOk })}</button></div>
+      <p class="ai-later">${t("you_can_change_later_in_settings", { v3: menuWay })}</p></div>`;
     const rowEls = [...wrap.querySelectorAll('.ai-row')];
     const btnOff = wrap.querySelector('[data-act="off"]');
     const btnGo = wrap.querySelector('[data-act="go"]');
@@ -152,12 +153,12 @@ function showCard(combinedCourse) {
         el.setAttribute('aria-checked', String(on));
         el.classList.toggle('off', !on);
         el.querySelector('.gm-switch').classList.toggle('on', on);
-        el.querySelector('.ai-state').textContent = on ? '켜짐' : '꺼짐';
+        el.querySelector('.ai-state').textContent = on ? t("on_2") : t("off_3");
       }
       btnOff.disabled = !anyOn;
-      wrap.querySelector('#aiTitle').textContent = anyOn ? '주행 도움이 켜져 있어요' : '주행 도움을 모두 껐어요';
-      wrap.querySelector('.ai-sub').textContent = anyOn ? '첫 레이스라 운전을 도와주는 기능을 켰어요. 직접 해 보고 싶으면 지금 끄세요.' : '이제 내 조작 그대로 달려요. 어려우면 다시 켜도 돼요.';
-      btnGo.firstChild.textContent = anyOn ? '이대로 출발' : '도움 없이 출발';
+      wrap.querySelector('#aiTitle').textContent = anyOn ? t("driving_help_is_on") : t("turned_off_all_driving_help");
+      wrap.querySelector('.ai-sub').textContent = anyOn ? t("it_s_the_first_race_so") : t("now_i_m_running_with_my");
+      btnGo.firstChild.textContent = anyOn ? t("let_s_start_like_this") : t("start_without_help");
       wrap.querySelector('.ai-note').hidden = !RECORD_KEYS.some((k) => rowOf(k).isOn(settings.values[k]));
     };
     const setRow = (k, on) => {

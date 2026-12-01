@@ -827,16 +827,22 @@ kbd.pad.pf3 { background: #8a6a12; border-color: #ffcf3f; color: #fff6d6; }
 #touchCtl .tc-btn b { font-weight: 900; }
 #touchCtl .tc-btn.on { transform: scale(0.93); background: rgba(255, 255, 255, 0.28); border-color: #fff; }
 /* 오른쪽: 가속 (가장 큼) · 브레이크 · (비행 중) 상승·하강 */
-#touchCtl { --s: 1; }
+#touchCtl {
+  --s: 1;
+  --tc-left-edge: max(16px, calc(env(safe-area-inset-left) + 8px));
+  --tc-right-edge: max(16px, calc(env(safe-area-inset-right) + 8px));
+  --tc-bottom-edge: max(18px, calc(env(safe-area-inset-bottom) + 8px));
+  --tc-arrow: clamp(64px, calc(82px * var(--s)), 96px);
+}
 #touchCtl[data-size="s"] { --s: 0.84; }
 #touchCtl[data-size="l"] { --s: 1.16; }
-#touchCtl .tc-gas { right: max(16px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: calc(104px * var(--s)); height: calc(104px * var(--s)); border-color: rgba(125, 255, 106, 0.65); }
+#touchCtl .tc-gas { right: var(--tc-right-edge); bottom: var(--tc-bottom-edge); width: calc(104px * var(--s)); height: calc(104px * var(--s)); border-color: rgba(125, 255, 106, 0.65); }
 #touchCtl .tc-gas.on { background: rgba(125, 255, 106, 0.35); border-color: #7dff6a; }
-#touchCtl .tc-brake { right: calc(max(16px, env(safe-area-inset-right)) + 116px * var(--s)); bottom: max(14px, env(safe-area-inset-bottom)); width: calc(82px * var(--s)); height: calc(82px * var(--s)); border-color: rgba(255, 90, 74, 0.65); }
+#touchCtl .tc-brake { right: calc(var(--tc-right-edge) + 116px * var(--s)); bottom: var(--tc-bottom-edge); width: calc(82px * var(--s)); height: calc(82px * var(--s)); border-color: rgba(255, 90, 74, 0.65); }
 #touchCtl .tc-brake.on { background: rgba(255, 90, 74, 0.38); border-color: #ff5a4a; }
-#touchCtl .tc-climb { display: none; right: calc(max(16px, env(safe-area-inset-right)) + 14px * var(--s)); bottom: calc(max(18px, env(safe-area-inset-bottom)) + 116px * var(--s)); width: calc(76px * var(--s)); height: calc(76px * var(--s)); font-size: 22px; border-color: rgba(255, 207, 63, 0.6); }
+#touchCtl .tc-climb { display: none; right: calc(var(--tc-right-edge) + 14px * var(--s)); bottom: calc(var(--tc-bottom-edge) + 116px * var(--s)); width: calc(76px * var(--s)); height: calc(76px * var(--s)); font-size: 22px; border-color: rgba(255, 207, 63, 0.6); }
 #touchCtl .tc-climb.on { background: rgba(154, 216, 255, 0.3); border-color: #9ad8ff; }
-#touchCtl .tc-dive { display: none; right: calc(max(16px, env(safe-area-inset-right)) + 122px * var(--s)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 94px * var(--s)); width: calc(66px * var(--s)); height: calc(66px * var(--s)); font-size: 20px; border-color: rgba(154, 216, 255, 0.6); }
+#touchCtl .tc-dive { display: none; right: calc(var(--tc-right-edge) + 122px * var(--s)); bottom: calc(var(--tc-bottom-edge) + 94px * var(--s)); width: calc(66px * var(--s)); height: calc(66px * var(--s)); font-size: 20px; border-color: rgba(154, 216, 255, 0.6); }
 #touchCtl.fly .tc-dive { display: grid; }
 #touchCtl.fly .tc-climb { display: grid; border-color: rgba(154, 216, 255, 0.6); }
 /* 작은 버튼: 복귀 · 메뉴 (미니맵 왼쪽) */
@@ -853,14 +859,24 @@ body.noMinimap #touchCtl .tc-small { right: max(12px, env(safe-area-inset-right)
 #touchCtl .tc-base .l { left: 10px; }
 #touchCtl .tc-base .r { right: 10px; }
 /* 왼쪽: 조향 버튼 (설정 '버튼') */
-#touchCtl .tc-steerbtns { display: none; }
+#touchCtl .tc-steerbtns { display: none; position: absolute; left: var(--tc-left-edge); bottom: var(--tc-bottom-edge); gap: 12px; touch-action: none; }
 #touchCtl.btnsteer .tc-zone { display: none; }
-#touchCtl.btnsteer .tc-steerbtns { display: block; }
-#touchCtl .tc-left, #touchCtl .tc-right { bottom: max(18px, env(safe-area-inset-bottom)); width: calc(88px * var(--s)); height: calc(88px * var(--s)); border-radius: 22px; font-size: 32px; }
-#touchCtl .tc-left { left: max(16px, env(safe-area-inset-left)); }
-#touchCtl .tc-right { left: calc(max(16px, env(safe-area-inset-left)) + 100px * var(--s)); }
+#touchCtl.btnsteer .tc-steerbtns { display: flex; }
+#touchCtl .tc-left, #touchCtl .tc-right {
+  position: relative; width: var(--tc-arrow); height: var(--tc-arrow);
+  border-color: #ffcf3f99; border-radius: 20px; color: #fff2c4;
+  background: #0c101a76; font-size: 32px;
+}
+#touchCtl .tc-left.on, #touchCtl .tc-right.on { background: #ffcf3f65; border-color: #ffcf3f; color: white; }
+@media (orientation: portrait) {
+  #touchCtl { --tc-arrow: clamp(64px, calc(72px * var(--s)), 80px); }
+  #touchCtl .tc-gas { width: calc(84px * var(--s)); height: calc(84px * var(--s)); }
+  #touchCtl .tc-brake { right: calc(var(--tc-right-edge) + 94px * var(--s)); width: calc(66px * var(--s)); height: calc(66px * var(--s)); }
+  #touchCtl .tc-climb { bottom: calc(var(--tc-bottom-edge) + 96px * var(--s)); }
+  #touchCtl .tc-dive { right: calc(var(--tc-right-edge) + 94px * var(--s)); bottom: calc(var(--tc-bottom-edge) + 78px * var(--s)); }
+}
 /* 기울여 조향: 왼쪽 조향은 숨기고 작은 표시만 */
-#touchCtl .tc-tilt { display: none; position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); padding: 6px 12px; border-radius: 16px; background: rgba(12, 16, 26, 0.4); color: #fff; font-size: 12px; font-weight: 800; opacity: 0.75; }
+#touchCtl .tc-tilt { display: none; position: absolute; left: var(--tc-left-edge); bottom: var(--tc-bottom-edge); padding: 6px 12px; border-radius: 16px; background: rgba(12, 16, 26, 0.4); color: #fff; font-size: 12px; font-weight: 800; opacity: 0.75; }
 #touchCtl.tilt .tc-zone, #touchCtl.tilt .tc-steerbtns { display: none; }
 #touchCtl.tilt .tc-tilt { display: block; }
 /* 세로 화면 안내 (레이스 중) */
@@ -871,7 +887,10 @@ body.noMinimap #touchCtl .tc-small { right: max(12px, env(safe-area-inset-right)
 #rotateHint small { color: rgba(255, 255, 255, 0.7); font-size: 13px; margin-bottom: 8px; }
 #rotateHint .gm-btn { min-height: 44px; }
 @keyframes rotPh { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
-@media (orientation: portrait) { body:not(.rotate-ok) #touchCtl.show.racing #rotateHint { display: grid; } }
+@media (orientation: portrait) {
+  body:not(.rotate-ok) #touchCtl.show.racing #rotateHint { display: grid; }
+  body:not(.rotate-ok) #touchCtl.show.racing > :not(#rotateHint) { visibility: hidden; }
+}
 
 /* 터치 기기에서 HUD 자리 바꾸기 (버튼과 안 겹치게) */
 body.touch-on { touch-action: none; -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
@@ -3499,3 +3518,7 @@ body.touch-on #topLeft #best { white-space: nowrap; overflow: hidden; text-overf
 #results .res-dashboard .res-season .champ > .ct { display:none; }
 /* classtabs · 맵 준비 카드도 등급 이름과 같은 색 선 */
 #home .f3-chips .ct-grade {color:var(--cc);border-left:2px solid var(--cc);border-radius:3px;background:color-mix(in srgb,var(--cc) 9%,#102031);}
+
+:lang(en) .pm-list .sep::before { content: "Settings & Guides"; }
+:lang(en) .pm-list .sep ~ .sep::before { content: "Change & Exit"; }
+:lang(en) body.touch-on #itemHud .slot kbd::after { content: "Use"; }

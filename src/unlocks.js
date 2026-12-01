@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // 잠금·해금: 레벨이 오르면 새 차와 새 색(페인트)이 열림 (2026-11-10, 사용자 요청 "레벨 올리면 해금되는 시스템")
 //   - 차: data/cars.json의 차마다 `unlockLevel` (없거나 0 = 처음부터 열림). 예전 15대는 모두 열려 있음
 //   - 색: 아래 PAINTS (0 = 원래 색). 고른 색은 localStorage `gimmick.paint` { 차 id: 색 id }
@@ -16,26 +17,27 @@ const SEEN_KEY = 'gimmick.seenLevel';
 
 /** 색 묶음. level = 열리는 레벨 (0 = 처음부터). nb/nf = 번호판 바탕/글자 */
 export const PAINTS = [
-  { id: 0, name: '원래 색', level: 0 },
-  { id: 1, name: '불꽃 빨강', level: 0, body: '#d92b2b', accent: '#f5f5f5', trim: '#1a1a1e', nb: '#f5f5f5', nf: '#d92b2b' },
-  { id: 2, name: '바다 파랑', level: 0, body: '#1f6fe0', accent: '#f2f6ff', trim: '#ffd23a', nb: '#f2f6ff', nf: '#1f6fe0' },
-  { id: 3, name: '숲 초록', level: 2, body: '#1f9d55', accent: '#f4f1e0', trim: '#16181d', nb: '#f4f1e0', nf: '#1f9d55' },
-  { id: 4, name: '햇살 노랑', level: 3, body: '#ffc81f', accent: '#18191c', trim: '#e8463a', nb: '#18191c', nf: '#ffc81f' },
-  { id: 5, name: '눈꽃 하양', level: 5, body: '#f4f6f8', accent: '#e8463a', trim: '#1b6dff', nb: '#e8463a', nf: '#ffffff' },
-  { id: 6, name: '한밤 검정', level: 7, body: '#15171c', accent: '#ff3b5c', trim: '#8a8f99', nb: '#ff3b5c', nf: '#15171c' },
-  { id: 7, name: '솜사탕 분홍', level: 9, body: '#ff7ab8', accent: '#ffffff', trim: '#6fd6ff', nb: '#ffffff', nf: '#ff4f9a' },
-  { id: 8, name: '네온 라임', level: 12, body: '#b6ff2e', accent: '#14161b', trim: '#a04bff', nb: '#14161b', nf: '#b6ff2e' },
-  { id: 9, name: '황금', level: 15, body: '#e8b931', accent: '#15161a', trim: '#ffffff', nb: '#15161a', nf: '#e8b931' },
-  { id: 10, name: '은하 보라', level: 18, body: '#6a35d9', accent: '#35e0ff', trim: '#ffb21a', nb: '#35e0ff', nf: '#2a1466' },
+  { id: 0, name: t("factory_paint"), level: 0 },
+  { id: 1, name: t("flame_red"), level: 0, body: '#d92b2b', accent: '#f5f5f5', trim: '#1a1a1e', nb: '#f5f5f5', nf: '#d92b2b' },
+  { id: 2, name: t("ocean_blue"), level: 0, body: '#1f6fe0', accent: '#f2f6ff', trim: '#ffd23a', nb: '#f2f6ff', nf: '#1f6fe0' },
+  { id: 3, name: t("forest_green"), level: 2, body: '#1f9d55', accent: '#f4f1e0', trim: '#16181d', nb: '#f4f1e0', nf: '#1f9d55' },
+  { id: 4, name: t("sunshine_yellow"), level: 3, body: '#ffc81f', accent: '#18191c', trim: '#e8463a', nb: '#18191c', nf: '#ffc81f' },
+  { id: 5, name: t("snow_white"), level: 5, body: '#f4f6f8', accent: '#e8463a', trim: '#1b6dff', nb: '#e8463a', nf: '#ffffff' },
+  { id: 6, name: t("midnight_black"), level: 7, body: '#15171c', accent: '#ff3b5c', trim: '#8a8f99', nb: '#ff3b5c', nf: '#15171c' },
+  { id: 7, name: t("cotton_candy_pink"), level: 9, body: '#ff7ab8', accent: '#ffffff', trim: '#6fd6ff', nb: '#ffffff', nf: '#ff4f9a' },
+  { id: 8, name: t("neon_lime"), level: 12, body: '#b6ff2e', accent: '#14161b', trim: '#a04bff', nb: '#14161b', nf: '#b6ff2e' },
+  { id: 9, name: t("gold_3"), level: 15, body: '#e8b931', accent: '#15161a', trim: '#ffffff', nb: '#15161a', nf: '#e8b931' },
+  { id: 10, name: t("galaxy_purple"), level: 18, body: '#6a35d9', accent: '#35e0ff', trim: '#ffb21a', nb: '#35e0ff', nf: '#2a1466' },
   // 라이선스 색 (드라이빙 아카데미 시험에 붙으면 열림, 레벨과 상관없음). license = 'C' | 'B' | 'A' | 'S'
-  { id: 11, name: '아카데미 하늘', level: 0, license: 'C', body: '#3fb4ff', accent: '#0d1830', trim: '#ffffff', nb: '#0d1830', nf: '#7fd1ff' },
-  { id: 12, name: '서킷 민트', level: 0, license: 'B', body: '#20d39a', accent: '#0f1a17', trim: '#f4f8f6', nb: '#0f1a17', nf: '#7dff9a' },
-  { id: 13, name: '레이스 오렌지', level: 0, license: 'A', body: '#ff8a1f', accent: '#1a1410', trim: '#2a6bff', nb: '#1a1410', nf: '#ffb84a' },
-  { id: 14, name: '마스터 크롬 핑크', level: 0, license: 'S', body: '#f2f3f7', accent: '#ff3fb4', trim: '#16171c', nb: '#16171c', nf: '#ff7ad8' },
+  { id: 11, name: t("academy_sky"), level: 0, license: 'C', body: '#3fb4ff', accent: '#0d1830', trim: '#ffffff', nb: '#0d1830', nf: '#7fd1ff' },
+  { id: 12, name: t("circuit_mint"), level: 0, license: 'B', body: '#20d39a', accent: '#0f1a17', trim: '#f4f8f6', nb: '#0f1a17', nf: '#7dff9a' },
+  { id: 13, name: t("race_orange"), level: 0, license: 'A', body: '#ff8a1f', accent: '#1a1410', trim: '#2a6bff', nb: '#1a1410', nf: '#ffb84a' },
+  { id: 14, name: t("master_chrome_pink"), level: 0, license: 'S', body: '#f2f3f7', accent: '#ff3fb4', trim: '#16171c', nb: '#16171c', nf: '#ff7ad8' },
 ];
 
 // 차마다 필요한 레벨 (cars.json에서 읽음). 못 읽으면 모두 열림
 let carLevels = {};
+const carsAddedAfterWallet = new Set();
 let carNames = {};
 let carInfos = {};
 /** 차 목록을 알려 줌 (carRoster.js도 불러 줌) */
@@ -43,6 +45,7 @@ export function registerCars(cars) {
   for (const c of cars || []) {
     if (!c || !c.id) continue;
     carLevels[c.id] = Math.max(0, Number(c.unlockLevel) || 0);
+    if (c.legacyUnlock === false) carsAddedAfterWallet.add(c.id);
     carNames[c.id] = c.name || c.id;
     carInfos[c.id] = { id: c.id, name: c.name || c.id, class: c.class || '', tag: c.tag || '', desc: c.desc || '' };
   }
@@ -89,7 +92,7 @@ export function isLegacySave() {
 /** 예전 규칙 레벨 (cars.json unlockLevel, 예전 15대 = 0) */
 export const carLegacyLevel = (carId) => carLevels[carId] || 0;
 /** 예전 규칙으로 열린 차인가 (옮기기 전 / 옮기는 순간) */
-export const carLegacyOpen = (carId, level = currentLevel()) => level >= carLegacyLevel(carId);
+export const carLegacyOpen = (carId, level = currentLevel()) => !carsAddedAfterWallet.has(carId) && level >= carLegacyLevel(carId);
 /** 차를 사는 데 필요한 레벨 (시작 차 = 0, 표에 없는 차 = cars.json unlockLevel) */
 export const carUnlockLevel = (carId) => (START_CARS.includes(carId) ? 0 : CAR_SHOP[carId] ? CAR_SHOP[carId].level : carLevels[carId] || 0);
 /** 차 값 (피트 조각, 시작 차·모르는 차 = 0) */
@@ -130,7 +133,7 @@ export const canBuyPaint = (id, level = currentLevel()) => {
 /** 잠긴 색 안내 글자 ('Lv.5' / 'C 라이선스') */
 export const paintLockText = (id) => {
   const p = paintOf(id);
-  return p.license ? `${(licenseMeta(p.license) || {}).name || p.license + ' 라이선스'}` : `Lv.${p.level}`;
+  return p.license ? `${(licenseMeta(p.license) || {}).name || p.license + ` ${t("license")}`}` : `Lv.${p.level}`;
 };
 function readPaints() {
   try {

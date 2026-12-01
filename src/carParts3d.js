@@ -6,6 +6,15 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {batchLocal} from './staticBatch.js';
 // 사진 전용 참조. 게임의 메시·재질·그림 호출은 바꾸지 않는다.
 const photoKits=new WeakMap();
+const coachworkEngines = {
+  longtail: [0,.62,-1.62,.70],
+  trident: [0,.57,-1.12,.57],
+  crossback: [0,.76,1.28,.62],
+  targa: [0,.62,-1.54,.62],
+  trail: [0,.84,1.12,.57],
+  notch: [0,.63,1.22,.57],
+};
+const partEnginePosition = style => coachworkEngines[style] || enginePosition(style);
 export function isolatedPart(model,slot,look){
  const kit=photoKits.get(model.fp.body),out=new T.Group();if(!kit)return out;
  if(slot==='water'){
@@ -59,7 +68,7 @@ export function swapPart(root,slot,look,other){
   const copy=new T.Group();copy.add(c);copy.applyMatrix4(new T.Matrix4().multiplyMatrices(inv,source===kit.stock.engine?kit.body.matrixWorld:source.matrixWorld));group.add(copy);hidden.push([source,source.visible]);
  }
  const temporary=[];
- if(slot==='engine'){group.clear();const e=createPitEngine(look?(look.no||({v10:1,v8:2,turbo:3}[look.garage])||1):0),[x,y,z,k]=enginePosition(kit.style);e.position.set(x,y,z);e.scale.setScalar(k);group.add(e);e.traverse(o=>{if(o.isMesh)temporary.push([o.geometry,o.material]);});}
+ if(slot==='engine'){group.clear();const e=createPitEngine(look?(look.no||({v10:1,v8:2,turbo:3}[look.garage])||1):0),[x,y,z,k]=partEnginePosition(kit.style);e.position.set(x,y,z);e.scale.setScalar(k);group.add(e);e.traverse(o=>{if(o.isMesh)temporary.push([o.geometry,o.material]);});}
  restorePose();
  // Workshop copies must retain the baked PBR shader as well as vertex attributes.
  const copyMaterial=m=>{const c=m.clone();c.onBeforeCompile=m.onBeforeCompile;c.customProgramCacheKey=m.customProgramCacheKey;return c;};
@@ -174,7 +183,8 @@ export async function warmLevelShaders(renderer,scene,camera){
  let sample;
  const target=new T.WebGLRenderTarget(32,32);
  const compile=async()=>{
-  if(renderer.compileAsync)await renderer.compileAsync(scene,camera);else renderer.compile(scene,camera);
+  // 차나 부품을 바꿀 때 화면의 재질은 바로 폐기될 수 있어요. 조명은 차고에서 가져오고 본보기 재질만 준비합니다.
+  if(renderer.compileAsync)await renderer.compileAsync(g,camera,scene);else renderer.compile(g,camera,scene);
   // GPU 드라이버의 첫 실제 그리기 준비도 작은 숨은 버퍼에서 끝낸다.
   const prev=renderer.getRenderTarget(),vp=renderer.getViewport(new T.Vector4()),sc=renderer.getScissor(new T.Vector4()),test=renderer.getScissorTest();
   try{renderer.setRenderTarget(target);renderer.setViewport(0,0,32,32);renderer.setScissorTest(false);renderer.render(scene,camera);}finally{renderer.setRenderTarget(prev);renderer.setViewport(vp);renderer.setScissor(sc);renderer.setScissorTest(test);}
@@ -253,7 +263,13 @@ export function createParts3d({body,spoiler,fWing,hull,wheels,A,M,drs,normalBoun
   roadster:[[-.4,.33,-2.31,.055],[.735,.36,-.782,.055]],truck:[[-.6,A.motor[1]-.04,-2.66,.065],[.6,A.motor[1]-.04,-2.66,.065]],
   van:[[.5,.26,-2.15,.05]],wedge:[[-.4,.4,-2.47,.085],[.4,.4,-2.47,.085]],
   kart:[[.31,.44,-1.30,.045]],buggy:[[-.335,1.27,-2.19,.05],[.335,1.27,-2.19,.05]],
-  rocket:[[-.54,1.02,-1.56,.06],[.54,1.02,-1.56,.06]],ev:[[0,.4,-2.80,.08]]};
+  rocket:[[-.54,1.02,-1.56,.06],[.54,1.02,-1.56,.06]],ev:[[0,.4,-2.80,.08]],
+  longtail: [[-0.44,0.41,-3.01,0.071],[0.44,0.41,-3.01,0.071]],
+  trident: [[-0.26,0.37,-2.46,0.053],[0.26,0.37,-2.46,0.053]],
+  crossback: [[0,0.402,-2.155,0.087]],
+  targa: [[-0.52,0.36,-2.48,0.062],[0.52,0.36,-2.48,0.062]],
+  trail: [[0.43,0.5,-1.93,0.065]],
+  notch: [[-0.435,0.375,-2.385,0.049]]};
  const ports=exhausts[style]||exhausts.f1;
  const rearZ=-normalBounds.back+.06,rearY=Math.max(.22,Math.min(...A.wheels.map(w=>w[3]))*.75);
  mounts.engine={width:Math.max(.2,...ports.map(p=>Math.abs(p[0])*2+.2)),y:ports[0][1],z:ports[0][2]};
@@ -316,7 +332,7 @@ export function createParts3d({body,spoiler,fWing,hull,wheels,A,M,drs,normalBoun
   // 배기 끝만 교체한다. 차체 안으로 이어지는 짧은 목을 둬 공중에 매달리지 않게.
   if(parts.engine){
    hideEngine(true);const e=parts.engine,n=e.no||1,g=group(body,'engine');engine=g;
-   const block=createPitEngine(n),[ex,ey,ez,ek]=enginePosition(style);block.position.set(ex,ey,ez);block.scale.setScalar(ek);g.add(block);
+   const block=createPitEngine(n),[ex,ey,ez,ek]=partEnginePosition(style);block.position.set(ex,ey,ez);block.scale.setScalar(ek);g.add(block);
    const metal=mat(e.exhaustColor||'#c3cbd7',{metal:.88,rough:.24}),tip=mat(n===3?'#c6995c':n===1?'#8076bd':'#aab1bb',{metal:.86,rough:.24}),dark=mat('#151b21',{metal:.25,rough:.6});
    // 터보 한 구는 원래 구멍 무리의 중심. 좌우로 멀리 떨어진 구멍은 각각 한 구로 유지.
    for(const [x,y,z,r0]of ports){const r=Math.max(.048,r0),raised=style==='buggy'||style==='rocket',len=style==='kart'?.16:raised?.22:.24;

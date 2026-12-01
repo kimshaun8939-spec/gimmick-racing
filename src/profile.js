@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // 드라이버 프로필: 경험치(XP)·레벨·티어 (2026-11-10, 카트 게임 분석 → "계속 하고 싶게 만드는 성장")
 //   아무것도 잠그지 않음 (차·맵은 처음부터 다 열려 있음). 달릴수록 레벨과 티어 이름만 올라감
 //   (2026-11-12 사용자 요청: 예전 이름 '라이선스' → '티어'. '라이선스'는 드라이빙 아카데미 시험(academy.js)에 씀)
@@ -30,13 +31,13 @@ function combined(p) {
   return { ...p, xp: p.xp + o.xp, races: p.races + o.races, wins: p.wins + o.wins, podiums: p.podiums + o.podiums, local: p.xp, devices: o.devices };
 }
 const TIERS = [
-  { lv: 1, title: '루키 티어', icon: '🔰', color: '#8fd3ff' },
-  { lv: 3, title: '브론즈 티어', icon: '🥉', color: '#d9935a' },
-  { lv: 6, title: '실버 티어', icon: '🥈', color: '#cfd8e3' },
-  { lv: 10, title: '골드 티어', icon: '🥇', color: '#ffd24a' },
-  { lv: 15, title: '플래티넘 티어', icon: '💠', color: '#7ef0e0' },
-  { lv: 20, title: '다이아 티어', icon: '💎', color: '#9db4ff' },
-  { lv: 30, title: '레전드 티어', icon: '👑', color: '#ff8ad8' },
+  { lv: 1, title: t("tier_rookie"), icon: '🔰', color: '#8fd3ff' },
+  { lv: 3, title: t("tier_bronze"), icon: '🥉', color: '#d9935a' },
+  { lv: 6, title: t("tier_silver"), icon: '🥈', color: '#cfd8e3' },
+  { lv: 10, title: t("tier_gold"), icon: '🥇', color: '#ffd24a' },
+  { lv: 15, title: t("tier_platinum"), icon: '💠', color: '#7ef0e0' },
+  { lv: 20, title: t("tier_diamond"), icon: '💎', color: '#9db4ff' },
+  { lv: 30, title: t("tier_legend"), icon: '👑', color: '#ff8ad8' },
 ];
 const needFor = (lv) => 200 + (lv - 1) * 80; // 이 레벨에서 다음 레벨까지 필요한 XP
 
@@ -158,7 +159,7 @@ function pill(r) {
   const a = r.after;
   el.innerHTML =
     `<span style="color:#7dffb0">+${r.gained} XP</span> · <span style="color:${a.color}">${a.icon} Lv.${a.level} ${a.title}</span>` +
-    (r.tierUp ? ' · <span style="color:#ffd24a">새 티어!</span>' : r.levelUp ? ' · <span style="color:#ffd24a">레벨 업!</span>' : '') +
+    (r.tierUp ? ` · <span style="color:#ffd24a">${t("new_tier")}</span>` : r.levelUp ? ` · <span style="color:#ffd24a">${t("level_up")}</span>` : '') +
     `<span style="display:block;margin-top:6px;height:5px;border-radius:3px;background:rgba(255,255,255,.15);overflow:hidden">` +
     `<span style="display:block;height:100%;width:${Math.round(a.pct * 100)}%;background:${a.color}"></span></span>`;
   requestAnimationFrame(() => {

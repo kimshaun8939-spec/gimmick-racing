@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // 차 능력치 계산 (2026-11-15, 부품 조립 1차 ①): 조립 전/후 100점 능력치·예상 수치 (조립 화면 막대의 +/−)
 //   계산은 홈 차 고르기의 cars.json stats(score100·metrics)를 만든 .debug/night-ui-stats.mjs와 같은 식
 //   → 순정 차는 cars.json 값과 똑같이 나옴 (.debug/parts_test.mjs가 확인)
@@ -9,26 +10,26 @@ import { applyBuild } from './parts.js';
 
 /** 능력치 7개 [키, 이름, 단위 설명] (드리프트는 2026-11-15에 없앰) — 홈 차 고르기 막대와 같은 키 */
 export const STAT_KEYS = [
-  ['speed', '최고 속도'],
-  ['accel', '가속'],
-  ['handling', '핸들링'],
-  ['grip', '접지력'],
-  ['brake', '제동'],
-  ['offroad', '험한 길'],
-  ['boat', '배'],
+  ['speed', t("top_speed")],
+  ['accel', t("acceleration")],
+  ['handling', t("handling")],
+  ['grip', t("grip")],
+  ['brake', t("braking")],
+  ['offroad', t("off_road")],
+  ['boat', t("ship")],
 ];
 /** 예상 수치 [키, 이름, 단위, 클수록 좋음?] */
 export const METRIC_KEYS = [
-  ['topKmh', '최고 속도', 'km/h', true],
-  ['zero100Sec', '0→100', '초', false],
-  ['zero150Sec', '0→150', '초', false],
-  ['lateral150', '150 km/h 코너 힘', 'm/s²', true],
-  ['downforce', '누르는 힘', '', true],
-  ['brake100M', '100→0 제동 거리', 'm', false],
-  ['offroadKeep', '잔디 속도 유지', '%', true],
-  ['boatKmh', '배 최고 속도', 'km/h', true],
-  ['shiftSec', '변속 시간', '초', false],
-  ['turboLag', '터보 늦음', '초', false],
+  ['topKmh', t("top_speed"), 'km/h', true],
+  ['zero100Sec', '0→100', t("s"), false],
+  ['zero150Sec', '0→150', t("s"), false],
+  ['lateral150', t("150_km_h_corner_force"), 'm/s²', true],
+  ['downforce', t("the_power_to_press"), '', true],
+  ['brake100M', t("100_0_braking_distance"), 'm', false],
+  ['offroadKeep', t("maintain_grass_speed"), '%', true],
+  ['boatKmh', t("ship_s_top_speed"), 'km/h', true],
+  ['shiftSec', t("shifting_time"), t("s"), false],
+  ['turboLag', t("turbo_is_late"), t("s"), false],
 ];
 
 /**

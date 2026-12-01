@@ -1,0 +1,152 @@
+import ko from './i18n/ko.js';
+import en from './i18n/en.js';
+
+const STORAGE_KEY = 'gimmick.lang';
+const dictionaries = { ko, en };
+const locales = { ko: 'ko-KR', en: 'en-US' };
+
+function preferredLanguage() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (Object.hasOwn(dictionaries, saved)) return saved;
+  } catch {}
+  const browserLanguage = globalThis.navigator?.language;
+  return browserLanguage && !/^ko(?:-|$)/i.test(browserLanguage) ? 'en' : 'ko';
+}
+
+let current = preferredLanguage();
+
+try { localStorage.setItem(STORAGE_KEY, current); } catch {}
+
+function applyDocumentLanguage() {
+  if (typeof document !== 'undefined') document.documentElement.lang = current;
+}
+
+applyDocumentLanguage();
+
+export function getLanguage() {
+  return current;
+}
+
+export function setLanguage(language) {
+  if (!Object.hasOwn(dictionaries, language) || language === current) return false;
+  current = language;
+  try { localStorage.setItem(STORAGE_KEY, language); } catch {}
+  applyDocumentLanguage();
+  globalThis.window?.dispatchEvent(new CustomEvent('gimmick:language', { detail: { language } }));
+  return true;
+}
+
+export function t(key, vars) {
+  const dictionary = dictionaries[current];
+  const message = Object.hasOwn(dictionary, key) ? dictionary[key] : Object.hasOwn(ko, key) ? ko[key] : key;
+  if (!vars) return message;
+  return message.replace(/\{([a-zA-Z]\w*)\}/g, (match, name) =>
+    Object.hasOwn(vars, name) ? String(vars[name] ?? '') : match);
+}
+
+export function localized(entry) {
+  if (!entry || current === 'ko' || !entry.en) return entry;
+  return { ...entry, ...entry.en };
+}
+
+// Car names sent to online peers and held in the car configuration stay canonical.
+const carNames = new Map();
+const originalCarNames = new Map();
+export function registerCarNames(cars) {
+  for (const car of cars || []) {
+    if (car.en?.name) {
+      carNames.set(car.name, car.en.name);
+      originalCarNames.set(car.en.name, car.name);
+    }
+  }
+}
+
+export function displayCarName(name) {
+  return current === 'en' ? carNames.get(name) ?? name : name;
+}
+
+export function canonicalCarName(name) {
+  return originalCarNames.get(name) ?? name;
+}
+
+const mapNames = new Map();
+export function registerMapNames(maps) {
+  for (const map of maps) {
+    if (map.en?.title) mapNames.set(map.id, map.en.title);
+  }
+}
+
+// Ledger entries from older saves contain display labels and track IDs.
+let sourceLabels;
+export function displayRewardReason(reason) {
+  if (current === 'ko' || !reason) return reason;
+  const legacy = /^재화 개편: 피트 코인 (.*) → 0$/.exec(reason);
+  if (legacy) return t('wallet_legacy_conversion', { count: legacy[1] });
+  if (!sourceLabels) {
+    sourceLabels = new Map(Object.entries(ko).filter(([, value]) => !value.includes('{')).map(([key, value]) => [value, key]));
+  }
+  return reason.split(' · ').map(label => {
+    const rank = /^(\d+)위$/.exec(label);
+    if (rank) return '#' + rank[1];
+    const level = /^레벨 업 (Lv[. ].*)$/.exec(label);
+    if (level) return t('level_up') + ' ' + level[1];
+    const key = sourceLabels.get(label);
+    return mapNames.get(label) ?? carNames.get(label) ?? (key ? t(key) : label);
+  }).join(' · ');
+}
+
+// These fixed labels are displayed by the HUD or loader and supplied by main.js.
+const displayKeys = new Map([
+  'loading_stage_home', 'loading_stage_content', 'loading_stage_road',
+  'loading_stage_scenery', 'loading_stage_grid', 'loading_stage_finish',
+  'intro_skip', 'intro_first_transform', 'intro_first_glacier', 'stock',
+  'easy', 'normal', 'hard', 'master', 'race_vs_ai', 'power_up_race_2',
+].map(key => [ko[key], key]));
+displayKeys.set('중간', 'normal');
+
+export function displayMessage(message) {
+  if (current === 'ko') return message;
+  const key = displayKeys.get(message);
+  return key ? t(key) : message;
+}
+
+export function formatGridSubtitle(subtitle) {
+  if (current === 'ko') return subtitle;
+  const championship = /^🏆 챔피언십 (\d+\/\d+) 경기 · 봇 (.*)$/.exec(subtitle);
+  if (championship) return t('intro_championship', {
+    round: championship[1], level: displayMessage(championship[2]),
+  });
+  const race = /^(.*) · (\d+)대 · (.*) · (\d+)바퀴$/.exec(subtitle);
+  if (!race) return subtitle;
+  return t('intro_race', {
+    mode: displayMessage(race[1]), cars: race[2], level: displayMessage(race[3]), laps: race[4],
+  });
+}
+
+const numberFormatters = new Map();
+export function formatNumber(value, options) {
+  const locale = locales[current];
+  const key = locale + JSON.stringify(options);
+  if (!numberFormatters.has(key)) numberFormatters.set(key, new Intl.NumberFormat(locale, options));
+  return numberFormatters.get(key).format(value);
+}
+
+// Race times use minutes, seconds and three decimal places in both languages.
+export function formatTime(seconds) {
+  if (seconds == null || !Number.isFinite(seconds)) return '--:--.---';
+  const milliseconds = Math.round(seconds * 1000);
+  const minutes = Math.floor(milliseconds / 60000);
+  const remainder = milliseconds % 60000;
+  const wholeSeconds = String(Math.floor(remainder / 1000)).padStart(2, '0');
+  return `${minutes}:${wholeSeconds}.${String(remainder % 1000).padStart(3, '0')}`;
+}
+
+export function translateDocument(root = document) {
+  for (const element of root.querySelectorAll('[data-i18n]')) {
+    element.textContent = t(element.dataset.i18n);
+  }
+  for (const element of root.querySelectorAll('[data-i18n-title]')) {
+    element.title = t(element.dataset.i18nTitle);
+  }
+}

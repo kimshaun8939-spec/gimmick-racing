@@ -1,5 +1,6 @@
+﻿import { t as translateText, formatNumber } from './i18n.js';
 import { medalHtml } from './medals.js';
-﻿// 홈 화면: 주소에 ?map= 이 없으면 게임 대신 이 화면이 뜸
+// 홈 화면: 주소에 ?map= 이 없으면 게임 대신 이 화면이 뜸
 //   메인 메뉴(레이스 시작 / 차 고르기 / 맵 고르기 / 기록 / 설정 / 조작법)
 //   차 고르기: 직접 돌려 보는 3D 차 미리보기(작은 Three.js 장면) + 성능 막대 + 변신 미리보기
 //   맵 고르기: 코스 모양 그림 카드 (길이·바퀴 수·특징·내 최고 기록)
@@ -11,6 +12,7 @@ import { medalHtml } from './medals.js';
 //   키보드(화살표·Enter·Esc)와 마우스 모두 됨
 import * as THREE from 'three';
 import { settings, SETTING_DEFS, createSettingsPanel, createControlsPage, spatialMove, uiSound, confirmDialog, dialogOpen } from './settings.js';
+import { bindInstallButton } from './pwa.js';
 import { loadMaps, loadRoster, loadCarClasses, getLast, setLast, raceUrl, tutorialUrl, RACE_MODES, sampleOutline, outlineLength, drawTrackThumb } from './gameData.js';
 import { records, fmtTime } from './records.js';
 import { recKey } from './mapVer.js'; // 코스 버전 (mapver): 구간 기록 칸 = 'glacier@2' (records·online·ghost는 안에서 바꿈)
@@ -44,13 +46,13 @@ import { enterView, enterList, shareView, finishViewTransition, tabDirection, re
 
 export const VERSION = 'v0.9 · 2026.11';
 /** 운전 도움을 켜고 낸 기록 표시 */
-const ASSIST_TAG = '<span class="h-assist" title="운전 도움을 켜고 낸 기록">🛟 도움</span>';
+const ASSIST_TAG = `<span class="h-assist" title="${translateText("set_with_driving_assists_on")}">${translateText("assists")}</span>`;
 const mapArt = id => new URL(`./art/maps/${encodeURIComponent(id)}.webp`, import.meta.url).href;
-const STAT_NAMES = [['speed', '최고 속도'], ['accel', '가속'], ['handling', '핸들링'], ['grip', '접지력'], ['brake', '브레이크'], ['offroad', '험한 길'], ['boat', '배 성능']]; // 부스터는 꺼 둠 (car.json booster.enabled)
+const STAT_NAMES = [['speed', translateText("top_speed")], ['accel', translateText("acceleration")], ['handling', translateText("handling")], ['grip', translateText("grip")], ['brake', translateText("brake")], ['offroad', translateText("off_road")], ['boat', translateText("boat_performance")]]; // 부스터는 꺼 둠 (car.json booster.enabled)
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 /** 차 특기 (cars.json stats의 숨은 값) → 정보 칸 아래 작은 딱지 */
-const PERKS = [['offroad', 3, '잔디에 강해요'], ['boat', 3, '배가 빨라요'], ['fly', 3, '비행을 잘해요']];
+const PERKS = [['offroad', 3, translateText("i_m_strong_on_grass")], ['boat', 3, translateText("i_m_hungry")], ['fly', 3, translateText("i_m_good_at_flying")]];
 /** 'LE MANS PROTO · 접지력' → ['LE MANS PROTO', '접지력'] */
 const splitTag = (tag) => {
   const [en, ...ko] = String(tag || '').split('·');
@@ -66,9 +68,9 @@ export async function runHome() {
   try {
     cars = await roster.listCars();
   } catch (e) {
-    console.warn('차 목록 불러오기 실패', e);
+    console.warn(translateText("failed_to_load_tea_list"), e);
   }
-  if (!cars.length) cars = [{ id: 'f1', name: '블레이즈', tag: '경주 머신 · 균형형', desc: '', stats: {}, look: '#e8463a' }];
+  if (!cars.length) cars = [{ id: 'f1', name: translateText("blaze"), tag: translateText("race_car_all_rounder"), desc: '', stats: {}, look: '#e8463a' }];
   // 차 등급: listCars()가 class를 주면 그것, 아니면 cars.json에서 직접
   const classes = carClasses.classes;
   for (const c of cars) c.class = c.class || carClasses.classOf[c.id] || null;
@@ -158,17 +160,17 @@ export async function runHome() {
   home.innerHTML = `
     <div class="m3-backdrop" aria-hidden="true"></div><div class="h-glow"></div><div class="h-floor"></div><div class="h-streaks"></div>
     <div class="h-top">
-      <div class="h-logo"><div class="mark"><span>🏁</span></div><div><div class="name">트랜스폼 <em>레이서</em></div><div class="sub">TRANSFORM RACER</div></div></div>
+      <div class="h-logo"><div class="mark"><span>🏁</span></div><div><div class="name">${translateText("transform")} <em>${translateText("racer")}</em></div><div class="sub">TRANSFORM RACER</div></div></div>
       <div class="h-icons">
-        <button class="mt-wallet-btn" data-act="metaShop" data-gate="shop" data-coach="home.wallet" data-nav title="조각 3종 · 상점" aria-label="내 조각 · 상점 열기"><span class="hw-chips">${CURRENCY_IDS.map((k) => `<span class="hw-c hw-${k}" style="--wc:${CURRENCIES[k].color}" title="${CURRENCIES[k].name} · ${CURRENCIES[k].use || ''}"><i>${CURRENCIES[k].icon}</i><b data-wallet="${k}">0</b></span>`).join('')}</span></button>
-        <button class="gm-btn hx-driver h-name" data-act="name" data-nav title="이름 바꾸기 (레이스·순위표에 보여요)">
+        <button class="mt-wallet-btn" data-act="metaShop" data-gate="shop" data-coach="home.wallet" data-nav title="${translateText("shards_shop")}" aria-label="${translateText("your_shards_open_shop")}"><span class="hw-chips">${CURRENCY_IDS.map((k) => `<span class="hw-c hw-${k}" style="--wc:${CURRENCIES[k].color}" title="${CURRENCIES[k].name} · ${CURRENCIES[k].use || ''}"><i>${CURRENCIES[k].icon}</i><b data-wallet="${k}">0</b></span>`).join('')}</span></button>
+        <button class="gm-btn hx-driver h-name" data-act="name" data-nav title="${translateText("change_the_name_shown_on_the")}">
           <span class="hx-lic"></span><span class="hx-aclic"></span>
           <span class="hx-dinfo"><b class="nm"></b><small class="lv"></small><span class="hx-xp"><i></i></span><small class="st"></small></span>
         </button>
         <div class="hx-util">
-          <button class="gm-btn hx-ico" data-go="settings" data-nav title="설정" aria-label="설정">⚙️</button>
-          <button class="gm-btn hx-ico" data-go="controls" data-nav title="조작법" aria-label="조작법">🎮</button>
-          <button class="gm-btn hx-ico" data-act="mute" data-nav title="소리 켜기/끄기" aria-label="소리 켜기/끄기">🔊</button>
+          <button class="gm-btn hx-ico" data-go="settings" data-nav title="${translateText("settings")}" aria-label="${translateText("settings")}">⚙️</button>
+          <button class="gm-btn hx-ico" data-go="controls" data-nav title="${translateText("controls")}" aria-label="${translateText("controls")}">🎮</button>
+          <button class="gm-btn hx-ico" data-act="mute" data-nav title="${translateText("turning_on_off_the_sound")}" aria-label="${translateText("turning_on_off_the_sound")}">🔊</button>
         </div>
       </div>
     </div>
@@ -182,7 +184,7 @@ export async function runHome() {
     <div class="h-view" data-view="season"></div>
     <div class="h-view" data-view="academy"></div>
     <div class="h-view" data-view="meta"></div>
-    <div class="h-foot"><span>${VERSION} · 트랜스폼 레이서</span><span class="gm-hint"><span><kbd>↑↓←→</kbd> 고르기</span><span><kbd>Enter</kbd> 확인</span><span><kbd>Esc</kbd> 뒤로</span><span class="ct-foothint"><kbd>[</kbd><kbd>]</kbd> 정보 탭</span><span class="padhint" hidden>🎮 <kbd class="pad pf pf0">A</kbd> 확인 <kbd class="pad pf pf1">B</kbd> 뒤로</span></span></div>
+    <div class="h-foot"><span>${translateText("transform_racer", { v1: VERSION })}</span><span class="gm-hint"><span><kbd>↑↓←→</kbd> ${translateText("choose")}</span><span><kbd>Enter</kbd> ${translateText("confirmation")}</span><span><kbd>Esc</kbd> ${translateText("back")}</span><span class="ct-foothint"><kbd>[</kbd><kbd>]</kbd> ${translateText("information_tab")}</span><span class="padhint" hidden>🎮 <kbd class="pad pf pf0">A</kbd> ${translateText("confirmation")} <kbd class="pad pf pf1">B</kbd> ${translateText("back")}</span></span></div>
     <div class="h-launch"><div class="ld" id="hLaunch"></div></div>
     <div class="h-toast" id="hToast"></div>`;
   document.body.appendChild(home);
@@ -227,14 +229,14 @@ export async function runHome() {
   views.main.innerHTML = `
     <div class="h-main hx hm-menu">
       <div class="hx-tagline m3-heading"><small class="m3-class"></small><h1></h1><p></p></div>
-      <button class="fg-chip" data-act="coachChip" data-coach="home.coachChip" data-nav hidden><i>🎓</i><span>새 안내</span></button>
+      <button class="fg-chip" data-act="coachChip" data-coach="home.coachChip" data-nav hidden><i>🎓</i><span>${translateText("new_guides")}</span></button>
       <button class="gm-btn primary h-start hx-hero" data-act="start" data-coach="home.play" data-nav>
         <span class="hx-thumb"><img alt="" draggable="false" hidden><span class="ph">🏎️</span></span>
-        <span class="hx-htxt"><span class="big">플레이</span><span class="sel"></span>
+        <span class="hx-htxt"><span class="big">${translateText("play")}</span><span class="sel"></span>
           <span class="hx-chips"><i data-c="map"></i><i data-c="car"></i><i data-c="mode"></i></span></span>
         <span class="go">▶</span>
       </button>
-<div class="h-menu hx-grid hm-list"><button class="gm-btn h-item hx-tile hm-garage" data-act="garage" data-gate="garage" data-coach="home.garage" data-nav><span class="ic">🚗</span><span class="t"><b>차고</b><small>차 구경 · 조립 · 꾸미기</small></span></button><button class="gm-btn h-item hx-tile hm-rewards" data-go="meta" data-gate="goals" data-coach="home.goals" data-nav><span class="ic">✦</span><span class="t"><b>업적과 목표</b><small>나의 드라이버 여정</small></span></button><button class="gm-btn h-item hx-tile hm-shop" data-act="metaShop" data-gate="shop" data-coach="home.shop" data-nav><span class="ic">⬡</span><span class="t"><b>상점</b><small>차 · 부품 · 꾸미기</small></span></button><button class="gm-btn h-item hx-tile " data-go="academy" data-coach="home.academy" data-nav><span class="ic">🎓</span><span class="t"><b>아카데미</b><small>튜토리얼 · 코너 연습 · 라이선스</small></span></button><button class="gm-btn h-item hx-tile " data-go="records" data-gate="records" data-coach="home.records" data-nav><span class="ic">🏆</span><span class="t"><b>기록과 순위</b><small>내 최고 기록 · 세계 순위</small></span></button><button class="gm-btn h-item hx-tile " data-act="multi" data-gate="online" data-coach="home.online" data-nav><span class="ic">🌐</span><span class="t"><b>온라인</b><small>방 코드로 친구와 함께</small></span></button></div>
+<div class="h-menu hx-grid hm-list"><button class="gm-btn h-item hx-tile hm-garage" data-act="garage" data-gate="garage" data-coach="home.garage" data-nav><span class="ic">🚗</span><span class="t"><b>${translateText("garage")}</b><small>${translateText("browse_build_and_customize")}</small></span></button><button class="gm-btn h-item hx-tile hm-rewards" data-go="meta" data-gate="goals" data-coach="home.goals" data-nav><span class="ic">✦</span><span class="t"><b>${translateText("achievements_goals")}</b><small>${translateText("your_racing_progress")}</small></span></button><button class="gm-btn h-item hx-tile hm-shop" data-act="metaShop" data-gate="shop" data-coach="home.shop" data-nav><span class="ic">⬡</span><span class="t"><b>${translateText("shop")}</b><small>${translateText("cars_parts_and_liveries")}</small></span></button><button class="gm-btn h-item hx-tile " data-go="academy" data-coach="home.academy" data-nav><span class="ic">🎓</span><span class="t"><b>${translateText("academy")}</b><small>${translateText("tutorials_corner_practice_and_licenses")}</small></span></button><button class="gm-btn h-item hx-tile " data-go="records" data-gate="records" data-coach="home.records" data-nav><span class="ic">🏆</span><span class="t"><b>${translateText("records_rankings")}</b><small>${translateText("personal_bests_and_global_rankings")}</small></span></button><button class="gm-btn h-item hx-tile " data-act="multi" data-gate="online" data-coach="home.online" data-nav><span class="ic">🌐</span><span class="t"><b>${translateText("online")}</b><small>${translateText("race_friends_with_a_room_code")}</small></span></button></div>
     </div>
     <div class="h-cartag"><div class="tg"></div><div class="n"></div></div>`;
 
@@ -242,23 +244,23 @@ export async function runHome() {
   // 정보 칸 탭 (cartabs 2026-11-15). 부품 조립이 생기면 여기에 { id: 'parts', icon: '🔧', label: '조립' }을
   // 'custom' 앞에 넣고 아래 .ct-body에 같은 id의 <section class="ct-pane" data-pane="parts">를 두면 됨 (탭 4개도 한 줄)
   const CAR_TAB_DEFS = [
-    { id: 'info', icon: '📝', label: '소개' },
-    { id: 'stats', icon: '📊', label: '성능' },
-    { id: 'parts', icon: '🔧', label: '조립' },
-    { id: 'custom', icon: '🎨', label: '커스텀' },
+    { id: 'info', icon: '📝', label: translateText("introduction") },
+    { id: 'stats', icon: '📊', label: translateText("performance") },
+    { id: 'parts', icon: '🔧', label: translateText("build") },
+    { id: 'custom', icon: '🎨', label: translateText("customize") },
   ];
   views.car.innerHTML = `
     <div class="h-car g2-list">
-      <div class="h-panel h-carlist"><div class="h-title"><span class="p3-eyebrow">READY TO RACE</span>나의 차고 · <span class="cnt">${cars.length}대</span>${useClasses ? '<span class="h-qe"><kbd>Q</kbd><kbd>E</kbd> 등급</span>' : ''}</div><button class="gm-btn hm-catalog-home" data-go="main" data-nav hidden>‹ 홈으로</button><div class="h-classtabs"></div>
-        <div class="cx-tools"><label class="cx-find"><input type="search" spellcheck="false" autocomplete="off" placeholder="차 이름 찾기" aria-label="차 이름 찾기"></label>
-          <select class="cx-sort" aria-label="정렬"><option value="class">등급별</option><option value="speed">최고 속도 순</option><option value="accel">가속 순</option><option value="handling">핸들링 순</option><option value="grip">접지력 순</option><option value="name">이름 순</option><option value="unlock">해금 레벨 순</option></select>
-          <button class="cx-btn cx-dense" type="button" title="작게 보기 / 크게 보기">▦</button></div>
-        <div class="list"></div><footer class="p3-catalogbar"><span>선택은 다음 화면에서도 바꿀 수 있어요</span><button class="gm-btn primary" data-act="carDetail" data-nav>선택한 차 상세 보기 ›</button></footer></div>
-      <div class="h-carstage"><div class="g2-stagebar"><button class="gm-btn" data-act="carList" data-nav>‹ 차 목록</button><button class="gm-btn" data-act="carCompare" data-coach="garage.compareDetail" data-nav>⚖ 비교</button><button class="gm-btn" data-act="carFront" data-nav>정면으로</button></div>
-        <div class="h-drag">↔ 끌어서 돌려 보기</div>
+      <div class="h-panel h-carlist"><div class="h-title"><span class="p3-eyebrow">READY TO RACE</span>${translateText("my_garage")} <span class="cnt">${translateText("cars", { v0: cars.length })}</span>${useClasses ? `<span class="h-qe"><kbd>Q</kbd><kbd>E</kbd> ${translateText("rating")}</span>` : ''}</div><button class="gm-btn hm-catalog-home" data-go="main" data-nav hidden>${translateText("home")}</button><div class="h-classtabs"></div>
+        <div class="cx-tools"><label class="cx-find"><input type="search" spellcheck="false" autocomplete="off" placeholder="${translateText("find_the_name_of_the_car")}" aria-label="${translateText("find_the_name_of_the_car")}"></label>
+          <select class="cx-sort" aria-label="${translateText("array")}"><option value="class">${translateText("classification")}</option><option value="speed">${translateText("in_order_of_top_speed")}</option><option value="accel">${translateText("acceleration_net")}</option><option value="handling">${translateText("handling_in_order")}</option><option value="grip">${translateText("in_order_of_traction")}</option><option value="name">${translateText("name_in_order")}</option><option value="unlock">${translateText("in_order_of_unlock_level")}</option></select>
+          <button class="cx-btn cx-dense" type="button" title="${translateText("small_view_larger_view")}">▦</button></div>
+        <div class="list"></div><footer class="p3-catalogbar"><span>${translateText("you_can_change_the_selection_on")}</span><button class="gm-btn primary" data-act="carDetail" data-nav>${translateText("view_details_of_your_selected_tea")}</button></footer></div>
+      <div class="h-carstage"><div class="g2-stagebar"><button class="gm-btn" data-act="carList" data-nav>${translateText("car_list")}</button><button class="gm-btn" data-act="carCompare" data-coach="garage.compareDetail" data-nav>${translateText("compare")}</button><button class="gm-btn" data-act="carFront" data-nav>${translateText("straight_ahead")}</button></div>
+        <div class="h-drag">${translateText("drag_and_turn")}</div>
         
-        <div class="gm-seg" id="hForms" title="자동 변신 모습 미리 보기">
-          <button data-mode="normal" class="on">🚗 일반</button><button data-mode="accel">🔥 가속</button><button data-mode="boat">🚤 배</button><button data-mode="fly">✈️ 비행</button>
+        <div class="gm-seg" id="hForms" title="${translateText("preview_the_automatic_transformation")}">
+          <button data-mode="normal" class="on">${translateText("drive")}</button><button data-mode="accel">${translateText("speed")}</button><button data-mode="boat">${translateText("boat")}</button><button data-mode="fly">${translateText("flight")}</button>
         </div>
         
       </div>
@@ -268,7 +270,7 @@ export async function runHome() {
           <div class="ihead"><div class="h-classchip"></div><div class="tg"></div><span class="num"></span></div>
           <h2></h2>
         </div>
-        <div class="ct-tabs" role="tablist" aria-label="차 정보" title="키보드 [ ] · 패드 LT / RT 로도 바꿀 수 있어요">
+        <div class="ct-tabs" role="tablist" aria-label="${translateText("tea_information")}" title="${translateText("keyboard_pads_can_also_be_changed")}">
           ${CAR_TAB_DEFS.map((t) => `<button type="button" role="tab" class="ct-tab ct-${t.id}" data-ct="${t.id}" data-coach="garage.tab.${t.id}"${t.id === 'parts' ? ' data-gate="parts"' : ''} id="ctTab-${t.id}" aria-controls="ctPane-${t.id}" data-nav><span>${t.label}</span><b class="ct-badge"></b></button>`).join('')}
         </div>
         <div class="ct-body">
@@ -278,26 +280,26 @@ export async function runHome() {
             <div class="h-perks"></div>
             <div class="ct-classnote"></div>
             <div class="ct-jump">
-              <button type="button" class="gm-btn ct-jumpbtn" data-ctgo="stats" data-nav><span><b>성능 보기</b><small class="ct-jstats"></small></span><em>›</em></button>
-              <button type="button" class="gm-btn ct-jumpbtn" data-ctgo="custom" data-nav><span><b>꾸미기</b><small class="ct-jcustom"></small></span><em>›</em></button>
+              <button type="button" class="gm-btn ct-jumpbtn" data-ctgo="stats" data-nav><span><b>${translateText("view_performance")}</b><small class="ct-jstats"></small></span><em>›</em></button>
+              <button type="button" class="gm-btn ct-jumpbtn" data-ctgo="custom" data-nav><span><b>${translateText("customize_2")}</b><small class="ct-jcustom"></small></span><em>›</em></button>
             </div>
             <div class="gx-nextline"></div>
           </section>
           <section class="ct-pane" data-pane="stats" id="ctPane-stats" role="tabpanel" aria-labelledby="ctTab-stats" hidden>
             <div class="ct-statbox">
-              <div class="ns-heading"><b>퍼포먼스 <small>100점 기준</small></b><button class="gm-btn small ns-compare" type="button" data-nav>⚖ 비교하기</button></div>
+              <div class="ns-heading"><b>${translateText("performance_2")} <small>${translateText("based_on_100_points")}</small></b><button class="gm-btn small ns-compare" type="button" data-nav>${translateText("compare_2")}</button></div>
               <div class="h-stats"></div>
-              <details class="ns-method"><summary>평지 예상 성능 · 점수는 어떻게 정했나요?</summary><p>21대의 실제 설정을 같은 조건으로 계산한 상대 점수예요. 숫자가 클수록 해당 성능이 좋아요. 최고 속도·0→100·제동 거리는 평지 계산 예상치이며 실제 주행 기록과 달라요. 가속 변신을 포함하며 부스터·견인은 제외해요.</p><p>핸들링은 조향·키 입력·회전 반응, 접지력은 150 km/h에서 버티는 힘과 차를 누르는 힘, 험한 길은 잔디 속도·접지 유지율, 배는 추진력·물 저항을 반영해요.</p></details>
+              <details class="ns-method"><summary>${translateText("how_did_you_determine_the_expected")}</summary><p>${translateText("this_is_the_relative_score_of")}</p><p>${translateText("steering_key_input_rotation_reaction_traction")}</p></details>
             </div>
           </section>
           <section class="ct-pane" data-pane="parts" id="ctPane-parts" role="tabpanel" aria-labelledby="ctTab-parts" hidden></section>
           <section class="ct-pane" data-pane="custom" id="ctPane-custom" role="tabpanel" aria-labelledby="ctTab-custom" hidden>
             <div class="ct-locknote" hidden></div>
-            <div class="gx-paint" data-coach="garage.paint"><div class="gx-ptitle">색 바꾸기 <small></small></div><div class="gx-swatches"></div></div>
+            <div class="gx-paint" data-coach="garage.paint"><div class="gx-ptitle">${translateText("color_change")} <small></small></div><div class="gx-swatches"></div></div>
             <div class="mt-costume-box" data-coach="garage.costumes"></div><div class="fg-costlock" hidden></div>
           </section>
         </div>
-        <div class="btns"><button class="gm-btn" data-go="mode" data-nav>‹ 레이스 방식</button><button class="gm-btn primary" data-act="pickCar" data-nav>다음: 맵 고르기 ›</button></div>
+        <div class="btns"><button class="gm-btn" data-go="mode" data-nav>${translateText("race_mode")}</button><button class="gm-btn primary" data-act="pickCar" data-nav>${translateText("next_track")}</button></div>
       </div>
     </div>`;
   let carDetail = false;
@@ -307,10 +309,15 @@ export async function runHome() {
       updateGarageDetail(detail, focus);
     };
     if (view !== 'car' || carDetail === detail || coach.running || changingView) return update();
-    const photo = () => carList.querySelector(`[data-car="${id}"] .pic img`);
-    const direction = detail ? 'right' : 'left';
-    const enter = () => enterView(views.car.querySelector(detail ? '.h-carinfo' : '.h-carlist'), direction);
-    shareView(detail ? photo() : preview.canvas, update, detail ? () => preview.canvas : photo, { direction, enter, artwork: 'car' });
+    // 뒤로 갈 때는 3D 화면 캡처를 기다리지 않고 목록과 초점을 먼저 바꿔요.
+    if (!detail) {
+      update();
+      enterView(carListBox, 'left');
+      return;
+    }
+    const photo = carList.querySelector(`[data-car="${id}"] .pic img`);
+    const enter = () => enterView(views.car.querySelector('.h-carinfo'), 'right');
+    shareView(photo, update, () => preview.canvas, { enter, artwork: 'car' });
   }
   function updateGarageDetail(detail, focus) {
     carDetail = detail;
@@ -392,13 +399,13 @@ export async function runHome() {
   // 등급 탭: 전체 + 등급마다 (차가 있는 등급만). 차가 등급 없이 있으면 '기타'
   let classFilter = 'all';
   const classTabs = useClasses
-    ? [{ id: 'all', name: '전체', color: '#ffffff' }, ...classes.filter((k) => cars.some((c) => c.class === k.id)).sort((a,b) => a.id.localeCompare(b.id)), ...(cars.some((c) => !classOfId(c.class)) ? [{ id: '_etc', name: '기타', color: '#95a2bb' }] : [])]
+    ? [{ id: 'all', name: translateText("whole"), color: '#ffffff' }, ...classes.filter((k) => cars.some((c) => c.class === k.id)).sort((a,b) => a.id.localeCompare(b.id)), ...(cars.some((c) => !classOfId(c.class)) ? [{ id: '_etc', name: translateText("others"), color: '#95a2bb' }] : [])]
     : [];
   const inTab = (c, tab) => tab === 'all' || (tab === '_etc' ? !classOfId(c.class) : c.class === tab);
-  const classMeaning = { all: '모든 스타일', C: '입문용', B: '균형 잡힌 성능', A: '최고 속도에 도전' };
+  const classMeaning = { all: translateText("all_styles"), C: translateText("for_introductory"), B: translateText("balanced_performance"), A: translateText("challenge_the_top_speed") };
   if (classTabs.length) {
     tabsEl.innerHTML = classTabs
-      .map((k) => `<button class="h-ctab" data-ctab="${esc(k.id)}" style="--cc:${esc(k.color || '#ffcf3f')}" title="${esc(k.desc || '')}"><span class="nc-copy"><b>${esc(k.id === 'all' ? '전체' : k.name.replace(/^[ABC]\s*/, ''))}</b><em>${esc(classMeaning[k.id] || '다른 스타일')}</em></span><small>${cars.filter((c) => inTab(c, k.id)).length}대</small></button>`)
+      .map((k) => `<button class="h-ctab" data-ctab="${esc(k.id)}" style="--cc:${esc(k.color || '#ffcf3f')}" title="${esc(k.desc || '')}"><span class="nc-copy"><b>${esc(k.id === 'all' ? translateText("whole") : k.name.replace(/^[ABC]\s*/, ''))}</b><em>${esc(classMeaning[k.id] || translateText("different_styles"))}</em></span><small>${translateText("cars_2", { v5: cars.filter((c) => inTab(c, k.id)).length })}</small></button>`)
       .join('');
     tabsEl.insertAdjacentHTML('afterend', '<div class="nm-classhelp" aria-live="polite"></div>');
     tabsEl.addEventListener('click', (e) => {
@@ -506,8 +513,8 @@ export async function runHome() {
         const [en, ko] = splitTag(c.tag);
         const locked = !isOpen(c.id);
         const st = carState(c.id); // 레벨이 됐는데 안 산 차 = ⬡ 가격 딱지, 아직이면 🔒 Lv.n
-        const priceT = st.price.toLocaleString('ko-KR');
-        btn.innerHTML = `<span class="pic">${url ? `<img src="${url}" alt="" draggable="false">` : '<span class="ph"></span>'}${k ? `<i class="cl">${esc(k.name.replace(/^[ABC]\s*/, ''))}</i>` : ''}<span class="chk">✓</span>${locked ? (st.buy ? `<span class="gx-lock gx-buy" title="⬡ ${priceT} 피트 조각으로 살 수 있어요 · 눌러서 보기">⬡ ${priceT}</span>` : `<span class="gx-lock" title="레벨 ${st.level}부터 살 수 있어요 · 눌러서 미리 보기">🔒 Lv.${st.level}</span>`) : '<span class="p3-owned">보유</span>'}</span><span class="nm"><b>${esc(c.name)}</b><small>${esc(locked ? (st.buy ? `⬡ ${priceT} 구매` : `Lv.${st.level}부터`) : ko || en)}</small></span>`;
+        const priceT = formatNumber(st.price);
+        btn.innerHTML = `<span class="pic">${url ? `<img src="${url}" alt="" draggable="false">` : '<span class="ph"></span>'}${k ? `<i class="cl">${esc(k.name.replace(/^[ABC]\s*/, ''))}</i>` : ''}<span class="chk">✓</span>${locked ? (st.buy ? `<span class="gx-lock gx-buy" title="${translateText("can_be_bought_in_pieces_click", { v0: priceT })}">⬡ ${priceT}</span>` : `<span class="gx-lock" title="${translateText("you_can_buy_from_level_click", { v0: st.level })}">🔒 Lv.${st.level}</span>`) : `<span class="p3-owned">${translateText("owned")}</span>`}</span><span class="nm"><b>${esc(c.name)}</b><small>${esc(locked ? (st.buy ? translateText("purchase", { v0: priceT }) : translateText("from_lv", { v0: st.level })) : ko || en)}</small></span>`;
         btn.classList.toggle('gx-locked', locked);
         btn.classList.toggle('sel', c.id === carId);
         btn.addEventListener('click', () => garageDetail(true, true, c.id));
@@ -517,18 +524,18 @@ export async function runHome() {
         tile.className = 'cp-tile';
         const quick = document.createElement('button');
         quick.type = 'button'; quick.className = 'gm-btn cp-quick'; quick.dataset.nav = '';
-        quick.textContent = '⚖'; quick.title = c.name + ' 비교하기'; quick.setAttribute('aria-label', c.name + ' 비교하기');
+        quick.textContent = '⚖'; quick.title = c.name + ` ${translateText("compare_3")}`; quick.setAttribute('aria-label', c.name + ` ${translateText("compare_3")}`);
         quick.addEventListener('click', () => compare.open(c.id));
         tile.append(btn, quick); carList.appendChild(tile);
       }
     }
     markCoachCar();
     const filtered = cx.find || cx.open;
-    views.car.querySelector('.h-title .cnt').textContent = filtered || classFilter !== 'all' ? `${shown} / ${cars.length}대` : `${cars.length}대`;
+    views.car.querySelector('.h-title .cnt').textContent = filtered || classFilter !== 'all' ? translateText("cars_3", { v0: shown, v1: cars.length }) : translateText("cars", { v0: cars.length });
     if (!shown) {
       const e = document.createElement('div');
       e.className = 'cx-empty';
-      e.textContent = cx.find ? `'${cx.find}'에 맞는 차가 없어요` : '이 등급에는 차가 없어요';
+      e.textContent = cx.find ? translateText("there_is_no_car_suitable_for", { v0: cx.find }) : translateText("i_don_t_have_a_car");
       carList.appendChild(e);
     }
     if (view === 'car') scheduleViewThumbs();
@@ -612,7 +619,7 @@ export async function runHome() {
     thumbJob?.cancel();
     thumbScope = scope;
     thumbJob = loadCarThumbs(wanted, { first: carId, onThumb: putThumb, channel:'home' });
-    thumbJob.done.then((st) => window.home && (window.home.thumbStats = st)).catch((e) => console.warn('차 사진', e));
+    thumbJob.done.then((st) => window.home && (window.home.thumbStats = st)).catch((e) => console.warn(translateText("car_image"), e));
   };
   let thumbScrollTimer;
   function scheduleViewThumbs() {
@@ -631,7 +638,7 @@ export async function runHome() {
     const previous = classFilter;
     classFilter = id;
     const help = views.car.querySelector('.nm-classhelp');
-    if (help) help.textContent = (classMeaning[id] || '다른 스타일') + ' · ' + cars.filter(c => inTab(c,id)).length + '대';
+    if (help) help.textContent = (classMeaning[id] || translateText("different_styles")) + ' · ' + cars.filter(c => inTab(c,id)).length + translateText("cars_4");
     tabsEl.querySelectorAll('.h-ctab').forEach((b) => b.classList.toggle('on', b.dataset.ctab === id));
     renderCarList();
     if (sound) uiSound('toggle');
@@ -660,13 +667,13 @@ export async function runHome() {
   const metricLabel = (c, k) => {
     const m = c.stats?.metrics;
     if (!m) return '';
-    return ({ speed: m.topKmh + ' km/h', accel: '0→100 · ' + m.zero100Sec.toFixed(2) + '초', handling: '방향 전환 반응', grip: m.lateral150 + ' m/s² · 150 km/h', brake: '100→0 · 약 ' + m.brake100M + ' m', offroad: '잔디 속도 ' + m.offroadKeep + '% 유지', boat: '약 ' + m.boatKmh + ' km/h' })[k] || '';
+    return ({ speed: m.topKmh + ' km/h', accel: '0→100 · ' + m.zero100Sec.toFixed(2) + translateText("s"), handling: translateText("directional_change_reaction"), grip: m.lateral150 + ' m/s² · 150 km/h', brake: `${translateText("100_0_approx")} ` + m.brake100M + ' m', offroad: `${translateText("lawn_speed")} ` + m.offroadKeep + translateText("keep"), boat: `${translateText("about")} ` + m.boatKmh + ' km/h' })[k] || '';
   };
   function renderStats(c) {
     const info = views.car.querySelector('.h-carinfo');
     views.car.querySelector('.hm-catalog-home').hidden = false;
     const btn = info.querySelector('.ns-compare');
-    btn.textContent = '⚖ 비교하기';
+    btn.textContent = translateText("compare_2");
     btn.setAttribute('aria-haspopup', 'dialog');
     info.querySelector('.h-stats').innerHTML = STAT_NAMES.map(([k, label]) => {
       const v = statScore(c.stats, k);
@@ -712,7 +719,7 @@ export async function runHome() {
     cnote.hidden = !(k && k.desc);
     if (k && k.desc) cnote.innerHTML = `<span><b>${esc(k.name.replace(/^[ABC]\s*/, ''))}</b>${esc(k.desc)}</span>`;
     const best = STAT_NAMES.map(([key, label]) => [statScore(c.stats, key), label]).sort((a, b) => b[0] - a[0]).slice(0, 2).map((x) => x[1]);
-    info.querySelector('.ct-jstats').textContent = best.length ? `강점 ${best.join(' · ')}` : '8가지 성능 점수';
+    info.querySelector('.ct-jstats').textContent = best.length ? translateText("strength", { v0: best.join(' · ') }) : translateText("8_performance_scores");
     carMark.textContent = splitTag(c.tag)[0] || c.name;
     carMarkBox.classList.remove('in');
     void carMarkBox.offsetWidth; // 글자가 바뀔 때마다 다시 스르륵
@@ -741,13 +748,13 @@ export async function runHome() {
   async function buyCarFlow(id = carId) {
     const c = carOf(id), st = carState(id);
     if (st.owned) return true;
-    if (!st.buy) { uiSound('back'); toast(`🔒 ${c.name} · 레벨 ${st.level}부터 살 수 있어요 (지금 Lv.${myLevel})`); return false; }
-    if (st.short) { uiSound('back'); toast(`⬡ ${st.short.toLocaleString('ko-KR')} 피트 조각이 부족해요 · 레이스·목표·아카데미에서 모아요`); return false; }
-    if (!(await confirmDialog(`${c.name} 사기`, `⬡ ${st.price.toLocaleString('ko-KR')} 피트 조각으로 살까요? (지금 ⬡ ${st.have.toLocaleString('ko-KR')})`, '사기'))) return false;
+    if (!st.buy) { uiSound('back'); toast(translateText("level_can_be_purchased_from_level", { v0: c.name, v1: st.level, v2: myLevel })); return false; }
+    if (st.short) { uiSound('back'); toast(translateText("feet_is_lacking_lace_goal_and", { v0: formatNumber(st.short) })); return false; }
+    if (!(await confirmDialog(translateText("scam", { v0: c.name }), translateText("shall_we_live_on_a_piece", { v0: formatNumber(st.price), v1: formatNumber(st.have) }), translateText("fraud")))) return false;
     const r = buyCar(id);
-    if (!r || !r.ok) { toast((r && r.message) || '차를 사지 못했어요'); return false; }
+    if (!r || !r.ok) { toast((r && r.message) || translateText("i_couldn_t_buy_a_car")); return false; }
     uiSound('select');
-    toast(`🚗 ${c.name}을(를) 샀어요! 이제 탈 수 있어요`);
+    toast(translateText("i_bought_now_i_can_ride", { v0: c.name }));
     openCarId = id;
     setLast({ car: id });
     renderCarList();
@@ -766,15 +773,15 @@ export async function runHome() {
     // 재화 개편 (작업 B): 차 = 레벨 + ⬡ 피트 조각. 레벨이 됐는데 안 산 차 = [⬡ n 으로 사기], 아직이면 🔒 Lv.n
     const st = carState(c.id);
     if (!open) note.innerHTML = st.buy
-      ? `<b>⬡ ${st.price.toLocaleString('ko-KR')} 으로 살 수 있어요</b><span>👀 디자인 미리 보기 중 · 끌어서 돌려 보고 변신 모습도 볼 수 있어요</span><button class="gm-btn primary gx-buycar" data-act="buyCar" data-nav>${st.short ? `⬡ ${st.short.toLocaleString('ko-KR')} 부족 · 가격 ${st.price.toLocaleString('ko-KR')}` : `⬡ ${st.price.toLocaleString('ko-KR')} 으로 사기`}</button>`
-      : `<b>🔒 레벨 ${st.level}에 살 수 있어요</b><span>👀 디자인 미리 보기 중 · 끌어서 돌려 보고 아래 버튼으로 변신 모습도 볼 수 있어요</span><span>지금 Lv.${myLevel} · 레벨 ${st.level}이 되면 ⬡ ${st.price.toLocaleString('ko-KR')} 피트 조각으로 사요</span>`;
+      ? `<b>${translateText("i_can_buy_it_with", { v0: formatNumber(st.price) })}</b><span>${translateText("you_can_see_the_transformation_during")}</span><button class="gm-btn primary gx-buycar" data-act="buyCar" data-nav>${st.short ? translateText("lack_of_price", { v0: formatNumber(st.short), v1: formatNumber(st.price) }) : translateText("buy_with", { v0: formatNumber(st.price) })}</button>`
+      : `<b>${translateText("you_can_buy_it_at_level", { v0: st.level })}</b><span>${translateText("during_the_design_preview_you_can")}</span><span>${translateText("current_lv_at_lv_buy_for", { v1: myLevel, v2: st.level, v3: formatNumber(st.price) })}</span>`;
     const pick = info.querySelector('[data-act="pickCar"]');
     pick.classList.toggle('gx-off', !open && !garageOnly && !st.buy);
     pick.disabled = !open && !garageOnly && !st.buy;
     info.querySelector('.btns [data-go]').hidden = false;
     info.querySelector('.btns [data-go]').dataset.go = garageReturn;
-    info.querySelector('.btns [data-go]').textContent = garageReturn === 'main' ? '‹ 홈' : '‹ 맵';
-    pick.textContent = garageOnly ? '이 차로 선택하기 ✓' : open ? '이 차로 선택하기 ✓' : st.buy ? `⬡ ${st.price.toLocaleString('ko-KR')} 으로 사기` : `🔒 Lv.${st.level}에 살 수 있어요`;
+    info.querySelector('.btns [data-go]').textContent = garageReturn === 'main' ? translateText("home_2") : translateText("track");
+    pick.textContent = garageOnly ? translateText("choose_this_car") : open ? translateText("choose_this_car") : st.buy ? translateText("buy_with", { v0: formatNumber(st.price) }) : translateText("you_can_buy_it_at_lv", { v0: st.level });
     const box = info.querySelector('.gx-paint');
     const canPaint = open && c.look0 && typeof c.look0 === 'object';
     box.hidden = !canPaint;
@@ -785,7 +792,7 @@ export async function runHome() {
         const ok = unlocks.isPaintUnlocked(p.id);
         const buy = !ok && unlocks.canBuyPaint(p.id, myLevel); // 레벨이 된 색 = ✿ 커스텀 조각으로 삼
         const body = p.body || c.look0.body || '#e8463a', acc = p.accent || c.look0.accent || '#f3f4f6';
-        return `<button type="button" data-nav class="gx-sw${p.id === cur ? ' on' : ''}${ok ? '' : ' lock'}${buy ? ' buy' : ''}" data-paint="${p.id}" style="--pb:${esc(body)};--pa:${esc(acc)}" title="${esc(p.name)}${ok ? '' : p.license ? ` · 드라이빙 아카데미 ${esc(unlocks.paintLockText(p.id))}로 열려요` : buy ? ` · ✿ ${paintPrice(p)} 커스텀 조각으로 사요` : ` · 레벨 ${p.level}에 살 수 있어요`}" aria-label="${esc(p.name)}">${ok ? '' : `<i>${p.license ? '🎓' : buy ? '✿' : '🔒'}</i><small>${p.license ? esc(p.license) : buy ? paintPrice(p) : `Lv.${p.level}`}</small>`}</button>`;
+        return `<button type="button" data-nav class="gx-sw${p.id === cur ? ' on' : ''}${ok ? '' : ' lock'}${buy ? ' buy' : ''}" data-paint="${p.id}" style="--pb:${esc(body)};--pa:${esc(acc)}" title="${esc(p.name)}${ok ? '' : p.license ? ` ${translateText("opens_with_driving_academy", { v0: esc(unlocks.paintLockText(p.id)) })}` : buy ? ` ${translateText("buy_custom_pieces", { v0: paintPrice(p) })}` : ` ${translateText("you_can_buy_at_level", { v0: p.level })}`}" aria-label="${esc(p.name)}">${ok ? '' : `<i>${p.license ? '🎓' : buy ? '✿' : '🔒'}</i><small>${p.license ? esc(p.license) : buy ? paintPrice(p) : `Lv.${p.level}`}</small>`}</button>`;
       }).join('');
     }
     costumePicker.show(c);
@@ -795,17 +802,17 @@ export async function runHome() {
     const cosOpen = G('custom'); // 코스튬은 Lv4부터 (색은 차고와 같이 Lv2)
     const cosLock = info.querySelector('.fg-costlock');
     cosLock.hidden = cosOpen || !nCos;
-    if (!cosOpen) cosLock.innerHTML = `<b>${gate.lockText('custom')}</b> · 코스튬 ${nCos}개로 차를 꾸밀 수 있어요`;
-    info.querySelector('.ct-tab.ct-custom .ct-badge').textContent = nCos && cosOpen ? `✦${nCos}` : `${nPaint}색`;
-    info.querySelector('.ct-tab.ct-custom').title = `커스텀 · 코스튬 ${nCos}개 · 색 ${nPaint}가지`;
-    info.querySelector('.ct-jcustom').textContent = nCos ? `코스튬 ${nCos}개 · 색 ${nPaint}가지` : `색 ${nPaint}가지`;
+    if (!cosOpen) cosLock.innerHTML = `<b>${gate.lockText('custom')}</b> ${translateText("you_can_decorate_your_car_with", { v1: nCos })}`;
+    info.querySelector('.ct-tab.ct-custom .ct-badge').textContent = nCos && cosOpen ? `✦${nCos}` : translateText("colors", { v0: nPaint });
+    info.querySelector('.ct-tab.ct-custom').title = translateText("custom_costume_color", { v0: nCos, v1: nPaint });
+    info.querySelector('.ct-jcustom').textContent = nCos ? translateText("costume_color", { v0: nCos, v1: nPaint }) : translateText("color", { v0: nPaint });
     const cl = info.querySelector('.ct-locknote');
     cl.hidden = open;
-    if (!open) cl.innerHTML = `<b>${st.buy ? `⬡ ${st.price.toLocaleString('ko-KR')} 으로 살 수 있는 차` : `🔒 레벨 ${st.level}에 살 수 있는 차`}</b><span>코스튬은 지금도 눌러서 미리 볼 수 있어요 · 색은 차를 사면 바꿀 수 있어요</span>`;
+    if (!open) cl.innerHTML = `<b>${st.buy ? translateText("a_car_you_can_buy_with", { v0: formatNumber(st.price) }) : translateText("the_car_you_can_buy_at", { v0: st.level })}</b><span>${translateText("you_can_still_preview_the_costume")}</span>`;
     const nx = unlocks.nextUnlock(myLevel);
     const line = info.querySelector('.gx-nextline');
     line.hidden = !nx || !open; // 잠긴 차는 위 안내가 대신 말해 줌
-    if (nx) line.textContent = `다음 해금 · Lv.${nx.level} ${nx.text}`;
+    if (nx) line.textContent = translateText("next_hack_lv", { v0: nx.level, v1: nx.text });
   }
   /** 색 고르기: 저장하고 미리보기·사진을 새 색으로 */
   async function pickPaint(pid) {
@@ -815,14 +822,14 @@ export async function runHome() {
       // 색 = ✿ 커스텀 조각으로 삼 (작업 B 재화 개편). 레벨이 안 됐거나 라이선스 색이면 안내만
       if (unlocks.canBuyPaint(p.id, myLevel)) {
         const price = paintPrice(p), have = walletNow().custom || 0;
-        if (have < price) { uiSound('back'); return toast(`✿ ${(price - have).toLocaleString('ko-KR')} 커스텀 조각이 부족해요 · '${p.name}' 가격 ✿ ${price}`); }
-        if (!(await confirmDialog(`'${p.name}' 색 사기`, `✿ ${price} 커스텀 조각으로 사면 모든 차에 쓸 수 있어요. (지금 ✿ ${have.toLocaleString('ko-KR')})`, '사기'))) return;
+        if (have < price) { uiSound('back'); return toast(translateText("lack_of_custom_pieces_price", { v0: formatNumber((price - have)), v1: p.name, v2: price })); }
+        if (!(await confirmDialog(translateText("color_scam", { v0: p.name }), translateText("custom_pieces_can_be_used_on", { v0: price, v1: formatNumber(have) }), translateText("fraud")))) return;
         const r = meta.buy('paint', p);
         if (!r.ok) return toast(r.message);
-        toast(`🎨 '${p.name}' 색을 샀어요`);
+        toast(translateText("i_bought_the_color", { v0: p.name }));
       } else {
         uiSound('back');
-        return toast(p.license ? `🎓 '${p.name}' 색은 드라이빙 아카데미 ${unlocks.paintLockText(p.id)} 시험에 붙으면 열려요` : `🔒 '${p.name}' 색은 레벨 ${p.level}부터 ✿ ${paintPrice(p)} 커스텀 조각으로 살 수 있어요 (지금 Lv.${myLevel})`);
+        return toast(p.license ? translateText("the_color_of_opens_when_the", { v0: p.name, v1: unlocks.paintLockText(p.id) }) : translateText("color_starts_from_level_can_buy", { v0: p.name, v1: p.level, v2: paintPrice(p), v3: myLevel }));
       }
     }
     unlocks.setPaint(c.id, p.id);
@@ -852,16 +859,16 @@ export async function runHome() {
   //   오른쪽 = 고른 맵 자세히 (큰 코스 그림 · 난이도 · 설명 · 태그 · 길이 · 내 기록 · 온라인 1~3등)
   views.map.innerHTML = `
     <div class="h-maps">
-      <div class="head"><div><h2>맵 고르기</h2><div class="who"></div></div>
-        <div class="bar"><button class="gm-btn" data-go="mode" data-nav>‹ 방식 <kbd>Backspace</kbd></button><button class="gm-btn primary" data-act="start" data-nav>출발! <kbd>Enter</kbd></button></div></div>
+      <div class="head"><div><h2>${translateText("choose_a_track")}</h2><div class="who"></div></div>
+        <div class="bar"><button class="gm-btn" data-go="mode" data-nav>${translateText("mode")} <kbd>Backspace</kbd></button><button class="gm-btn primary" data-act="start" data-nav>${translateText("start_race")} <kbd>Enter</kbd></button></div></div>
       <div class="mp-layout">
-        <div class="h-panel mp-list"><div class="mp-ltitle">코스 · ${maps.length}개</div><div class="h-mapgrid"></div></div>
+        <div class="h-panel mp-list"><div class="mp-ltitle">${translateText("course", { v0: maps.length })}</div><div class="h-mapgrid"></div></div>
         <div class="h-panel mp-info"></div>
       </div>
     </div>`;
   const grid = views.map.querySelector('.h-mapgrid');
   const mapInfoBox = views.map.querySelector('.mp-info');
-  const DIFF_WORD = ['', '쉬움', '보통', '어려움', '아주 어려움'];
+  const DIFF_WORD = ['', translateText("easy"), translateText("normal"), translateText("hard"), translateText("expert")];
   const starsOf = (m) => '★'.repeat(m.difficulty || 1) + '☆'.repeat(Math.max(0, 3 - (m.difficulty || 1))); // 4 = 아주 어려움 (화산)
   let mapClickFrom = null;
   grid.addEventListener('pointerdown', () => { mapClickFrom = mapId; });
@@ -876,8 +883,8 @@ export async function runHome() {
     card.style.setProperty('--rc-map-art', `url("${mapArt(m.id)}")`);
     card.innerHTML = `<span class="mx-map-art" aria-hidden="true"><span></span></span><canvas width="320" height="180"></canvas>
       <div class="body">
-        <div class="t"><b>${esc(m.title)}</b><span class="stars" title="난이도">${starsOf(m)}</span></div>
-        <div class="meta"><span class="len">${!info.ok ? '🚧 준비 중' : info.free ? '자유 주행' : `${info.km >= 10 ? info.km.toFixed(0) : info.km.toFixed(1)} km · ${info.laps}바퀴`}</span><span class="rec"></span></div>
+        <div class="t"><b>${esc(m.title)}</b><span class="stars" title="${translateText("difficulty")}">${starsOf(m)}</span></div>
+        <div class="meta"><span class="len">${!info.ok ? translateText("preparing") : info.free ? translateText("free_drive") : translateText("km_laps", { v0: info.km >= 10 ? info.km.toFixed(0) : info.km.toFixed(1), v1: info.laps })}</span><span class="rec"></span></div>
       </div>`;
     drawTrackThumb(card.querySelector('canvas'), info.pts, m.theme);
     card.addEventListener('click', (e) => {
@@ -937,15 +944,15 @@ export async function runHome() {
     const best = records.bestRaceOfMap(m.id);
     const bestRec = best ? records.get(m.id, best.car) : null;
     const d = m.difficulty || 1;
-    const len = !info.ok ? '준비 중' : info.free ? '자유 주행' : `${info.km >= 10 ? info.km.toFixed(0) : info.km.toFixed(1)} km`;
+    const len = !info.ok ? translateText("coming_soon") : info.free ? translateText("free_drive") : `${info.km >= 10 ? info.km.toFixed(0) : info.km.toFixed(1)} km`;
     mapInfoBox.innerHTML = `<div class="mp-pic"><span class="mx-map-reveal" aria-hidden="true"></span><canvas width="760" height="330"></canvas><span class="mp-diff d${d}">${starsOf(m)} ${DIFF_WORD[d] || ''}</span></div>
       <div class="mp-head"><h3>${esc(m.title)}</h3><div class="sub">${esc(m.subtitle || '')}</div></div>
-      <div class="mp-facts"><span><small>길이</small><b>${len}</b></span><span><small>바퀴</small><b>${info.free ? '—' : `${info.laps}바퀴`}</b></span>
-        <span><small>내 기록 · ${esc(carOf(carId).name)}</small><b class="${mine && mine.race ? 'gold' : 'none'}">${mine && mine.race ? fmtTime(mine.race) + (mine.raceAssist ? ' 🛟' : '') : '없음'}</b></span>
-        <span><small>내 맵 최고</small><b class="${best ? '' : 'none'}">${best ? fmtTime(best.race) + (bestRec && bestRec.raceAssist ? ' 🛟' : '') : '없음'}</b>${best ? `<em>${esc(carOf(best.car).name)}</em>` : ''}</span></div>
+      <div class="mp-facts"><span><small>${translateText("length")}</small><b>${len}</b></span><span><small>${translateText("laps_2")}</small><b>${info.free ? '—' : translateText("laps", { v0: info.laps })}</b></span>
+        <span><small>${translateText("my_record", { v7: esc(carOf(carId).name) })}</small><b class="${mine && mine.race ? 'gold' : 'none'}">${mine && mine.race ? fmtTime(mine.race) + (mine.raceAssist ? ' 🛟' : '') : translateText("none")}</b></span>
+        <span><small>${translateText("my_map_is_the_best")}</small><b class="${best ? '' : 'none'}">${best ? fmtTime(best.race) + (bestRec && bestRec.raceAssist ? ' 🛟' : '') : translateText("none")}</b>${best ? `<em>${esc(carOf(best.car).name)}</em>` : ''}</span></div>
       <div class="ms-map-medal">${medalHtml(m.id,meta.get().medals?.[m.id]?.tier||0,carOf(carId).class)}</div><p class="mp-desc">${esc(m.desc || '')}</p>
       <div class="mp-tags">${(m.tags || []).map((t) => `<span>${esc(t)}</span>`).join('')}</div>
-      ${online.enabled && G('ranking') && !info.free ? '<div class="mp-online"><div class="mp-ot">🌐 온라인 1~3등</div><div class="mp-olist"><span class="none">불러오는 중…</span></div></div>' : ''}`;
+      ${online.enabled && G('ranking') && !info.free ? `<div class="mp-online"><div class="mp-ot">${translateText("online_1_3")}</div><div class="mp-olist"><span class="none">${translateText("calling")}</span></div></div>` : ''}`;
     drawTrackThumb(mapInfoBox.querySelector('canvas'), info.pts, m.theme);
     if (online.enabled && G('ranking') && !info.free) fillMapTop(m.id);
   }
@@ -961,8 +968,8 @@ export async function runHome() {
     }
     const box = mapInfoBox.dataset.map === id && mapInfoBox.querySelector('.mp-olist');
     if (!box) return;
-    if (!rows) box.innerHTML = '<span class="none">순위표를 불러오지 못했어요</span>';
-    else if (!rows.length) box.innerHTML = '<span class="none">아직 아무도 없어요 · 첫 번째가 되어 보세요!</span>';
+    if (!rows) box.innerHTML = `<span class="none">${translateText("i_couldn_t_bring_up_the")}</span>`;
+    else if (!rows.length) box.innerHTML = `<span class="none">${translateText("no_times_yet_set_the_first")}</span>`;
     else box.innerHTML = rows.map((r, i) => `<span class="r${i + 1}"><i>${['🥇', '🥈', '🥉'][i]}</i><b>${esc(r.nickname)}</b><em>${fmtTime(r.total)}</em></span>`).join('');
   }
   function refreshRecords() {
@@ -971,21 +978,23 @@ export async function runHome() {
     grid.querySelectorAll('.h-map').forEach((card) => {
       const id = card.dataset.map;
       const el = card.querySelector('.rec');
-      el.title = '이 맵 내 최고 기록 (완주 시간, 어느 차든)';
-      if (mapInfo[id].free) el.textContent = '자유 주행';
-      else el.innerHTML = medalHtml(id, medals?.[id]?.tier || 0, carClass);
+      el.title = translateText("the_best_record_in_this_map");
+      if (mapInfo[id].free) el.textContent = translateText("free_drive");
+      else el.innerHTML = medalHtml(id, medals?.[id]?.tier || 0, carClass, { compact: true });
     });
     renderMapInfo(); // 차가 바뀌었을 수 있음 (내 기록 · 차 이름)
   }
 
   // ------------------------------------------------------------------ 설정 · 조작법 · 기록
-  const page = (title, inner) => `<div class="h-page"><div class="head"><h2>${title}</h2><button class="gm-btn" data-go="main" data-nav>‹ 뒤로 <kbd>Esc</kbd></button></div><div class="h-panel scroll"></div></div>`;
-  views.settings.innerHTML = page('설정');
+  const page = (title, inner) => `<div class="h-page"><div class="head"><h2>${title}</h2><button class="gm-btn" data-go="main" data-nav>${translateText("back_2")} <kbd>Esc</kbd></button></div><div class="h-panel scroll"></div></div>`;
+  views.settings.innerHTML = page(translateText("settings"));
+  views.settings.querySelector('.head').insertAdjacentHTML('beforeend', `<button type="button" class="gm-btn pwa-install" data-nav hidden>${translateText("install_with_the_app")}</button>`);
+  bindInstallButton(views.settings.querySelector('.pwa-install'));
   const setPanel = createSettingsPanel({ optionLock: (key, v) => (key === 'botLevel' && gate.BOT_LEVEL_FEATURE[v] && !G(gate.BOT_LEVEL_FEATURE[v]) ? gate.lockText(gate.BOT_LEVEL_FEATURE[v], true) : null) });
   views.settings.querySelector('.scroll').appendChild(setPanel.el);
-  views.controls.innerHTML = page('조작법');
+  views.controls.innerHTML = page(translateText("controls"));
   views.controls.querySelector('.scroll').appendChild(createControlsPage({ onEditKeys: () => show('settings', true, 'keys') }));
-  views.records.innerHTML = page('내 기록');
+  views.records.innerHTML = page(translateText("my_records"));
   // 구간 기록 (race 담당 sectors.js가 저장: { 맵: { 차: [s1, s2, s3] } })
   const readSectors = () => {
     try {
@@ -1009,14 +1018,14 @@ export async function runHome() {
       .map((m) => {
         const best = Object.values(all[m.id] || {}).filter((v) => v.race).sort((a, b) => a.race - b.race)[0];
         // 코스가 바뀐 맵 (mapver): 새 코스 기록이 없고 예전 코스 기록만 있으면 '새 코스'
-        const none = records.legacy(m.id).length ? '🆕 새 코스 · 기록 없음' : '기록 없음';
+        const none = records.legacy(m.id).length ? translateText("new_course_no_record") : translateText("no_record");
         return `<button class="gm-btn hr-mchip${m.id === olMap ? ' sel' : ''}" data-act="olMap" data-map="${m.id}" data-nav>
           <canvas width="160" height="90" data-map="${m.id}"></canvas>
           <span class="tx"><b>${esc(m.title)}</b><small>${best ? `🏆 ${fmtTime(best.race)}` : none}</small></span></button>`;
       })
       .join('');
     const box = views.records.querySelector('.scroll');
-    box.innerHTML = `<div class="hr-mapbar"><button class="gm-btn hr-arr" data-act="recScroll" data-dir="-1" aria-label="이전 맵들">‹</button><div class="hr-maps">${chips}</div><button class="gm-btn hr-arr" data-act="recScroll" data-dir="1" aria-label="다음 맵들">›</button></div>
+    box.innerHTML = `<div class="hr-mapbar"><button class="gm-btn hr-arr" data-act="recScroll" data-dir="-1" aria-label="${translateText("previous_maps")}">‹</button><div class="hr-maps">${chips}</div><button class="gm-btn hr-arr" data-act="recScroll" data-dir="1" aria-label="${translateText("the_following_maps")}">›</button></div>
       <div class="hr-grid${online.enabled && G('ranking') ? '' : ' solo'}">
         ${online.enabled && G('ranking') ? '<section class="hr-col hr-left"><div class="h-online" data-coach="records.board"></div></section>' : ''}
         <section class="hr-col hr-right"><div class="hr-mine" data-coach="records.mine"></div></section></div>`;
@@ -1061,14 +1070,14 @@ export async function runHome() {
       return u ? `<img src="${u}" alt=""${big ? ' class="big"' : ''}>` : `<span class="ph${big ? ' big' : ''}" data-car="${id}">🏎️</span>`;
     };
     const kmTxt = info.km ? `${info.km >= 10 ? info.km.toFixed(0) : info.km.toFixed(1)} km` : '';
-    const head = `<h3 class="h-subt">💾 내 기록 <small>${esc(m.title)} · 이 브라우저</small></h3>`;
+    const head = `<h3 class="h-subt">${translateText("my_record_2")} <small>${translateText("this_browser", { v0: esc(m.title) })}</small></h3>`;
     const hero = `<div class="hm-hero"><canvas width="320" height="200"></canvas>
-      <div class="hm-main"><div class="hm-name"><b>${esc(m.title)}</b><span>${info.laps}바퀴${kmTxt ? ` · ${kmTxt}` : ''}</span></div>
+      <div class="hm-main"><div class="hm-name"><b>${esc(m.title)}</b><span>${translateText("wheels", { v1: info.laps, v2: kmTxt ? ` · ${kmTxt}` : '' })}</span></div>
         ${best
-          ? `<div class="hm-best"><small>최고 기록${info.laps > 1 ? ` (${info.laps}바퀴 합)` : ''}</small><strong>${fmtTime(best.v.race)}</strong>${best.v.raceAssist ? ASSIST_TAG : ''}</div>
+          ? `<div class="hm-best"><small>${translateText("best_record", { v0: info.laps > 1 ? ` ${translateText("sum_of_wheels", { v0: info.laps })}` : '' })}</small><strong>${fmtTime(best.v.race)}</strong>${best.v.raceAssist ? ASSIST_TAG : ''}</div>
              <div class="hm-car">${pic(best.c.id, true)}<span><b>${esc(best.c.name)}</b><small>${esc(best.c.tag || '')}</small>${buildTag(best.v.raceBuild, 'hm-build')}</span></div>`
-          : `<div class="hm-none">🏁 아직 이 맵을 달리지 않았어요<small>타임 어택이나 자유 연습을 완주하면 기록이 쌓여요</small></div>`}
-        <button class="gm-btn primary small hm-go" data-act="recRace" data-nav>🏁 이 맵 달리기 ›</button></div></div>`;
+          : `<div class="hm-none">${translateText("i_haven_t_run_this_map")}<small>${translateText("records_build_up_when_you_complete")}</small></div>`}
+        <button class="gm-btn primary small hm-go" data-act="recRace" data-nav>${translateText("run_this_map")}</button></div></div>`;
     if (!runs.length) {
       box.innerHTML = head + `<div class="hm-card empty">${hero}</div>` + legacyHtml() + foot();
     } else {
@@ -1077,18 +1086,18 @@ export async function runHome() {
         .map((x, i) => {
           const gap = x.v.race - top;
           const w = Math.max(14, 100 - (gap / top) * 100 * 6);
-          return `<li class="${i === 0 ? 'top' : ''}">${pic(x.c.id)}<span class="n"><b>${esc(x.c.name)}</b><small>최고 랩 ${x.v.lap ? fmtTime(x.v.lap) : '—'}${x.v.lapAssist ? ' 🛟' : ''}</small>${buildTag(x.v.raceBuild, 'hm-build')}</span>
-            <span class="bar"><i style="width:${w.toFixed(1)}%"></i></span><span class="t"><b>${fmtTime(x.v.race)}${x.v.raceAssist ? ' 🛟' : ''}</b><small>${i === 0 ? '내 1등 차' : `+${gap.toFixed(3)}`}</small></span></li>`;
+          return `<li class="${i === 0 ? 'top' : ''}">${pic(x.c.id)}<span class="n"><b>${esc(x.c.name)}</b><small>${translateText("best_lap", { v3: x.v.lap ? fmtTime(x.v.lap) : '—', v4: x.v.lapAssist ? ' 🛟' : '' })}</small>${buildTag(x.v.raceBuild, 'hm-build')}</span>
+            <span class="bar"><i style="width:${w.toFixed(1)}%"></i></span><span class="t"><b>${fmtTime(x.v.race)}${x.v.raceAssist ? ' 🛟' : ''}</b><small>${i === 0 ? translateText("my_number_one_car") : `+${gap.toFixed(3)}`}</small></span></li>`;
         })
         .join('');
       box.innerHTML = head + `<div class="hm-card">${hero}
         <div class="hm-stats">
-          <div><small>⚡ 최고 랩</small><b>${lap ? fmtTime(lap.v.lap) : '—'}</b><em>${lap ? esc(lap.c.name) + (lap.v.lapAssist ? ' 🛟' : '') : ''}</em></div>
-          <div><small>🧩 이론상 최고 랩</small><b>${theo ? fmtTime(theo) : '—'}</b><em>${theo ? '구간 최고를 더한 값' : '구간 기록이 아직 없어요'}</em></div>
-          <div><small>🏎️ 달린 차</small><b>${runs.length}대</b><em>${cars.length}대 중</em></div>
+          <div><small>${translateText("the_best_wraps")}</small><b>${lap ? fmtTime(lap.v.lap) : '—'}</b><em>${lap ? esc(lap.c.name) + (lap.v.lapAssist ? ' 🛟' : '') : ''}</em></div>
+          <div><small>${translateText("theoretically_the_best_rap")}</small><b>${theo ? fmtTime(theo) : '—'}</b><em>${theo ? translateText("the_value_plus_the_best_of") : translateText("there_is_no_record_of_the")}</em></div>
+          <div><small>${translateText("a_car_with_a_run")}</small><b>${translateText("cars_2", { v5: runs.length })}</b><em>${translateText("among_the_range", { v6: cars.length })}</em></div>
         </div>
         ${theo ? `<div class="hm-secs">${secBest.map((s, i) => `<span><small>S${i + 1}</small><b>${s.t.toFixed(2)}</b><em>${esc(carOf(s.car).name)}</em></span>`).join('')}</div>` : ''}
-        ${rows ? `<div class="hm-lt">차마다 최고 기록</div><ol class="hm-cars">${rows}</ol>` : ''}
+        ${rows ? `<div class="hm-lt">${translateText("best_record_for_each_car")}</div><ol class="hm-cars">${rows}</ol>` : ''}
       </div>` + legacyHtml() + foot();
     }
     const cv = box.querySelector('.hm-hero canvas');
@@ -1102,12 +1111,12 @@ export async function runHome() {
         if (!list.length) return '';
         const race = list.filter(([, v]) => v.race).sort((a, b) => a[1].race - b[1].race)[0];
         const lap = list.filter(([, v]) => v.lap).sort((a, b) => a[1].lap - b[1].lap)[0];
-        return `<li><span class="v">코스 v${g.ver}</span><span>🏆 ${race ? `${fmtTime(race[1].race)} <em>${esc(carOf(race[0]).name)}</em>` : '—'}</span><span>⚡ ${lap ? fmtTime(lap[1].lap) : '—'}</span><span class="c">${list.length}대</span></li>`;
+        return `<li><span class="v">${translateText("course_v", { v0: g.ver })}</span><span>🏆 ${race ? `${fmtTime(race[1].race)} <em>${esc(carOf(race[0]).name)}</em>` : '—'}</span><span>⚡ ${lap ? fmtTime(lap[1].lap) : '—'}</span><span class="c">${translateText("range", { v3: list.length })}</span></li>`;
       }).join('');
-      return lines ? `<div class="hm-legacy"><div class="hm-lt">🕰️ 예전 코스 기록 <small>코스가 바뀌기 전 · 비교·순위표에는 안 써요</small></div><ol>${lines}</ol></div>` : '';
+      return lines ? `<div class="hm-legacy"><div class="hm-lt">${translateText("previous_course_records")} <small>${translateText("before_the_course_changes_it_is")}</small></div><ol>${lines}</ol></div>` : '';
     }
     function foot() {
-      return `<div class="hr-foot"><span>${online.enabled ? '타임 어택·자유 연습 완주 기록은 이름·비밀번호를 정하면 순위표에도 올라가요' : '기록은 이 브라우저에만 저장돼요'} · ${ASSIST_TAG} = 운전 도움을 켜고 낸 기록</span><button class="gm-btn small danger" data-act="clearRec" data-nav>모든 기록 지우기</button></div>`;
+      return `<div class="hr-foot"><span>${translateText("record_of_turning_on_and_turning", { v0: online.enabled ? translateText("time_attack_free_practice_completion_records") : translateText("records_are_only_stored_in_this"), v1: ASSIST_TAG })}</span><button class="gm-btn small danger" data-act="clearRec" data-nav>${translateText("erase_all_records")}</button></div>`;
     }
   }
 
@@ -1120,37 +1129,37 @@ export async function runHome() {
     if (!sig || sig === 'stock') return '';
     let short = sig, full = sig;
     try { short = parts.buildSummary(sig, { short: true }); full = parts.buildSummary(sig); } catch {}
-    return `<i class="${cls}" title="부품 조립: ${esc(full)}">🔧 ${esc(short)}</i>`;
+    return `<i class="${cls}" title="${translateText("parts_assembly", { v1: esc(full) })}">🔧 ${esc(short)}</i>`;
   }
   // 순위표 아래 내 계정 줄 (이름 + 비밀번호 4자리 = 한 계정, 2026-11-12)
   function olMeHtml(me) {
     // 계정 저장 (2026-11-15): 로그인한 이름 + 진행 저장 상태 + [계정 바꾸기] [로그아웃]
     if (me && me.claimed) {
       const cs = online.cloudStatus ? online.cloudStatus() : {};
-      const cloud = cs.missing ? '' : cs.linked ? `<em class="ol-cloud">☁ 진행 저장됨</em>` : `<em class="ol-cloud wait">☁ 저장 준비 중</em>`;
-      return `<span class="ol-acc">👤 <b>${esc(me.nick)}</b> <em class="ol-lock">🔐 로그인 중</em>${cloud}</span><span class="ol-tip">${cs.missing ? '다른 기기에서도 같은 이름 + 비밀번호를 넣으면 이 계정이에요' : '다른 기기에서도 같은 이름 + 비밀번호면 레벨·조각·산 물건·기록이 그대로 이어져요'}</span><span class="ol-accbtns"><button class="gm-btn small" data-act="name" data-nav>👤 계정 바꾸기</button><button class="gm-btn small cs-logout" data-act="logout" data-nav>로그아웃</button></span>`;
+      const cloud = cs.missing ? '' : cs.linked ? `<em class="ol-cloud">${translateText("progress_saved")}</em>` : `<em class="ol-cloud wait">${translateText("preparing_to_save")}</em>`;
+      return `<span class="ol-acc">👤 <b>${esc(me.nick)}</b> <em class="ol-lock">${translateText("while_logging_in")}</em>${cloud}</span><span class="ol-tip">${cs.missing ? translateText("if_you_enter_the_same_name") : translateText("the_same_name_password_on_other")}</span><span class="ol-accbtns"><button class="gm-btn small" data-act="name" data-nav>${translateText("change_your_account")}</button><button class="gm-btn small cs-logout" data-act="logout" data-nav>${translateText("log_out")}</button></span>`;
     }
-    if (me) return `<span class="ol-acc">👤 <b>${esc(me.nick)}</b> 으로 올리는 중</span><span class="ol-tip warn">비밀번호를 정하면 이 이름이 내 것이 되고, 다른 기기에서도 이어 할 수 있어요</span><button class="gm-btn small primary" data-act="name" data-nav>🔐 비밀번호 정하기</button>`;
-    return `<span class="ol-tip warn">이름과 비밀번호 4자리를 정하면 완주 기록이 순위표에 올라가요 · 다른 기기에서도 같은 이름 + 비밀번호면 같은 계정</span><button class="gm-btn small primary" data-act="name" data-nav>🔐 이름·비밀번호 정하기</button>`;
+    if (me) return `<span class="ol-acc">👤 <b>${esc(me.nick)}</b> ${translateText("uploading_with")}</span><span class="ol-tip warn">${translateText("if_you_set_a_password_this")}</span><button class="gm-btn small primary" data-act="name" data-nav>${translateText("set_your_password")}</button>`;
+    return `<span class="ol-tip warn">${translateText("if_you_decide_on_a_4")}</span><button class="gm-btn small primary" data-act="name" data-nav>${translateText("set_your_name_and_password")}</button>`;
   }
   // 로그아웃 (2026-11-15): 확인 → 계정에 저장 (실패하면 아무것도 안 지우고 안내) → 처음 상태로 홈 새로 열기
   let loggingOut = false;
   async function logoutFlow() {
     const me = online.me();
     if (loggingOut || !me || !me.claimed) return;
-    if (!(await confirmDialog(`'${me.nick}' 계정에서 로그아웃할까요?`, '지금 진행을 계정에 저장하고 나가요 · 이 기기는 처음 상태가 돼요 (설정·조작키는 그대로). 같은 이름 + 비밀번호로 다시 들어오면 진행이 돌아와요.', '저장하고 로그아웃'))) return;
+    if (!(await confirmDialog(translateText("should_i_log_out_of_my", { v0: me.nick }), translateText("save_the_progress_to_your_account"), translateText("save_and_log_out")))) return;
     loggingOut = true;
-    toast('☁ 계정에 저장하는 중…');
+    toast(translateText("save_to_account"));
     let r;
     try {
       r = await online.logout();
     } catch (err) {
-      r = { ok: false, message: '계정에 저장하지 못했어요 · 인터넷 연결 뒤 다시 해 주세요' };
+      r = { ok: false, message: translateText("i_couldn_t_save_it_to") };
     }
     loggingOut = false;
     if (!r.ok) {
       $('#hToast').classList.remove('on');
-      await accountNotice('로그아웃하지 못했어요', `${r.message} · 이 기기 진행은 그대로예요.`);
+      await accountNotice(translateText("i_couldn_t_log_out"), translateText("this_device_is_still_in_progress", { v0: r.message }));
       return;
     }
     location.replace(location.pathname);
@@ -1160,10 +1169,10 @@ export async function runHome() {
     if (!box) return;
     fixRecMap();
     const me = online.me();
-    box.innerHTML = `<h3 class="h-subt">🌐 온라인 순위표 <small>혼자 달린 완주 기록만 · 이름 + 비밀번호 4자리</small></h3>
-      <div class="h-oltabs ol-one"><b class="ol-map">🗺️ ${esc(mapOf(olMap).title)}</b><button class="gm-btn small h-olcar${olCarOnly ? ' on' : ''}" data-act="olCar" data-nav>${olCarOnly ? `🏎️ ${esc(carOf(carId).name)}만` : '🏎️ 모든 차'}</button><button class="gm-btn small h-olstock${olStockOnly ? ' on' : ''}" data-act="olStock" data-nav aria-pressed="${olStockOnly}" title="${olStockOnly ? '부품을 끼우지 않은 기록만 보는 중 · 누르면 조립 기록도' : '조립 기록도 같이 보는 중 · 누르면 순정 기록만'}">${olStockOnly ? '⚙️ 순정만' : '🔧 조립 포함'}</button></div>
-      <p class="ol-help">👻 같이 달리기: 저장된 주행과 겨루는 타임 어택이에요. 같은 차로 출발해요.<br>+시간은 1위와의 차이예요. 🔧 = 부품을 끼우고 낸 기록${olStockOnly ? ' · 지금은 부품 없이 낸 기록만' : ''}</p>
-      <div class="h-olboard"><div class="none">불러오는 중…</div></div>
+    box.innerHTML = `<h3 class="h-subt">${translateText("online_leaderboards")} <small>${translateText("only_the_record_of_completion_in")}</small></h3>
+      <div class="h-oltabs ol-one"><b class="ol-map">🗺️ ${esc(mapOf(olMap).title)}</b><button class="gm-btn small h-olcar${olCarOnly ? ' on' : ''}" data-act="olCar" data-nav>${olCarOnly ? translateText("only", { v0: esc(carOf(carId).name) }) : translateText("all_teas")}</button><button class="gm-btn small h-olstock${olStockOnly ? ' on' : ''}" data-act="olStock" data-nav aria-pressed="${olStockOnly}" title="${olStockOnly ? translateText("just_looking_at_the_record_of") : translateText("while_viewing_the_assembly_record_together")}">${olStockOnly ? translateText("stock_only") : translateText("includes_assembly")}</button></div>
+      <p class="ol-help">${translateText("running_together_it_s_a_time")}<br>${translateText("time_is_the_difference_from_1st", { v7: olStockOnly ? ` ${translateText("only_records_that_were_released_without")}` : '' })}</p>
+      <div class="h-olboard"><div class="none">${translateText("calling")}</div></div>
       <div class="h-olme">${olMeHtml(me)}</div>`;
     if (me) online.refresh().then((m2) => {
       const el = box.querySelector('.h-olme');
@@ -1175,13 +1184,13 @@ export async function runHome() {
       const rows = await online.board(olMap, olCarOnly ? carId : null, 50, { stockOnly: olStockOnly });
       if (seq !== olSeq) return;
       if (!rows.length) {
-        board.innerHTML = olStockOnly ? '<div class="none">아직 순정 기록이 없어요. 부품 없이 달려 첫 번째가 되어 보세요!</div>' : '<div class="none">아직 아무도 기록이 없어요. 첫 번째가 되어 보세요!</div>';
+        board.innerHTML = olStockOnly ? `<div class="none">${translateText("there_is_still_no_record_of")}</div>` : `<div class="none">${translateText("no_one_has_a_record_yet")}</div>`;
         return;
       }
       const lapsN = mapInfo[olMap].laps;
       const first = rows[0].total;
       // 줄 목록: 1·2·3등은 금·은·동 판 + 빛 훑기 + 메달 반짝임 (menu.css '기록 화면 2026-11-11')
-      board.innerHTML = `<div class="ol-cap"><span>순위</span><span>이름 · 차</span><span>기록${lapsN > 1 ? ` (${lapsN}바퀴)` : ''}</span><span></span></div><ol class="ol-list">${rows
+      board.innerHTML = `<div class="ol-cap"><span>${translateText("ranking")}</span><span>${translateText("name_tea")}</span><span>${translateText("recording", { v0: lapsN > 1 ? ` ${translateText("wheel", { v0: lapsN })}` : '' })}</span><span></span></div><ol class="ol-list">${rows
         .map((r, i) => {
           const mine = me && r.player_id === me.id;
           const c = carOf(r.car);
@@ -1189,14 +1198,14 @@ export async function runHome() {
           const cls = [i < 3 ? `r${i + 1} podium` : '', mine ? 'me' : ''].join(' ').trim();
           const rank = i < 3 ? `<span class="ol-medal">${i === 0 ? '<i class="crown">👑</i>' : ''}<b>${i + 1}</b></span>` : `<span class="ol-num">${i + 1}</span>`;
           return `<li class="${cls}" style="--i:${i}">${rank}
-            <span class="ol-who">${pic ? `<img src="${pic}" alt="">` : `<span class="ph" data-car="${esc(r.car)}">🏎️</span>`}<span><b>${esc(r.nickname)}${r.license ? licenseChip(r.license, 18) : mine && academy.top() ? licenseChip(academy.top(), 18) : ''}${mine ? ' <em class="ol-me">나</em>' : ''}</b><small>${esc((c && c.id === r.car && c.name) || r.car)}${r.stock === false ? ' ' + buildTag(r.build) : ''}</small></span></span>
-            <span class="ol-time"><strong>${fmtTime(r.total)}</strong>${r.assist ? ASSIST_TAG : ''}<small>${i === 0 ? (r.best_lap && lapsN > 1 ? `최고 랩 ${fmtTime(r.best_lap)}` : '1위') : `+${(r.total - first).toFixed(3)}`}</small></span>
-            <span class="ol-acts">${r.ghostOk === false ? '<span class="ol-noghost" title="이 사람의 서버 고스트는 조립 주행이라 순정만 보기에서는 같이 달릴 수 없어요">👻✕</span>' : `<button class="gm-btn small ol-ghost" data-act="olGhost" data-coach="records.ghost" data-pid="${esc(r.player_id)}" data-car="${esc(r.car)}" data-nick="${esc(r.nickname)}" data-nav aria-label="${esc(r.nickname)} 고스트와 같이 달리기" title="이 사람의 고스트와 같은 차로 타임 어택">👻<span> 같이 달리기</span></button>`}${r.stock === false ? `<button class="gm-btn small ol-copy" data-act="olCopyBuild" data-car="${esc(r.car)}" data-build="${esc(r.build)}" data-nick="${esc(r.nickname)}" data-nav aria-label="${esc(r.nickname)}의 조립 따라 하기" title="이 조립을 내 ${esc((c && c.id === r.car && c.name) || r.car)}에 끼우기 (가진 부품만, 없는 부품은 순정)">🔧<span> 따라 하기</span></button>` : ''}</span></li>`;
+            <span class="ol-who">${pic ? `<img src="${pic}" alt="">` : `<span class="ph" data-car="${esc(r.car)}">🏎️</span>`}<span><b>${esc(r.nickname)}${r.license ? licenseChip(r.license, 18) : mine && academy.top() ? licenseChip(academy.top(), 18) : ''}${mine ? ` <em class="ol-me">${translateText("you")}</em>` : ''}</b><small>${esc((c && c.id === r.car && c.name) || r.car)}${r.stock === false ? ' ' + buildTag(r.build) : ''}</small></span></span>
+            <span class="ol-time"><strong>${fmtTime(r.total)}</strong>${r.assist ? ASSIST_TAG : ''}<small>${i === 0 ? (r.best_lap && lapsN > 1 ? translateText("best_lap_2", { v0: fmtTime(r.best_lap) }) : translateText("1st")) : `+${(r.total - first).toFixed(3)}`}</small></span>
+            <span class="ol-acts">${r.ghostOk === false ? `<span class="ol-noghost" title="${translateText("this_person_s_server_ghost_is")}">👻✕</span>` : `<button class="gm-btn small ol-ghost" data-act="olGhost" data-coach="records.ghost" data-pid="${esc(r.player_id)}" data-car="${esc(r.car)}" data-nick="${esc(r.nickname)}" data-nav aria-label="${translateText("running_like_ghost", { v3: esc(r.nickname) })}" title="${translateText("time_attack_with_a_car_like")}">👻<span> ${translateText("race_ghost")}</span></button>`}${r.stock === false ? `<button class="gm-btn small ol-copy" data-act="olCopyBuild" data-car="${esc(r.car)}" data-build="${esc(r.build)}" data-nick="${esc(r.nickname)}" data-nav aria-label="${translateText("follow_the_assembly_of", { v3: esc(r.nickname) })}" title="${translateText("putting_this_assembly_into_my_only", { v4: esc((c && c.id === r.car && c.name) || r.car) })}">🔧<span> ${translateText("try_it")}</span></button>` : ''}</span></li>`;
         })
         .join('')}</ol>`;
     } catch (err) {
-      console.warn('온라인 순위표', err);
-      if (seq === olSeq) board.innerHTML = '<div class="none">순위표를 불러오지 못했어요 (인터넷 확인)</div>';
+      console.warn(translateText("online_leaderboards_2"), err);
+      if (seq === olSeq) board.innerHTML = `<div class="none">${translateText("failed_to_load_the_leaderboard_check")}</div>`;
     }
   }
 
@@ -1211,7 +1220,7 @@ export async function runHome() {
       const md = progress.lessons[l.id]?.medal || 0;
       return `<button class="gm-btn ax-card m${md}" data-act="acLesson" data-id="${l.id}" data-nav>
         <span class="ax-art">${academyArt(l.art)}</span>
-        <span class="ax-tx"><b>${esc(l.name)}</b><small>${esc(l.short)}</small><em>${esc(mapName(l.map))}${l.extra && l.extra.bots ? ' · 연습 상대' : ''} · 약 ${l.mins}분</em></span>
+        <span class="ax-tx"><b>${esc(l.name)}</b><small>${esc(l.short)}</small><em>${translateText("about_min", { v5: esc(mapName(l.map)), v6: l.extra && l.extra.bots ? ` ${translateText("practice_partner")}` : '', v7: l.mins })}</em></span>
         <span class="ax-medal" title="${MEDAL_NAMES[md]}">${md ? MEDALS[md] : '<i>▶</i>'}</span></button>`;
     };
     const groups = GROUPS.map((g) => {
@@ -1225,29 +1234,29 @@ export async function runHome() {
         .map((t) => {
           const lm = lessonMeta(t);
           const md = LESSONS.some((x) => x.id === t) ? progress.lessons[t]?.medal || 0 : 0;
-          return `<span title="${esc(lm.name)}${md ? ` · 내 레슨 ${MEDAL_NAMES[md]}` : ''}">${lm.icon}<small>${esc(lm.name)}</small>${md ? `<i>${MEDALS[md]}</i>` : ''}</span>`;
+          return `<span title="${esc(lm.name)}${md ? ` ${translateText("my_lesson", { v0: MEDAL_NAMES[md] })}` : ''}">${lm.icon}<small>${esc(lm.name)}</small>${md ? `<i>${MEDALS[md]}</i>` : ''}</span>`;
         })
         .join('');
       const paint = unlocks.paintOf(lv.paint);
       return `<div class="ax-lic ${have ? 'have' : can ? 'open' : 'locked'}" style="--lc:${lv.color}">
-        <div class="ax-lhead">${licenseBadge(lv.id, { size: 46 })}<div><b>${esc(lv.name)} <small>${esc(lv.sub)}</small></b><span>${esc(lv.desc)}</span></div>${have ? '<em class="ax-pass">✓ 합격</em>' : ''}</div>
+        <div class="ax-lhead">${licenseBadge(lv.id, { size: 46 })}<div><b>${esc(lv.name)} <small>${esc(lv.sub)}</small></b><span>${esc(lv.desc)}</span></div>${have ? `<em class="ax-pass">${translateText("pass")}</em>` : ''}</div>
         <div class="ax-tasks">${tasks}</div>
-        <div class="ax-rule">과제마다 기회 2번 · 모두 <b>${MEDALS[lv.need]} ${MEDAL_NAMES[lv.need]}</b> 이상이면 합격</div>
-        <div class="ax-rew"><span class="sw" style="--c:${(paint && paint.body) || '#fff'}"></span>${esc((paint && paint.name) || '')} 색 · +${lv.xp} XP · 배지</div>
-        <button class="gm-btn ${!have && can ? 'primary' : ''} ax-go" data-act="acExam" data-lic="${lv.id}" data-nav>${have ? '↺ 다시 보기' : can ? '시험 보기 ›' : `🔒 ${esc(LICENSES[i - 1].name)} 먼저`}</button></div>`;
+        <div class="ax-rule">${translateText("opportunity_2_times_for_each_assignment")} <b>${MEDALS[lv.need]} ${MEDAL_NAMES[lv.need]}</b> ${translateText("if_more_than_that_you_will")}</div>
+        <div class="ax-rew"><span class="sw" style="--c:${(paint && paint.body) || '#fff'}"></span>${translateText("color_xp_badge", { v11: esc((paint && paint.name) || ''), v12: lv.xp })}</div>
+        <button class="gm-btn ${!have && can ? 'primary' : ''} ax-go" data-act="acExam" data-lic="${lv.id}" data-nav>${have ? translateText("replay") : can ? translateText("take_the_exam") : translateText("first", { v0: esc(LICENSES[i - 1].name) })}</button></div>`;
     };
     views.academy.innerHTML = `
       <div class="ax">
         <div class="ax-head">
-          <button class="gm-btn small ax-back" data-go="main" data-nav>‹ 홈으로</button>
-          <div class="ax-title"><div><b>드라이빙 아카데미</b><small>먼저 레슨으로 연습해요 · 시험을 통과하면 라이선스 배지를 받아요</small></div></div>
-          <div class="ax-sum"><span>🥇 <b>${sum.gold}</b></span><span>🥈 <b>${sum.silver}</b></span><span>🥉 <b>${sum.bronze}</b></span><span class="n">레슨 ${sum.done}/${sum.total}</span>${top ? `<span class="lic">${licenseChip(top, 24)}</span>` : ''}</div>
+          <button class="gm-btn small ax-back" data-go="main" data-nav>${translateText("home")}</button>
+          <div class="ax-title"><div><b>${translateText("driving_academy")}</b><small>${translateText("first_practice_with_lessons_if_you")}</small></div></div>
+          <div class="ax-sum"><span>🥇 <b>${sum.gold}</b></span><span>🥈 <b>${sum.silver}</b></span><span>🥉 <b>${sum.bronze}</b></span><span class="n">${translateText("lesson", { v3: sum.done, v4: sum.total })}</span>${top ? `<span class="lic">${licenseChip(top, 24)}</span>` : ''}</div>
         </div>
         <div class="ax-body">
-          <div class="ax-lessons h-panel"><button class="gm-btn hm-tutorial" data-act="tutorial" data-nav><span>🚦</span><span><b>처음이라면 · 튜토리얼</b><small>출발·브레이크·자동 변신을 차근차근</small></span><span>›</span></button>${groups}</div>
-          <div class="ax-side h-panel"><h3 class="ax-sh">라이선스 시험 <small>선택 도전 · C → B → A → S 순서 · 배지·색·XP 보상</small></h3>${LICENSES.map(licCard).join('')}</div>
+          <div class="ax-lessons h-panel"><button class="gm-btn hm-tutorial" data-act="tutorial" data-nav><span>🚦</span><span><b>${translateText("if_it_s_your_first_time")}</b><small>${translateText("start_break_and_automatic_transformation_step")}</small></span><span>›</span></button>${groups}</div>
+          <div class="ax-side h-panel"><h3 class="ax-sh">${translateText("license_exam")} <small>${translateText("selection_challenge_c_b_a_s")}</small></h3>${LICENSES.map(licCard).join('')}</div>
         </div>
-        <div class="ax-foot"><span class="ax-car">🏎️ ${esc(carOf(carId).name)} · 이 차로 연습해요 · 차는 '레이스 시작'에서 바꿔요</span></div>
+        <div class="ax-foot"><span class="ax-car">${translateText("practice_with_this_car_change_the", { v8: esc(carOf(carId).name) })}</span></div>
       </div>`;
   }
   window.addEventListener('gimmick:academy', () => view === 'academy' && renderAcademy());
@@ -1288,11 +1297,12 @@ export async function runHome() {
     const enter = () => {
       enterView(views[name], direction);
       enterList(views[name].querySelectorAll({
-        main: '.h-item', mode: '.h-mode', map: '.h-map', season: '.sx-order li',
+        main: '.h-item', mode: '.h-modecard', map: '.h-map', season: '.sx-order li',
         car: '.h-carcard', academy: '.ax-card', meta: '.mt-ach, .mt-product', records: '.hr-mchip',
       }[name] || '[data-menu-list-item]'));
     };
-    if (from) shareView(from, update, to, { direction, enter });
+    // 차고에서 돌아갈 때는 화면과 초점을 바꾼 뒤 등장 효과만 재생해요.
+    if (from && !(previous === 'car' && isBack)) shareView(from, update, to, { direction, enter });
     else { update(); enter(); }
   }
   function showNow(name, focus, sub) {
@@ -1320,7 +1330,7 @@ export async function runHome() {
     if (name === 'season') renderSeason();
     if (name === 'map' || name === 'season') renderRideCard();
     if (['mode', 'car', 'map', 'season', 'records'].includes(name)) scheduleViewThumbs();
-    if (name === 'car') { const back = views.car.querySelector('.hm-catalog-home'); back.hidden = false; back.dataset.go = garageReturn; back.textContent = garageReturn === 'main' ? '‹ 홈' : '‹ 맵'; views.car.classList.toggle('p3-fromhome', garageReturn === 'main'); }
+    if (name === 'car') { const back = views.car.querySelector('.hm-catalog-home'); back.hidden = false; back.dataset.go = garageReturn; back.textContent = garageReturn === 'main' ? translateText("home_2") : translateText("track"); views.car.classList.toggle('p3-fromhome', garageReturn === 'main'); }
     refreshFlow();
     if (name === 'academy') renderAcademy();
     if (name === 'meta') sub ? metaPage.showTab(sub, false) : metaPage.render();
@@ -1347,9 +1357,9 @@ export async function runHome() {
     const rm = RACE_MODES.find((x) => x.id === raceMode);
     home.style.setProperty('--m3-map', `url("${new URL(`./art/maps/${m.id}.webp`, import.meta.url).href}")`);
     views.main.querySelector('.m3-heading h1').textContent = c.name;
-    views.main.querySelector('.m3-heading p').textContent = `오늘의 코스, ${m.title}`;
+    views.main.querySelector('.m3-heading p').textContent = translateText("today_s_course", { v0: m.title });
     views.main.querySelector('.m3-class').textContent = classOfId(c.class)?.name || '';
-    views.main.querySelector('.h-start .sel').textContent = `${m.title} · ${rm?.name || '봇 레이스'} · ${c.name}`;
+    views.main.querySelector('.h-start .sel').textContent = `${m.title} · ${rm?.name || translateText("race_vs_ai")} · ${c.name}`;
     {
       // 큰 시작 버튼: 고른 맵·차·방식 딱지 + 차 사진
       const chip = (k, t) => (views.main.querySelector(`.hx-chips [data-c="${k}"]`).textContent = t);
@@ -1361,7 +1371,7 @@ export async function runHome() {
     views.mode.querySelector('.who').textContent = `🗺️ ${m.title} · 🏎️ ${c.name}`;
     views.main.querySelector('.h-cartag .tg').textContent = c.tag || '';
     views.main.querySelector('.h-cartag .n').textContent = c.name;
-    views.map.querySelector('.who').textContent = `🏎️ ${c.name} · 이 차로 달려요`;
+    views.map.querySelector('.who').textContent = translateText("run_by_this_car", { v0: c.name });
   }
 
   /** 큰 시작 버튼의 차 사진 (carThumbs가 찍어 둔 것, 아직 없으면 그림 글자) */
@@ -1387,23 +1397,23 @@ export async function runHome() {
     metaHomeCar = carId;
     const s = meta.get();
     const wl = walletNow(); // 조각 3종 (⬡ 피트 · ◆ 강화 · ✿ 커스텀)
-    for (const b of home.querySelectorAll('[data-wallet]')) b.textContent = (wl[b.dataset.wallet] || 0).toLocaleString('ko-KR');
-    home.querySelector('.mt-wallet-btn').setAttribute('aria-label', '내 조각 ' + CURRENCY_IDS.map((k) => CURRENCIES[k].name + ' ' + (wl[k] || 0)).join(', ') + ' · 상점 열기');
+    for (const b of home.querySelectorAll('[data-wallet]')) b.textContent = formatNumber((wl[b.dataset.wallet] || 0));
+    home.querySelector('.mt-wallet-btn').setAttribute('aria-label', `${translateText("my_piece")} ` + CURRENCY_IDS.map((k) => CURRENCIES[k].name + ' ' + (wl[k] || 0)).join(', ') + ` ${translateText("open_the_store")}`);
     const products = meta.shop({carId});
     const available = products.filter(p => G('shop') && !gate.rewardLock(p) && p.canBuy && p.canAfford && !p.owned);
     const pc = available.filter(p => p.kind === 'part').length, carN = available.filter(p => p.kind === 'car').length, cc = available.length - pc - carN;
     const badge = [carN ? '🚗' + carN : '', pc ? '🔧' + pc : '', cc ? '✦' + cc : ''].filter(Boolean).join(' ');
-    views.main.querySelector('.hm-shop small').textContent = available.length ? '지금 살 수 있어요 · ' + badge : '차 · 부품 · 코스튬 · 색 · 세리머니';
+    views.main.querySelector('.hm-shop small').textContent = available.length ? `${translateText("i_can_buy_it_now")} ` + badge : translateText("tea_parts_costume_color_ceremony");
     const wallet = home.querySelector('.mt-wallet-btn');
     let wb = wallet.querySelector('.hm-wallet-badge');
     if (!wb) { wb = document.createElement('span'); wb.className = 'hm-wallet-badge'; wallet.append(wb); }
     wb.textContent = badge; wb.hidden = !G('shop') || !available.length;
     const fresh = !G('parts') ? [] : parts.listParts(null, {carId}).filter(p => p.owned && !p.equipped);
-    views.main.querySelector('.hm-garage small').textContent = fresh.length ? '새 부품 ' + fresh.length + ' · 이 차에 아직 안 끼웠어요' : '차 구경 · 조립 · 꾸미기';
+    views.main.querySelector('.hm-garage small').textContent = fresh.length ? `${translateText("new_parts")} ` + fresh.length + ` ${translateText("i_haven_t_put_it_in")}` : translateText("browse_build_and_customize");
     views.car.querySelector('.ct-parts .ct-badge').textContent = fresh.length ? '● ' + fresh.length : '';
     const next = nextRewards({carId,n:1})[0];
     const goals=Object.values(s.periods).flatMap(p=>p.goals),pt=s.playtime;const claimable=goals.filter(g=>!g.claimed&&g.progress>=g.goal).length+(s.attendance.day!==s.periods.daily.key?1:0)+[900,1800,3600].filter((v,i)=>pt.seconds>=v&&!pt.claimed.includes(i)).length;
-    const line=views.main.querySelector('.hm-rewards');line.querySelector('small').textContent='오늘 남은 미션 '+s.periods.daily.goals.filter(g=>!g.claimed).length+' · 받을 보상 '+claimable;line.classList.toggle('ms-has-reward',G('goals')&&claimable>0);
+    const line=views.main.querySelector('.hm-rewards');line.querySelector('small').textContent=`${translateText("today_s_remaining_mission")} `+s.periods.daily.goals.filter(g=>!g.claimed).length+` ${translateText("rewards_to_be_received")} `+claimable;line.classList.toggle('ms-has-reward',G('goals')&&claimable>0);
   }
   // 해금 잠금 표시는 refreshMetaHome이 홈 줄 글자를 다시 쓸 때마다 (show()도 이걸 부름)
   const refreshMetaHome0 = refreshMetaHome;
@@ -1418,14 +1428,15 @@ export async function runHome() {
     try {
       p = profile.get();
     } catch {}
-    if (!p) p = { level: 1, title: '루키 티어', icon: '🔰', color: '#8fd3ff', pct: 0, have: 0, need: 200, races: 0, wins: 0 };
+    if (!p) p = { level: 1, title: translateText("rookie_tier"), icon: '🔰', color: '#8fd3ff', pct: 0, have: 0, need: 200, races: 0, wins: 0 };
     box.style.setProperty('--lc', p.color || '#8fd3ff');
     box.querySelector('.hx-lic').textContent = p.icon || '🔰';
     box.querySelector('.lv').textContent = `Lv.${p.level} ${p.title}`;
     box.querySelector('.hx-xp i').style.width = `${Math.round((p.pct || 0) * 100)}%`;
-    box.querySelector('.hx-xp').title = `다음 레벨까지 ${Math.max(0, p.need - p.have)} XP · ${p.have} / ${p.need} XP`;
+    box.querySelector('.hx-xp').title = translateText("xp_xp", { v0: Math.max(0, p.need - p.have), v1: p.have, v2: p.need });
     const nx = nextRewards({carId,n:1})[0];
-    box.title = p.have + ' / ' + p.need + ' XP' + (nx ? ' · 다음 보상 Lv.'+nx.level+' '+nx.name : '') + '\n누르면 이름 바꾸기';
+    box.title = p.have + ' / ' + p.need + ' XP' + (nx ? ` ${translateText("the_following_rewards_lv")}`+nx.level+' '+nx.name : '') + `
+${translateText("press_to_change_the_name")}`;
     box.querySelector('.st').hidden = true;
     box.querySelector('.hx-aclic').hidden = true;
   }
@@ -1444,8 +1455,8 @@ export async function runHome() {
     const giftOnly = !n && !featOnly;
     n ||= {from:profile.get().level,to:profile.get().level,cars:[],paints:[]};
     const newRewards = featOnly ? [] : rewardsBetween(n.from,n.to,{carId});
-    const items = newRewards.map(x=>'<li><i>'+esc(x.icon)+'</i>'+esc(x.name)+(gate.rewardLock(x)?' · '+gate.rewardLockText(x):x.how==='coin'?(x.state==='owned'?' · 보유':G('shop')?' · 구매 가능':' · 🔒 Lv.'+gate.levelOf('shop')+'에 열려요'):'')+'</li>');
-    items.push(...partNews.map(x=>'<li><i>🎁</i>'+esc(x.name)+(!G('parts')?' · 🔒 Lv.'+gate.levelOf('parts')+'에 열려요':'')+'</li>'));
+    const items = newRewards.map(x=>'<li><i>'+esc(x.icon)+'</i>'+esc(x.name)+(gate.rewardLock(x)?' · '+gate.rewardLockText(x):x.how==='coin'?(x.state==='owned'?` ${translateText("retained")}`:G('shop')?` ${translateText("available_for_purchase")}`:' · 🔒 Lv.'+gate.levelOf('shop')+translateText("open_to")):'')+'</li>');
+    items.push(...partNews.map(x=>'<li><i>🎁</i>'+esc(x.name)+(!G('parts')?' · 🔒 Lv.'+gate.levelOf('parts')+translateText("open_to"):'')+'</li>'));
     const hasParts = parts.ownedParts().length > 0 && (partNews.length > 0 || newRewards.some(x => x.kind === 'part')) && G('parts');
     const hasCustom = newRewards.some(x => ['paint','costume'].includes(x.kind) && !gate.rewardLock(x));
     const rewardTab = hasParts ? 'parts' : hasCustom ? 'custom' : 'info';
@@ -1454,12 +1465,12 @@ export async function runHome() {
     const coachFeat = firstCoach && feats.find((f) => f.coach === firstCoach);
     const el = document.createElement('div');
     el.className = 'gx-news' + (feats.length ? ' fg-news' : '');
-    el.innerHTML = `<div class="gx-newsbox" role="dialog" aria-modal="true"><div class="gx-burst">🎉</div><h3>${featOnly ? '새 기능이 열렸어요!' : giftOnly ? '새 부품을 받았어요' : `Lv.${n.to} 달성!`}</h3>
-      ${feats.length ? `${featOnly ? '' : '<p class="fg-sub">🎉 새 기능이 열렸어요</p>'}<ul class="fg-feats">${feats.map((f) => `<li><i>${esc(f.icon)}</i><span>${esc(f.name)}<small>${esc(f.desc)}</small></span></li>`).join('')}</ul>` : ''}
-      ${items.length ? `<p>새로 열렸어요</p><ul>${items.join('')}</ul>` : featOnly ? '' : '<p>계속 달리면 새 차와 색이 열려요</p>'}
-      ${feats.some(f => f.id === 'upgrade') && !parts.ownedParts().length ? '<p>먼저 부품을 하나 사 보세요</p>' : ''}
-      ${nx && !featOnly ? `<div class="gx-nx">다음 보상 · Lv.${nx.level} ${esc(nx.name)}</div>` : ''}
-      <div class="gx-newsbtns">${coachFeat ? `<button class="gm-btn primary" data-gx="coach">${esc(coachFeat.icon)} ${esc(coachFeat.name)} 보러 가기</button>` : ''}${items.length && G('garage') && !(coachFeat?.id === 'garage' && rewardTab === 'info') ? `<button class="gm-btn${coachFeat ? '' : ' primary'}" data-gx="car">${hasParts ? '🔧 부품 끼우기' : hasCustom ? '🎨 꾸미기 보러 가기' : '🚗 차고 보러 가기'}</button>` : ''}<button class="gm-btn" data-gx="ok">${coachFeat ? '나중에' : '확인'}</button></div></div>`;
+    el.innerHTML = `<div class="gx-newsbox" role="dialog" aria-modal="true"><div class="gx-burst">🎉</div><h3>${featOnly ? translateText("a_new_feature_is_open") : giftOnly ? translateText("i_got_a_new_part") : translateText("achieved_lv", { v0: n.to })}</h3>
+      ${feats.length ? `${featOnly ? '' : `<p class="fg-sub">${translateText("a_new_feature_has_been_opened")}</p>`}<ul class="fg-feats">${feats.map((f) => `<li><i>${esc(f.icon)}</i><span>${esc(f.name)}<small>${esc(f.desc)}</small></span></li>`).join('')}</ul>` : ''}
+      ${items.length ? `<p>${translateText("newly_opened")}</p><ul>${items.join('')}</ul>` : featOnly ? '' : `<p>${translateText("if_you_keep_running_the_new")}</p>`}
+      ${feats.some(f => f.id === 'upgrade') && !parts.ownedParts().length ? `<p>${translateText("buy_a_part_first")}</p>` : ''}
+      ${nx && !featOnly ? `<div class="gx-nx">${translateText("the_following_rewards_lv_2", { v0: nx.level, v1: esc(nx.name) })}</div>` : ''}
+      <div class="gx-newsbtns">${coachFeat ? `<button class="gm-btn primary" data-gx="coach">${translateText("go_to", { v0: esc(coachFeat.icon), v1: esc(coachFeat.name) })}</button>` : ''}${items.length && G('garage') && !(coachFeat?.id === 'garage' && rewardTab === 'info') ? `<button class="gm-btn${coachFeat ? '' : ' primary'}" data-gx="car">${hasParts ? translateText("inserting_parts") : hasCustom ? translateText("go_to_decorate") : translateText("go_to_see_your_garage")}</button>` : ''}<button class="gm-btn" data-gx="ok">${coachFeat ? translateText("afterwards") : translateText("confirmation")}</button></div></div>`;
     const close = () => {
       if (!el.isConnected) return;
       el.remove();
@@ -1513,7 +1524,7 @@ export async function runHome() {
     const back = views.map.querySelector('.h-maps .head .bar [data-go]');
     if (back) {
       back.dataset.go = G('time') ? 'mode' : 'main';
-      back.innerHTML = G('time') ? '‹ 방식 <kbd>Backspace</kbd>' : '‹ 홈으로 <kbd>Backspace</kbd>';
+      back.innerHTML = G('time') ? `${translateText("mode")} <kbd>Backspace</kbd>` : `${translateText("home")} <kbd>Backspace</kbd>`;
     }
     refreshCoachChip();
   }
@@ -1528,7 +1539,8 @@ export async function runHome() {
     if (!chip) return;
     const list = gate.coachActive() ? gate.pendingCoaches() : [];
     chip.hidden = !list.length || !!coach.running;
-    chip.querySelector('span').textContent = `새 안내 ${list.length} · ${list[0] ? list[0].name : ''}`;
+    chip.dataset.count = String(list.length);
+    chip.querySelector('span').textContent = translateText("new_guidance", { v0: list.length, v1: list[0] ? list[0].name : '' });
     chip.title = list.map((c) => c.name).join(' · ');
   }
   /** 잠긴 것을 누르면 이동 대신 작은 말풍선 */
@@ -1554,9 +1566,9 @@ export async function runHome() {
     if (!n) { gate.markSeenAll(false); return false; }
     const el = document.createElement('div');
     el.className = 'gx-news fg-news';
-    el.innerHTML = `<div class="gx-newsbox" role="dialog" aria-modal="true"><div class="gx-burst">🎓</div><h3>새 안내가 ${n}개 있어요</h3>
-      <p>차고 · 부품 조립 · 상점 같은 기능을 버튼을 짚어 가며 알려 줘요. 이미 아는 기능은 건너뛰어도 돼요.</p>
-      <div class="gx-newsbtns"><button class="gm-btn primary" data-fg="see">보기</button><button class="gm-btn" data-fg="skip">모두 건너뛰기</button></div></div>`;
+    el.innerHTML = `<div class="gx-newsbox" role="dialog" aria-modal="true"><div class="gx-burst">🎓</div><h3>${translateText("new_guides_available", { v0: n })}</h3>
+      <p>${translateText("tell_us_about_functions_such_as")}</p>
+      <div class="gx-newsbtns"><button class="gm-btn primary" data-fg="see">${translateText("look")}</button><button class="gm-btn" data-fg="skip">${translateText("skip_all")}</button></div></div>`;
     const done = (see) => {
       el.remove();
       gate.markSeenAll(!see);
@@ -1593,11 +1605,11 @@ export async function runHome() {
   // ------------------------------------------------------------------ 레이스 방식 고르기
   views.mode.innerHTML = `
     <div class="h-modes">
-      <div class="head"><div><h2>레이스 방식</h2><div class="who"></div></div>
-        <div class="bar"><button class="gm-btn" data-go="main" data-nav>‹ 홈으로</button><button class="gm-btn primary" data-act="nextMode" data-coach="mode.next" data-nav>다음: 맵 고르기 › <kbd>Enter</kbd></button></div></div>
+      <div class="head"><div><h2>${translateText("race_mode_2")}</h2><div class="who"></div></div>
+        <div class="bar"><button class="gm-btn" data-go="main" data-nav>${translateText("home")}</button><button class="gm-btn primary" data-act="nextMode" data-coach="mode.next" data-nav>${translateText("next_track")} <kbd>Enter</kbd></button></div></div>
       <div class="h-modegrid">${RACE_MODES.map(
         (m) => `<div class="h-mode" data-mode="${m.id}">
-          <button class="gm-btn h-modecard" data-art="${m.id}" data-nav data-pick="${m.id}" data-coach="mode.${m.id}"${m.id !== 'race' ? ` data-gate="${gate.MODE_FEATURE[m.id] || 'play'}"` : ''}><b>${esc(m.id === 'champ' ? '그랑프리 · 시즌' : m.name)}</b><small>${esc(m.id === 'item' ? '아이템과 부스터로 순위 경쟁' : m.id === 'time' ? '고스트와 최고 기록 경쟁' : m.desc)}</small><span class="chk">✓</span></button>
+          <button class="gm-btn h-modecard" data-art="${m.id}" data-nav data-pick="${m.id}" data-coach="mode.${m.id}"${m.id !== 'race' ? ` data-gate="${gate.MODE_FEATURE[m.id] || 'play'}"` : ''}><b>${esc(m.id === 'champ' ? translateText("grand_prix_season") : m.name)}</b><small>${esc(m.id === 'item' ? translateText("ranked_by_items_and_boosters") : m.id === 'time' ? translateText("ghost_and_best_records_competition") : m.desc)}</small><span class="chk">✓</span></button>
           <div class="opts"></div></div>`,
       ).join('')}</div>
       <section class="rc-mode-detail">
@@ -1606,22 +1618,47 @@ export async function runHome() {
       </section>
       <div class="h-modesum">
         <canvas width="360" height="170"></canvas>
-        <div class="i"><small>맵</small><b data-s="mt"></b><span data-s="mm"></span></div>
-        <div class="i"><small>차</small><b data-s="ct"></b><span data-s="cm"></span></div>
-        <div class="i"><small>내 최고 기록 (이 차)</small><b data-s="rb"></b><span data-s="rm"></span></div>
-        <div class="b"><button class="gm-btn small" data-go="map" data-nav>🗺️ 맵</button><button class="gm-btn small" data-go="car" data-gate="garage" data-nav>🏎️ 차</button></div>
+        <div class="i"><small>${translateText("map")}</small><b data-s="mt"></b><span data-s="mm"></span></div>
+        <div class="i"><small>${translateText("car")}</small><b data-s="ct"></b><span data-s="cm"></span></div>
+        <div class="i"><small>${translateText("my_best_record_this_car")}</small><b data-s="rb"></b><span data-s="rm"></span></div>
+        <div class="b"><button class="gm-btn small" data-go="map" data-nav>${translateText("map_2")}</button><button class="gm-btn small" data-go="car" data-gate="garage" data-nav>${translateText("tea")}</button></div>
       </div>
     </div>`;
+  let weekendLength = 'normal', weekendEnabled = false;
+  try {
+    const saved = JSON.parse(localStorage.getItem('gimmick.weekendOptions') || '{}');
+    weekendEnabled = saved.enabled === true;
+    if (['short', 'normal', 'long'].includes(saved.length)) weekendLength = saved.length;
+  } catch {}
+  const weekendOptions = document.createElement('div');
+  weekendOptions.innerHTML = `<label class="h-mopt rw-choice"><span>${translateText("race_weekend")}</span><input type="checkbox" data-nav aria-label="${translateText("race_weekend")}"></label>
+    <label class="h-mopt rw-choice"><span>${translateText("length")}</span><select data-nav aria-label="${translateText("lace_length")}" title="${translateText("shortly_about_3_minutes_usually_about")}"><option value="short">${translateText("short_3_minutes")}</option><option value="normal">${translateText("usually_6_minutes")}</option><option value="long">${translateText("11_minutes_long")}</option></select></label>`;
+  const weekendSwitch = weekendOptions.querySelector('input'), weekendSelect = weekendOptions.querySelector('select');
+  weekendSwitch.checked = weekendEnabled;
+  weekendSelect.value = weekendLength;
+  weekendSelect.disabled = !weekendEnabled;
+  const saveWeekendOptions = () => {
+    weekendEnabled = weekendSwitch.checked;
+    weekendLength = weekendSelect.value;
+    weekendSelect.disabled = !weekendEnabled;
+    try { localStorage.setItem('gimmick.weekendOptions', JSON.stringify({ enabled: weekendEnabled, length: weekendLength })); } catch {}
+  };
+  weekendSwitch.addEventListener('change', saveWeekendOptions);
+  weekendSelect.addEventListener('change', saveWeekendOptions);
+  const weekendStyle = document.createElement('link');
+  weekendStyle.rel = 'stylesheet';
+  weekendStyle.href = new URL('./raceWeekend.css', import.meta.url).href;
+  document.head.append(weekendStyle);
   // 방식마다 고를 수 있는 것 (설정 값을 바로 바꿈: 홈 설정·Esc 메뉴 설정과 같은 값)
   const MODE_OPTS = { item: ['bots', 'botLevel'], race: ['bots', 'botLevel'], champ: ['bots', 'botLevel'], time: ['ghost'], net: [], free: [] };
-  const OPT_LABEL = { bots: '봇 수', botLevel: '봇 실력', ghost: '고스트' };
+  const OPT_LABEL = { bots: translateText("bots_can"), botLevel: translateText("bot_skills"), ghost: translateText("ghost") };
   const MODE_TIPS = {
-    race: '🏁 봇들과 같은 출발선에서 출발해요. 봇은 내 차와 같은 등급의 차를 타요',
-    item: '🎁 상자를 지나 아이템을 얻어요. 화면 위 아이템 칸을 누르거나 ' + keybinds.label('booster') + ' 키로 사용해요',
-    time: '⏱️ 혼자 달리며 고스트(내 최고 기록)와 겨뤄요. 구간마다 빨라졌는지 느려졌는지 알려 줘요',
-    net: '🌐 방을 만들어 코드를 친구에게 보내거나, 친구 코드로 들어가요. 모두 준비되면 같이 출발해요',
-    free: '🧭 봇·고스트 없이 혼자 달려요. 코스를 익히거나 레이싱 라인을 연습할 때 좋아요',
-    champ: '🏆 같은 봇들과 여러 맵을 차례로 달려요. 1~8위는 25·18·15·12·10·8·6·4점! 합계가 높으면 우승해요. 동점이면 우승 횟수 → 가장 높은 순위로 비교해요. 진행은 자동 저장돼요',
+    race: translateText("start_from_the_same_starting_line"),
+    item: `${translateText("pass_the_box_and_get_the")} ` + keybinds.label('booster') + ` ${translateText("use_it_as_the_key")}`,
+    time: translateText("run_alone_and_compete_with_the"),
+    net: translateText("create_a_room_and_send_the"),
+    free: translateText("run_alone_without_bots_and_ghosts"),
+    champ: translateText("run_on_the_same_bots_and"),
   };
   for (const box of views.mode.querySelectorAll('.h-mode')) {
     const card = box.querySelector('.h-modecard');
@@ -1630,13 +1667,14 @@ export async function runHome() {
     const keys = MODE_OPTS[box.dataset.mode] || [];
     if (box.dataset.mode === 'champ') box.querySelector('.h-modecard').insertAdjacentHTML('afterend', '<div class="h-champ"></div>');
     if (!keys.length) {
-      opts.innerHTML = `<div class="none">${box.dataset.mode === 'net' ? '방 만들기 · 코드로 참가' : '봇 없음 · 고스트 없음'}</div>`;
+      opts.innerHTML = `<div class="none">${box.dataset.mode === 'net' ? translateText("create_a_room_participate_in_code") : translateText("no_bot_no_ghost")}</div>`;
       continue;
     }
     opts.innerHTML = keys
-      .map((k) => `<div class="h-mopt" data-nav tabindex="0" data-adjust="${k}"><span>${OPT_LABEL[k]}</span><span class="v"><button tabindex="-1" data-adj="-1" aria-label="줄이기">‹</button><b></b><button tabindex="-1" data-adj="1" aria-label="늘리기">›</button></span></div>`)
+      .map((k) => `<div class="h-mopt" data-nav tabindex="0" data-adjust="${k}"><span>${OPT_LABEL[k]}</span><span class="v"><button tabindex="-1" data-adj="-1" aria-label="${translateText("letdown")}">‹</button><b></b><button tabindex="-1" data-adj="1" aria-label="${translateText("increasing")}">›</button></span></div>`)
       .join('');
   }
+  views.mode.querySelector('.h-mode[data-mode="race"] > .opts').append(...weekendOptions.children);
   /** 레이스 방식 화면 아래 요약: 코스 그림 + 맵·차·내 기록 */
   function refreshModeSummary() {
     const m = mapOf(mapId), c = carOf(carId), info = mapInfo[mapId] || {};
@@ -1644,34 +1682,34 @@ export async function runHome() {
     drawTrackThumb(box.querySelector('canvas'), info.pts || [], m.theme);
     const set = (k, v) => (box.querySelector(`[data-s="${k}"]`).textContent = v);
     set('mt', m.title);
-    set('mm', info.free ? '자유 주행' : `약 ${info.km >= 10 ? info.km.toFixed(0) : (info.km || 0).toFixed(1)} km · ${info.laps}바퀴 · ${'★'.repeat(m.difficulty || 1)}`);
+    set('mm', info.free ? translateText("free_drive") : translateText("about_km_wheel", { v0: info.km >= 10 ? info.km.toFixed(0) : (info.km || 0).toFixed(1), v1: info.laps, v2: '★'.repeat(m.difficulty || 1) }));
     set('ct', c.name);
     const k = classOfId(c.class);
     set('cm', [k ? k.name.replace(/^[ABC]\s*/, '') : '', c.tag || ''].filter(Boolean).join(' · '));
     const mine = records.get(mapId, carId);
     box.querySelector('[data-s="rb"]').innerHTML = mine && mine.race ? `${fmtTime(mine.race)}${mine.raceAssist ? ASSIST_TAG : ''}` : '—';
-    set('rm', mine && mine.lap ? `최고 랩 ${fmtTime(mine.lap)}` : '아직 기록 없음');
+    set('rm', mine && mine.lap ? translateText("best_lap_2", { v0: fmtTime(mine.lap) }) : translateText("no_record_yet"));
   }
   function refreshModes() {
     views.mode.querySelectorAll('.h-mode').forEach((b) => b.classList.toggle('sel', b.dataset.mode === raceMode));
-    views.mode.querySelectorAll('.h-mopt').forEach((o) => {
+    views.mode.querySelectorAll('.h-mopt[data-adjust]').forEach((o) => {
       const d = SETTING_DEFS.find((x) => x.key === o.dataset.adjust);
       const v = settings.get(o.dataset.adjust);
       const opt = d && d.options.find((x) => x[0] === v);
-      o.querySelector('b').textContent = o.dataset.adjust === 'bots' ? `${v}대` : opt ? opt[1] : String(v);
+      o.querySelector('b').textContent = o.dataset.adjust === 'bots' ? translateText("cars", { v0: v }) : opt ? opt[1] : String(v);
     });
     refreshChamp();
     const m = RACE_MODES.find((x) => x.id === raceMode);
     const art = views.mode.querySelector('.rc-mode-art');
     art.style.setProperty('--mode-art', `url("${new URL(`./art/modes/${m.id}.webp`, import.meta.url).href}")`);
-    art.querySelector('h3').textContent = m.id === 'champ' ? '그랑프리 · 시즌' : m.name;
+    art.querySelector('h3').textContent = m.id === 'champ' ? translateText("grand_prix_season") : m.name;
     art.querySelector('p').textContent = m.desc;
     // 봇 실력 설명 (사용자 요청: 쉬움 = 처음 해도 이김, 중간 = 처음엔 어려움, 어려움 = 잘하는 사람과 비슷)
-    const LEVEL_TIP = { easy: '봇 쉬움: 처음 해도 이길 수 있어요', normal: '봇 중간: 처음 하는 사람은 이기기 어려워요', hard: '봇 어려움: 잘하는 사람과 비슷한 실력이에요', master: '봇 마스터: 어려움보다 훨씬 빨라요. 아주 잘해야 이겨요' };
+    const LEVEL_TIP = { easy: translateText("bot_easy_you_can_win_even"), normal: translateText("bots_in_the_middle_it_s"), hard: translateText("bot_difficulty_skills_similar_to_those"), master: translateText("bot_master_much_faster_than_the") };
     let lvTip = raceMode === 'race' || raceMode === 'item' || raceMode === 'champ' ? LEVEL_TIP[settings.get('botLevel') || 'normal'] || '' : '';
     views.mode.querySelector('.h-modetip').textContent = [MODE_TIPS[raceMode] || '', lvTip].filter(Boolean).join(' · ');
     views.mode.querySelector('[data-act="nextMode"]').innerHTML = raceMode === 'net'
-      ? '🌐 방 만들기 · 참가 <kbd>Enter</kbd>' : raceMode === 'champ' ? '다음: 시즌 맵 구성 › <kbd>Enter</kbd>' : '다음: 맵 고르기 › <kbd>Enter</kbd>';
+      ? `${translateText("making_participating_in_the_room")} <kbd>Enter</kbd>` : raceMode === 'champ' ? `${translateText("next_season_map_composition")} <kbd>Enter</kbd>` : `${translateText("next_track")} <kbd>Enter</kbd>`;
     padHint();
   }
 
@@ -1699,7 +1737,7 @@ export async function runHome() {
     box.classList.toggle('soon', champReady === false);
     box.classList.remove('running');
     if (champReady === false) {
-      el.innerHTML = '<div class="soonchip">🚧 준비 중</div>';
+      el.innerHTML = `<div class="soonchip">${translateText("preparing")}</div>`;
       return;
     }
     const st = champState();
@@ -1722,9 +1760,9 @@ export async function runHome() {
     const me = meI >= 0 ? tbl[meI] : null;
     const next = st.maps[done];
     const dots = st.maps.map((m, i) => `<i class="${i < done ? 'done' : i === done ? 'now' : ''}" title="${esc(mapOf(m).title || m)}"></i>`).join('');
-    el.innerHTML = `<div class="prog"><span class="dots">${dots}</span><b>${done}/${total}경기</b>${me ? ` · <b>${me.points}점</b> · ${meI + 1}위` : ''}</div>
-      <div class="nx">다음: ${esc(next ? mapOf(next).title || next : '-')} · ${esc(carOf(st.carId).name || st.carId)}</div>
-      <div class="b"><button class="gm-btn small primary" data-champ="resume" data-nav>▶ 이어 하기</button><button class="gm-btn small" data-champ="quit" data-nav>그만두기</button></div>`;
+    el.innerHTML = `<div class="prog"><span class="dots">${dots}</span><b>${translateText("match", { v1: done, v2: total })}</b>${me ? ` · <b>${translateText("point", { v0: me.points })}</b> ${translateText("position", { v1: meI + 1 })}` : ''}</div>
+      <div class="nx">${translateText("next", { v4: esc(next ? mapOf(next).title || next : '-'), v5: esc(carOf(st.carId).name || st.carId) })}</div>
+      <div class="b"><button class="gm-btn small primary" data-champ="resume" data-nav>${translateText("next_to")}</button><button class="gm-btn small" data-champ="quit" data-nav>${translateText("stop")}</button></div>`;
   }
   function nextMode() {
     if (raceMode === 'net') return openLobby({map:mapId,car:carId});
@@ -1736,20 +1774,20 @@ export async function runHome() {
     garageDetail(false, false); show('car');
   }
   function nextCar() {
-    if (!isOpen(carId) && !garageOnly) { if (carState(carId).buy) buyCarFlow(carId).then((ok) => ok && show(garageReturn)); else toast('🔒 가진 차를 골라 주세요'); return; }
+    if (!isOpen(carId) && !garageOnly) { if (carState(carId).buy) buyCarFlow(carId).then((ok) => ok && show(garageReturn)); else toast(translateText("please_choose_the_car_you_have")); return; }
     show(garageReturn);
   }
   function renderRideCard() {
     const c = carOf(carId), locked = !isOpen(carId);
     const costume = listCostumes(carId).find(x => x.id === unlocks.getCostume(carId));
-    const chips = (!parts.isStock(parts.getBuild(carId)) ? '<small>🔧 조립</small>' : '') + (costume ? '<small>✦ '+esc(costume.name)+'</small>' : '');
+    const chips = (!parts.isStock(parts.getBuild(carId)) ? `<small>${translateText("assembly")}</small>` : '') + (costume ? '<small>✦ '+esc(costume.name)+'</small>' : '');
     for (const name of ['map','season']) {
       const root = views[name].querySelector(name === 'map' ? '.h-maps' : '.sx-season');
       if (!root) continue;
       root.querySelector('.f3-ride')?.remove();
       const card = document.createElement('aside'); card.className = 'f3-ride' + (locked ? ' locked' : '');
       const url = thumbUrl(carId);
-      card.innerHTML = (url ? '<img alt="" src="'+esc(url)+'">' : '<span class="f3-photo">🏎️</span>') + '<div><small>지금 탈 차</small><strong>'+esc(c.name)+'</strong><span class="f3-chips"><small class="ct-grade" style="--cc:'+esc(classOfId(c.class)?.color || '#b4c4df')+'">'+esc(classOfId(c.class)?.name?.replace(/^[ABC]\s*/, '') || '기본')+' 등급</small>'+chips+(locked ? (carState(carId).buy ? '<small>⬡ '+carState(carId).price.toLocaleString('ko-KR')+' 으로 사야 해요</small>' : '<small>🔒 Lv.'+carState(carId).level+' 필요</small>') : '')+'</span></div><button class="gm-btn '+(locked?'primary':'')+'" data-act="prepGarage" data-gate="garage" data-coach="map.garageBtn" data-nav>'+(G('garage') ? '차고에서 바꾸기 <kbd>C</kbd>' : '<span class="fg-garagelock">'+gate.lockText('garage', true)+'</span> 차고')+'</button>';
+      card.innerHTML = (url ? '<img alt="" src="'+esc(url)+'">' : '<span class="f3-photo">🏎️</span>') + `<div><small>${translateText("getting_a_car_now")}</small><strong>`+esc(c.name)+'</strong><span class="f3-chips"><small class="ct-grade" style="--cc:'+esc(classOfId(c.class)?.color || '#b4c4df')+'">'+esc(classOfId(c.class)?.name?.replace(/^[ABC]\s*/, '') || translateText("basic"))+` ${translateText("rating")}</small>`+chips+(locked ? (carState(carId).buy ? '<small>⬡ '+formatNumber(carState(carId).price)+` ${translateText("you_have_to_buy_it")}</small>` : '<small>🔒 Lv.'+carState(carId).level+` ${translateText("necessity")}</small>`) : '')+'</span></div><button class="gm-btn '+(locked?'primary':'')+'" data-act="prepGarage" data-gate="garage" data-coach="map.garageBtn" data-nav>'+(G('garage') ? `${translateText("change_in_the_garage")} <kbd>C</kbd>` : '<span class="fg-garagelock">'+gate.lockText('garage', true)+`</span> ${translateText("garage")}`)+'</button>';
       card.dataset.coach = 'map.ride';
       if (name === 'map') { const bar = root.querySelector('.bar'); const go = bar?.querySelector('[data-act="start"]'); if (go) go.before(card); else root.querySelector('.head').after(card); } else root.querySelector('footer > div:last-child').insertBefore(card, root.querySelector('footer [data-act="start"]'));
       root.querySelectorAll('[data-act="start"]').forEach(btn => btn.disabled = locked || (name === 'season' && !seasonMaps.length));
@@ -1758,7 +1796,7 @@ export async function runHome() {
   function resumeChamp() {
     const cur = champState();
     const url = cur && champMod.champUrl();
-    if (url) launch(url, '🏆 시즌 이어 하기', (cur.results.length + 1) + '/' + cur.maps.length + '경기 · ' + mapOf(cur.maps[cur.results.length]).title);
+    if (url) launch(url, translateText("continuing_the_season"), (cur.results.length + 1) + '/' + cur.maps.length + `${translateText("match_2")} ` + mapOf(cur.maps[cur.results.length]).title);
   }
   let seasonKind = 'default', seasonCount = 5, seasonMaps = [], randomMaps = [], customMaps = [];
   const seasonPool = () => (champMod?.CHAMP_MAPS || maps.map(m => m.id)).filter(id => mapInfo[id]?.ok && !mapInfo[id].free);
@@ -1779,16 +1817,16 @@ export async function runHome() {
     const minutes = Math.max(1, Math.round(totalKm / 2));
     const mapMeta = id => {
       const m = mapOf(id), info = mapInfo[id];
-      return starsOf(m) + ' ' + (DIFF_WORD[m.difficulty || 1] || '') + ' · ' + info.km.toFixed(1) + ' km × ' + info.laps + '바퀴';
+      return starsOf(m) + ' ' + (DIFF_WORD[m.difficulty || 1] || '') + ' · ' + info.km.toFixed(1) + ' km × ' + info.laps + translateText("laps_2");
     };
     const oldFlow = views.season.querySelector('.hx-flow');
-    views.season.innerHTML = '<section class="sx-season h-panel"><header><div><h2>🏆 시즌 맵 구성</h2><p>맵을 고르고 여러 경기를 이어 달려요 · ' + esc(carOf(carId).name) + '</p></div></header>' +
-      '<div class="sx-scroll"><div class="sx-kinds" data-coach="season.kinds" role="group" aria-label="시즌 구성 방식">' + [['default', '기본 시즌', '전체 ' + pool.length + '개 맵 순서 그대로'], ['random', '🎲 랜덤', '겹치지 않게 무작위로'], ['custom', '직접 고르기', '넣고 빼고 순서도 자유롭게']].map(([id, title, desc]) => '<button class="gm-btn ' + (seasonKind === id ? 'on' : '') + '" data-nav data-season-kind="' + id + '" data-season-key="kind-' + id + '" aria-pressed="' + (seasonKind === id) + '"><b>' + title + '</b><small>' + desc + '</small></button>').join('') + '</div>' +
-      '<div class="sx-presets"><span>추천 묶음</span><button class="gm-btn small" data-nav data-season-preset="easy" data-season-key="easy">짧은 시즌 3경기 · 쉬움 위주</button><button class="gm-btn small" data-nav data-season-preset="tour" data-season-key="tour">변신 여행 3경기 · 바다·달·우주</button></div>' +
-      (seasonKind === 'random' ? '<div class="sx-random"><b>경기 수</b>' + [...new Set([3, 5, 7, 9, pool.length].filter(n => n <= pool.length))].map(n => '<button class="gm-btn small ' + (seasonCount === n ? 'on' : '') + '" data-nav data-season-count="' + n + '" data-season-key="count-' + n + '" aria-pressed="' + (seasonCount === n) + '">' + n + '경기</button>').join('') + '<button class="gm-btn" data-nav data-season-shuffle data-season-key="shuffle">🎲 다시 섞기</button></div>' : '') +
-      '<div class="sx-layout"><div class="sx-order"><h3>달릴 순서 <small>' + seasonMaps.length + '경기 / 최대 ' + pool.length + '경기</small></h3><ol>' + seasonMaps.map((id, i) => '<li><span class="sx-num">' + (i + 1) + '</span><canvas width="160" height="90" data-season-thumb="' + id + '"></canvas><div><b>' + esc(mapOf(id).title) + '</b><small>' + mapMeta(id) + '</small></div>' + (seasonKind === 'custom' ? '<div class="sx-move"><button class="gm-btn small" data-nav data-season-move="' + i + '" data-dir="-1" data-season-key="up-' + id + '" aria-label="' + esc(mapOf(id).title) + ' 앞으로" ' + (i === 0 ? 'disabled' : '') + '>▲</button><button class="gm-btn small" data-nav data-season-move="' + i + '" data-dir="1" data-season-key="down-' + id + '" aria-label="' + esc(mapOf(id).title) + ' 뒤로" ' + (i === seasonMaps.length - 1 ? 'disabled' : '') + '>▼</button><button class="gm-btn small" data-nav data-season-map="' + id + '" data-season-key="remove-' + id + '" aria-label="' + esc(mapOf(id).title) + ' 빼기">×</button></div>' : '') + '</li>').join('') + '</ol>' + (!seasonMaps.length ? '<p class="sx-empty">오른쪽 맵 칸에서 1~' + pool.length + '개를 골라 주세요.</p>' : '') + '</div>' +
-      (seasonKind === 'custom' ? '<div class="sx-pool"><h3>맵을 눌러 넣고 빼기</h3><div class="sx-mapgrid">' + pool.map(id => '<button class="gm-btn sx-map ' + (customMaps.includes(id) ? 'on' : '') + '" data-nav data-season-map="' + id + '" data-season-key="map-' + id + '" aria-pressed="' + customMaps.includes(id) + '"><canvas width="240" height="120" data-season-thumb="' + id + '"></canvas><b>' + (customMaps.includes(id) ? '✓ ' : '+ ') + esc(mapOf(id).title) + '</b><small>' + mapMeta(id) + '</small></button>').join('') + '</div></div>' : '<aside class="sx-note"><b>' + (seasonKind === 'default' ? '익숙한 순서로 한 시즌' : '매번 다른 맵, 새로운 순서') + '</b><p>첫 경기부터 목록 순서대로 달려요. 매 경기 점수를 더해 시즌 우승자를 정해요.</p><p>진행은 자동 저장돼요. 홈의 레이스 방식에서 이어 할 수 있어요.</p></aside>') + '</div></div>' +
-      '<footer><div class="sx-total" role="status"><b>' + seasonMaps.length + '경기 · 총 약 ' + totalKm.toFixed(1) + ' km</b><small>' + (seasonMaps.length ? '예상 주행 시간 약 ' + minutes + '분 · 차와 실력에 따라 달라요' : '맵을 하나 이상 골라 주세요') + '</small></div><div><button class="gm-btn" data-go="mode" data-nav>‹ 방식</button><button class="gm-btn primary" data-act="start" data-nav ' + (!seasonMaps.length ? 'disabled' : '') + '>🏁 시즌 출발!</button></div></footer></section>';
+    views.season.innerHTML = `<section class="sx-season h-panel"><header><div><h2>${translateText("season_map_composition")}</h2><p>${translateText("choose_a_map_and_run_several")} ` + esc(carOf(carId).name) + '</p></div></header>' +
+      `<div class="sx-scroll"><div class="sx-kinds" data-coach="season.kinds" role="group" aria-label="${translateText("how_the_seasons_are_structured")}">` + [['default', translateText("basic_season"), `${translateText("whole")} ` + pool.length + translateText("dog_map_in_order")], ['random', translateText("random"), translateText("randomly_without_overlapping")], ['custom', translateText("choose_your_own"), translateText("insert_and_remove_and_the_order")]].map(([id, title, desc]) => '<button class="gm-btn ' + (seasonKind === id ? 'on' : '') + '" data-nav data-season-kind="' + id + '" data-season-key="kind-' + id + '" aria-pressed="' + (seasonKind === id) + '"><b>' + title + '</b><small>' + desc + '</small></button>').join('') + '</div>' +
+      `<div class="sx-presets"><span>${translateText("recommended_bundles")}</span><button class="gm-btn small" data-nav data-season-preset="easy" data-season-key="easy">${translateText("3_short_seasons_easy")}</button><button class="gm-btn small" data-nav data-season-preset="tour" data-season-key="tour">${translateText("transformation_journey_3_games_sea_moon")}</button></div>` +
+      (seasonKind === 'random' ? `<div class="sx-random"><b>${translateText("number_of_matches")}</b>` + [...new Set([3, 5, 7, 9, pool.length].filter(n => n <= pool.length))].map(n => '<button class="gm-btn small ' + (seasonCount === n ? 'on' : '') + '" data-nav data-season-count="' + n + '" data-season-key="count-' + n + '" aria-pressed="' + (seasonCount === n) + '">' + n + `${translateText("game")}</button>`).join('') + `<button class="gm-btn" data-nav data-season-shuffle data-season-key="shuffle">${translateText("mix_again")}</button></div>` : '') +
+      `<div class="sx-layout"><div class="sx-order"><h3>${translateText("the_order_to_run")} <small>` + seasonMaps.length + `${translateText("match_max")} ` + pool.length + `${translateText("game")}</small></h3><ol>` + seasonMaps.map((id, i) => '<li><span class="sx-num">' + (i + 1) + '</span><canvas width="160" height="90" data-season-thumb="' + id + '"></canvas><div><b>' + esc(mapOf(id).title) + '</b><small>' + mapMeta(id) + '</small></div>' + (seasonKind === 'custom' ? '<div class="sx-move"><button class="gm-btn small" data-nav data-season-move="' + i + '" data-dir="-1" data-season-key="up-' + id + '" aria-label="' + esc(mapOf(id).title) + ` ${translateText("forward")} ` + (i === 0 ? 'disabled' : '') + '>▲</button><button class="gm-btn small" data-nav data-season-move="' + i + '" data-dir="1" data-season-key="down-' + id + '" aria-label="' + esc(mapOf(id).title) + ` ${translateText("back_3")} ` + (i === seasonMaps.length - 1 ? 'disabled' : '') + '>▼</button><button class="gm-btn small" data-nav data-season-map="' + id + '" data-season-key="remove-' + id + '" aria-label="' + esc(mapOf(id).title) + ` ${translateText("subtract")}</button></div>` : '') + '</li>').join('') + '</ol>' + (!seasonMaps.length ? `<p class="sx-empty">${translateText("1_in_the_map_column_on")}` + pool.length + `${translateText("please_choose_a_dog")}</p>` : '') + '</div>' +
+      (seasonKind === 'custom' ? `<div class="sx-pool"><h3>${translateText("push_and_subtract_the_map")}</h3><div class="sx-mapgrid">` + pool.map(id => '<button class="gm-btn sx-map ' + (customMaps.includes(id) ? 'on' : '') + '" data-nav data-season-map="' + id + '" data-season-key="map-' + id + '" aria-pressed="' + customMaps.includes(id) + '"><canvas width="240" height="120" data-season-thumb="' + id + '"></canvas><b>' + (customMaps.includes(id) ? '✓ ' : '+ ') + esc(mapOf(id).title) + '</b><small>' + mapMeta(id) + '</small></button>').join('') + '</div></div>' : '<aside class="sx-note"><b>' + (seasonKind === 'default' ? translateText("one_season_in_a_familiar_order") : translateText("a_different_map_each_time_a")) + `</b><p>${translateText("from_the_first_game_run_in")}</p><p>${translateText("progress_is_automatically_saved_you_can")}</p></aside>`) + '</div></div>' +
+      '<footer><div class="sx-total" role="status"><b>' + seasonMaps.length + `${translateText("match_total_weak")} ` + totalKm.toFixed(1) + ' km</b><small>' + (seasonMaps.length ? `${translateText("estimated_driving_time_approx")} ` + minutes + translateText("minutes_it_depends_on_the_car") : translateText("choose_one_or_more_maps")) + `</small></div><div><button class="gm-btn" data-go="mode" data-nav>${translateText("mode")}</button><button class="gm-btn primary" data-act="start" data-nav ` + (!seasonMaps.length ? 'disabled' : '') + `${translateText("season_starts")}</button></div></footer></section>`;
     if (oldFlow) views.season.prepend(oldFlow);
     renderRideCard();
     views.season.querySelectorAll('[data-season-thumb]').forEach(canvas => {
@@ -1824,15 +1862,15 @@ export async function runHome() {
     (target || views.season.querySelector('[data-season-kind].on')).focus({ preventScroll: true });
   });
   async function champStart() {
-    if (!champReady) return toast('🏆 시즌을 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요');
-    if (!isOpen(carId)) { toast('🔒 가진 차로 바꿔 주세요'); return openPrepGarage(); }
+    if (!champReady) return toast(translateText("i_m_in_the_process_of"));
+    if (!isOpen(carId)) { toast(translateText("please_change_the_car_you_have")); return openPrepGarage(); }
     if (view !== 'season') return show('season');
     const order = [...seasonMaps];
-    if (!order.length) return toast('달릴 맵을 하나 이상 골라 주세요');
+    if (!order.length) return toast(translateText("choose_one_or_more_maps_to"));
     const current = champState();
     if (current) {
       const me = champMod.champStandings(current).find(d => d.isPlayer);
-      const choice = await seasonOverwriteDialog(`진행 중인 시즌(${current.results.length}/${current.maps.length}경기, ${me?.points || 0}점)이 있어요 · 새로 시작하면 지워져요`);
+      const choice = await seasonOverwriteDialog(translateText("there_is_a_season_in_progress", { v0: current.results.length, v1: current.maps.length, v2: me?.points || 0 }));
       if (choice === 'resume') return resumeChamp();
       if (choice !== 'new') return;
     }
@@ -1841,11 +1879,11 @@ export async function runHome() {
     try {
       url = champMod.startChamp({ classId: c.class || null, carId, level: settings.get('botLevel') || 'normal', maps: order, bots: settings.get('bots') || 5 });
     } catch (err) {
-      console.warn('챔피언십 시작 실패', err);
-      return toast('🏆 시즌을 시작하지 못했어요');
+      console.warn(translateText("the_championship_failed"), err);
+      return toast(translateText("i_haven_t_been_able_to"));
     }
     setLast({ map: order[0], car: carId, mode: 'champ' });
-    launch(url, '🏆 시즌 개막', order.length + '경기 · ' + mapOf(order[0]).title);
+    launch(url, translateText("the_season_starts"), order.length + `${translateText("match_2")} ` + mapOf(order[0]).title);
   }
   views.mode.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-champ]');
@@ -1853,7 +1891,7 @@ export async function runHome() {
     e.stopPropagation();
     pickMode('champ');
     if (b.dataset.champ === 'resume') return resumeChamp();
-    if (await confirmDialog('시즌을 그만둘까요?', '지금까지 모은 챔피언십 점수가 사라지고 되돌릴 수 없어요.', '그만두기', '계속하기')) {
+    if (await confirmDialog(translateText("should_i_stop_the_season"), translateText("the_championship_scores_you_ve_collected"), translateText("stop"), translateText("resume"))) {
       champMod.abandonChamp();
       uiSound('back');
       refreshModes();
@@ -1907,10 +1945,10 @@ export async function runHome() {
   function start(mode = raceMode) {
     if (launching) return;
     if (!mapInfo[mapId].ok) {
-      toast('🚧 이 맵은 아직 준비 중이에요');
+      toast(translateText("this_map_is_still_in_preparation"));
       return;
     }
-    if (!isOpen(carId)) { toast('🔒 가진 차로 바꿔 주세요'); return openPrepGarage(); }
+    if (!isOpen(carId)) { toast(translateText("please_change_the_car_you_have")); return openPrepGarage(); }
     if (!modeOpen(mode)) mode = 'race'; // 잠긴 방식이 남아 있으면 봇 레이스로
     clampBotLevel();
     if (mode === 'champ') return view === 'season' ? champStart() : show('season');
@@ -1919,8 +1957,9 @@ export async function runHome() {
     launching = true;
     uiSound('select');
     const m = mapOf(mapId), c = carOf(carId), rm = RACE_MODES.find((x) => x.id === mode);
-    $('#hLaunch').innerHTML = `<div class="logo">트랜스폼 레이서</div><div class="map">${esc(m.title)}</div><div class="car">${esc(c.name)}</div><div class="mode">${rm ? `${rm.icon} ${esc(rm.name)}` : ''}</div>`;
+    $('#hLaunch').innerHTML = `<div class="logo">${translateText("transform_racer_2")}</div><div class="map">${esc(m.title)}</div><div class="car">${esc(c.name)}</div><div class="mode">${rm ? `${rm.icon} ${esc(rm.name)}` : ''}</div>`;
     const extra = mode === 'race' || mode === 'time' || mode === 'item' ? { mode } : {};
+    if (mode === 'race' && weekendEnabled) extra.weekend = weekendLength;
     launchTo(raceUrl(mapId, carId, extra), { title: m.title, sub: c.name });
   }
   /** 다른 주소로 출발 (챔피언십 등): 출발 화면을 보여 주고 이동 */
@@ -1928,14 +1967,14 @@ export async function runHome() {
     if (launching || !url) return;
     launching = true;
     uiSound('select');
-    $('#hLaunch').innerHTML = `<div class="logo">트랜스폼 레이서</div><div class="map">${esc(title)}</div><div class="car">${esc(sub)}</div>`;
+    $('#hLaunch').innerHTML = `<div class="logo">${translateText("transform_racer_2")}</div><div class="map">${esc(title)}</div><div class="car">${esc(sub)}</div>`;
     launchTo(url, { title, sub });
   }
   function firstRace() {
     settings.set('racingLine', true);
     settings.set('gearbox', 'auto');
     setLast({ map: 'starter', car: 'f1', mode: 'race' });
-    launch(raceUrl('starter', 'f1', { mode: 'race', bots: 3, botLevel: 'easy', rookie: 1, intro: 0, guide: 1 }), '첫 레이스 · 변신 연습장', '한 바퀴에 배·비행·점프 · 쉬운 봇 3대');
+    launch(raceUrl('starter', 'f1', { mode: 'race', bots: 3, botLevel: 'easy', rookie: 1, intro: 0, guide: 1 }), translateText("first_race_and_transformation_practice_range"), translateText("3_easy_bots_of_boat_flight"));
   }
   function startTutorial() {
     if (launching) return;
@@ -1944,20 +1983,20 @@ export async function runHome() {
     try {
       localStorage.setItem(TUT_KEY, localStorage.getItem(TUT_KEY) || 'asked');
     } catch {}
-    $('#hLaunch').innerHTML = `<div class="logo">트랜스폼 레이서</div><div class="map">🎓 튜토리얼</div><div class="car">구름섬 그랑프리 · ${esc(carOf(carId).name)}</div>`;
-    launchTo(tutorialUrl(carId, { quick: 1, intro: 0, bots: 0 }), { title: '튜토리얼', sub: carOf(carId).name });
+    $('#hLaunch').innerHTML = `<div class="logo">${translateText("transform_racer_2")}</div><div class="map">${translateText("tutorial")}</div><div class="car">${translateText("cloud_island_grand_prix", { v0: esc(carOf(carId).name) })}</div>`;
+    launchTo(tutorialUrl(carId, { quick: 1, intro: 0, bots: 0 }), { title: translateText("tutorial_2"), sub: carOf(carId).name });
   }
   /** 멀티플레이 대기실 (net 담당이 만드는 lobby.js). 없거나 실패하면 알림만 */
   function openLobby(opts) {
     uiSound('select');
     import('./lobby.js')
       .then((m) => {
-        if (typeof m.openLobby !== 'function') throw new Error('openLobby 없음');
+        if (typeof m.openLobby !== 'function') throw new Error(translateText("no_openlobby"));
         return m.openLobby(opts);
       })
       .catch((err) => {
-        console.warn('멀티플레이 불러오기 실패', err);
-        toast('🌐 멀티플레이를 아직 열 수 없어요 (준비 중)');
+        console.warn(translateText("failed_to_load_multiplayer"), err);
+        toast(translateText("i_can_t_open_multiplayer_yet"));
       });
   }
   let toastT = 0;
@@ -1995,19 +2034,19 @@ export async function runHome() {
     else if (act === 'tutorial') startTutorial();
     else if (act === 'acLesson') {
       const lm = lessonMeta(b.dataset.id);
-      if (lm) launch(raceUrl(lm.map, carId, { academy: lm.id, ...(lm.extra || {}) }), `🎓 ${lm.name}`, `드라이빙 아카데미 · ${carOf(carId).name}`);
+      if (lm) launch(raceUrl(lm.map, carId, { academy: lm.id, ...(lm.extra || {}) }), `🎓 ${lm.name}`, translateText("driving_academy_2", { v0: carOf(carId).name }));
     } else if (act === 'acExam') {
       const lv = LICENSES.find((x) => x.id === b.dataset.lic);
       if (!lv) return;
       if (!academy.canTake(lv.id)) {
         uiSound('back');
-        return toast(`🔒 ${LICENSES[LICENSES.indexOf(lv) - 1].name}을 먼저 따요`);
+        return toast(translateText("get_first", { v0: LICENSES[LICENSES.indexOf(lv) - 1].name }));
       }
       try {
         sessionStorage.setItem('gimmick.academy.exam', JSON.stringify({ lic: lv.id, i: 0, tries: 0, results: [] }));
       } catch {}
       const lm = lessonMeta(lv.tasks[0]);
-      launch(raceUrl(lm.map, carId, { academy: 'exam', lic: lv.id, task: 0, ...(lm.extra || {}) }), `🎓 ${lv.name} 시험`, `${lv.sub} · ${carOf(carId).name}`);
+      launch(raceUrl(lm.map, carId, { academy: 'exam', lic: lv.id, task: 0, ...(lm.extra || {}) }), translateText("test", { v0: lv.name }), `${lv.sub} · ${carOf(carId).name}`);
     }
     else if (act === 'multi') openLobby({ map: mapId, car: carId, source: b.querySelector('.t > b') || b });
     else if (act === 'mute') {
@@ -2029,7 +2068,7 @@ export async function runHome() {
       if (r && r.logout) logoutFlow();
       else if (r && r.reload) {
         // 계정 저장 (2026-11-15): 다른 계정으로 바꿨거나 서버 진행을 받아 합침 → 홈을 새로 열어 그 진행으로
-        cloudToastNext(r.msg || '👤 계정 진행을 불러왔어요');
+        cloudToastNext(r.msg || translateText("i_called_to_proceed_with_the"));
         location.reload();
       } else if (r) {
         myLevel = unlocks.currentLevel(); // 계정에 들어가면 다른 기기 경험치까지 합친 레벨
@@ -2074,12 +2113,12 @@ export async function runHome() {
       const car = b.dataset.car, nick = b.dataset.nick;
       const r = await online.copyBuildFrom(car, b.dataset.build);
       const cn = (carOf(car) && carOf(car).name) || car;
-      if (!r.ok) toast(r.message || '조립을 바꾸지 못했어요');
-      else if (r.same) toast(`🔧 ${nick}의 조립을 내 ${cn}에 끼웠어요`);
-      else if (r.sig === 'stock') toast(`🔧 ${cn} · 아직 가진 부품이 없어 순정이에요 · 필요한 부품: ${r.missing.map((m) => m.name).join(', ')}`);
-      else toast(`🔧 가진 부품만 끼웠어요 · 없는 부품(순정 칸): ${r.missing.map((m) => m.name).join(', ')}`);
+      if (!r.ok) toast(r.message || translateText("i_couldn_t_change_the_assembly"));
+      else if (r.same) toast(translateText("i_put_the_assembly_of_into", { v0: nick, v1: cn }));
+      else if (r.sig === 'stock') toast(translateText("i_don_t_have_any_parts", { v0: cn, v1: r.missing.map((m) => m.name).join(', ') }));
+      else toast(translateText("i_only_put_the_parts_i", { v0: r.missing.map((m) => m.name).join(', ') }));
       // 강화 단계는 내 것 그대로 (online.copyBuildFrom levels = 단계가 다른 칸)
-      if (r.ok && r.levels && r.levels.length) setTimeout(() => toast(`★ 강화 단계는 따라 할 수 없어요 · ${r.levels.map((x) => `${x.short || x.name} 내 ★${x.myLv} / 그 사람 ★${x.wantLv}`).join(', ')}`), 2700);
+      if (r.ok && r.levels && r.levels.length) setTimeout(() => toast(translateText("reinforcement_stage_cannot_be_followed", { v0: r.levels.map((x) => translateText("in_my_that_person", { v0: x.short || x.name, v1: x.myLv, v2: x.wantLv })).join(', ') })), 2700);
     }
     else if (act === 'olGhost') {
       const nick = b.dataset.nick, car = b.dataset.car, map = olMap, pid = b.dataset.pid;
@@ -2087,13 +2126,13 @@ export async function runHome() {
       b.setAttribute('aria-busy', 'true');
       try {
         const json = await online.ghost(map, car, pid);
-        if (!json) return toast('이 기록에는 고스트가 없어요. 다른 기록의 👻를 골라 주세요');
+        if (!json) return toast(translateText("there_is_no_ghost_in_this"));
         // 다음 화면에서 같은 주행 파일을 두 번 받지 않도록 한 번만 전달해요.
         try { sessionStorage.setItem('gimmick.friendGhost.pending', JSON.stringify({ map, car, pid, json, at: Date.now() })); } catch {}
         setLast({ map, car, mode: 'time' });
-        launch(raceUrl(map, car, { mode: 'time', ghost: pid, ghostCar: car, ghostName: nick }), mapOf(map).title, `👻 ${nick} 고스트와 · ${carOf(car).name}`);
+        launch(raceUrl(map, car, { mode: 'time', ghost: pid, ghostCar: car, ghostName: nick }), mapOf(map).title, translateText("ghost_and", { v0: nick, v1: carOf(car).name }));
       } catch {
-        toast('고스트를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요');
+        toast(translateText("i_couldn_t_call_ghost_check"));
       } finally {
         b.disabled = false;
         b.removeAttribute('aria-busy');
@@ -2103,24 +2142,24 @@ export async function runHome() {
       const code = online.myCode();
       try {
         await navigator.clipboard.writeText(code);
-        toast('🔑 내 코드를 복사했어요 · 다른 기기의 "코드로 이어 하기"에 붙여 넣으세요');
+        toast(translateText("copy_my_code_paste_it_into"));
       } catch {
-        window.prompt('내 코드 (다른 기기에 붙여 넣기)', code);
+        window.prompt(translateText("my_code_paste_to_another_device"), code);
       }
     }
     else if (act === 'olUse') {
       const inp = views.records.querySelector('.h-olcode input');
       try {
         const nick = await online.useCode(inp.value);
-        toast(`👤 ${nick} 으로 이어서 올려요`);
+        toast(translateText("continuing_to", { v0: nick }));
         showName();
         renderOnline();
       } catch (err) {
-        toast(`🔑 ${err.message || '코드를 확인하지 못했어요'}`);
+        toast(`🔑 ${err.message || translateText("couldn_t_check_the_code")}`);
       }
     }
     else if (act === 'clearRec') {
-      if (await confirmDialog('기록을 지울까요?', '모든 맵의 최고 기록·구간 기록·고스트가 사라지고 되돌릴 수 없어요.', '지우기')) {
+      if (await confirmDialog(translateText("should_i_delete_the_record"), translateText("all_maps_best_records_section_records"), translateText("erase"))) {
         records.clear();
         try {
           localStorage.removeItem('gimmick.sectors'); // 구간 기록도 같이
@@ -2150,7 +2189,7 @@ export async function runHome() {
     const dir = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' }[k];
     if (k === 'Escape' || k === 'Backspace') {
       e.preventDefault();
-      if (view === 'car' && carDetail && garageReturn === 'main') garageDetail(false);
+      if (view === 'car' && carDetail) garageDetail(false);
       else if (view !== 'main') show(backView());
       return;
     }
@@ -2255,7 +2294,7 @@ export async function runHome() {
   const MENU_GATE = { car: 'garage', records: 'records', ranking: 'records', meta: 'goals', achievements: 'goals', goals: 'goals', shop: 'shop' };
   const menuLocked = !!(menuParam && MENU_GATE[menuParam] && !G(MENU_GATE[menuParam]));
   const startView = menuLocked ? 'main' : menuParam === 'mode' && !G('time') ? 'map' : menuParam;
-  if (menuLocked) setTimeout(() => toast(`${gate.lockText(MENU_GATE[menuParam])} · 레이스를 달리면 '${gate.featureOf(MENU_GATE[menuParam]).name}' 기능이 열려요`), 300);
+  if (menuLocked) setTimeout(() => toast(translateText("lace_opens_the_function", { v0: gate.lockText(MENU_GATE[menuParam]), v1: gate.featureOf(MENU_GATE[menuParam]).name })), 300);
   if (startView === 'car' && (params.has('carTab') || params.has('car'))) garageDetail(true, false);
   if (startView === 'keys' || startView === 'pad') show('settings', true, startView);
   else if (['achievements', 'goals', 'shop'].includes(startView)) show('meta', true, startView);
@@ -2267,10 +2306,10 @@ export async function runHome() {
     for (const [v, n0] of [['mode', 1], ['car', 0], ['map', 2], ['season', 2]]) {
       const n = withMode || !n0 ? n0 : n0 - 1;
       let f = views[v].querySelector('.hx-flow');
-      if (!f) { f = document.createElement('nav'); f.className = 'hx-flow'; f.setAttribute('aria-label', '레이스 준비 단계'); views[v].prepend(f); }
+      if (!f) { f = document.createElement('nav'); f.className = 'hx-flow'; f.setAttribute('aria-label', translateText("lace_preparation_steps")); views[v].prepend(f); }
       f.hidden = v === 'car';
-      f.innerHTML = [...(withMode ? [['mode', '방식']] : []), [lastStep, raceMode === 'champ' ? '시즌 맵 구성' : '맵']]
-        .map(([id, t], i) => '<button class="' + (i + 1 === n ? 'on' : i + 1 < n ? 'done' : '') + '" data-go="' + id + '" ' + (i + 1 > n ? 'disabled tabindex="-1"' : 'tabindex="-1"') + (i + 1 === n ? ' aria-current="step"' : '') + '><b>' + (i + 1 < n ? '✓' : i + 1) + '</b>' + t + '</button>').join('<i>›</i>') + '<i>›</i><span class="end">🏁 출발</span>';
+      f.innerHTML = [...(withMode ? [['mode', translateText("the_way")]] : []), [lastStep, raceMode === 'champ' ? translateText("season_map_composition_2") : translateText("map")]]
+        .map(([id, t], i) => '<button class="' + (i + 1 === n ? 'on' : i + 1 < n ? 'done' : '') + '" data-go="' + id + '" ' + (i + 1 > n ? 'disabled tabindex="-1"' : 'tabindex="-1"') + (i + 1 === n ? ' aria-current="step"' : '') + '><b>' + (i + 1 < n ? '✓' : i + 1) + '</b>' + t + '</button>').join('<i>›</i>') + `<i>›</i><span class="end">${translateText("departure")}</span>`;
     }
   }
   refreshFlow();
@@ -2280,7 +2319,7 @@ export async function runHome() {
   // 서버 응답을 기다리지 않고 홈을 처음 그릴 때 안내해요. 0 코인은 조용히 정리해요.
   const migration = meta.migrationNotice();
   const migrationNews = migration?.coins > 0
-    ? accountNotice('재화가 3가지 조각으로 바뀌었어요', `예전 피트 코인 ${migration.coins.toLocaleString('ko-KR')}은 정리되고 산 물건은 모두 그대로예요 · 조각은 레이스·업적·목표로 모아요`, 'wallet-migration').then(() => meta.acknowledgeMigration())
+    ? accountNotice(translateText("the_goods_were_turned_into_3"), translateText("the_old_pitcoin_is_organized_and", { v0: formatNumber(migration.coins) }), 'wallet-migration').then(() => meta.acknowledgeMigration())
     : Promise.resolve();
   if (migration && !migration.coins) meta.acknowledgeMigration();
   let newsDone = false;
@@ -2333,7 +2372,7 @@ export async function runHome() {
         home.inert = false;
         home.classList.remove('nf-active');
         showName();
-        if (choice === 'tutorial') launch(tutorialUrl('f1', { quick: 1, intro: 0, bots: 0 }), '운전 감각 익히기', '출발 · 라인 색 · 자동 변신');
+        if (choice === 'tutorial') launch(tutorialUrl('f1', { quick: 1, intro: 0, bots: 0 }), translateText("learning_to_drive_sense"), translateText("departure_line_color_automatic_transformation"));
         else if (choice === 'race') firstRace();
         else { selectMap('starter'); selectCar('f1'); views.main.querySelector('.h-start').focus({ preventScroll: true }); }
       });
@@ -2342,7 +2381,7 @@ export async function runHome() {
   // 이름 (멀티플레이 대기실과 같은 'gimmick.nick')
   function showName() {
     const n = getNick();
-    $('.h-name .nm').textContent = n || '이름 정하기';
+    $('.h-name .nm').textContent = n || translateText("choose_your_name");
     $('.h-name').classList.toggle('empty', !n);
     showDriver();
   }
@@ -2353,7 +2392,7 @@ export async function runHome() {
     const on = pad.connected();
     const h = $('.h-foot .padhint');
     h.hidden = !on;
-    if (on) h.innerHTML = `🎮 스틱/방향 버튼 고르기 · ${padKbd(0)} 확인 ${padKbd(1)} 뒤로 ${padKbd(4)}${padKbd(5)} 탭<span class="ct-foothint"> · ${padKbd(6)}${padKbd(7)} 정보 탭</span>`;
+    if (on) h.innerHTML = `${translateText("choose_a_stick_direction_button_check", { v0: padKbd(0), v1: padKbd(1), v2: padKbd(4), v3: padKbd(5) })}<span class="ct-foothint"> ${translateText("information_tab_2", { v4: padKbd(6), v5: padKbd(7) })}</span>`;
     home.querySelectorAll('.h-foot .gm-hint > span:not(.padhint)').forEach(el => { el.hidden = on; el.style.display = on ? 'none' : ''; });
     home.querySelectorAll('[data-view="map"] .bar kbd, [data-view="mode"] .bar kbd, .h-qe kbd').forEach(el => {
       const key = el.dataset.keyboardHint || el.textContent;
@@ -2363,7 +2402,7 @@ export async function runHome() {
       el.textContent = on ? ({ Enter: pad.name(0), Q: pad.name(4), E: pad.name(5) })[key] || key : key;
     });
     const mapHint = home.querySelector('.mp-lhint');
-    if (mapHint) mapHint.textContent = on ? '방향 버튼 고르기 · ' + pad.name(0) + ' 출발' : '↑↓←→ 고르기 · Enter 출발';
+    if (mapHint) mapHint.textContent = on ? `${translateText("choose_a_direction_button")} ` + pad.name(0) + ` ${translateText("start")}` : translateText("choose_enter_enter");
   }
   padHint();
   pad.onConnect(padHint);
@@ -2380,7 +2419,7 @@ function createPreview(home) {
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: q !== 'low', alpha: true, preserveDrawingBuffer: false });
   } catch (e) {
-    console.warn('3D 미리보기를 만들 수 없어요', e);
+    console.warn(translateText("can_t_make_3d_preview"), e);
     return { setCar() {}, setMode() {}, setView() {}, carId: null };
   }
   renderer.setPixelRatio(Math.min(devicePixelRatio, q === 'low' ? 1 : q === 'medium' ? 1.25 : 1.5));
@@ -2525,7 +2564,7 @@ function createPreview(home) {
   api.resetView=()=>{wake();if(!lift.active){angle=-.6; pitch=.27;zoom=1;restoreTurn=false;}};
   api.setParts = build => { model?.setParts?.(parts.partLook(build)); wake(); };
   api.replacePart = async (build,slot) => {
-    const skip=document.createElement('button');skip.className='pu-skip';skip.textContent='🔧 부품 교체 중 · 건너뛰기 ↵';swapSlot=slot;savedOrbit={angle,pitch,zoom};dragging=false;home.classList.add('g2-fitting');home.append(skip);
+    const skip=document.createElement('button');skip.className='pu-skip';skip.textContent=translateText("while_replacing_parts_skip");swapSlot=slot;savedOrbit={angle,pitch,zoom};dragging=false;home.classList.add('g2-fitting');home.append(skip);
     const key=e=>{if(['Enter','Escape'].includes(e.key)){e.preventDefault();e.stopImmediatePropagation();lift.skip();}};
     const click=e=>{e.preventDefault();e.stopImmediatePropagation();lift.skip();};
     window.addEventListener('keydown',key,true);window.addEventListener('pointerdown',click,true);
@@ -2541,7 +2580,7 @@ function createPreview(home) {
     try {
       model = createCarModel(look === undefined ? '#e8463a' : look);
     } catch (e) {
-      console.warn('차 모델 만들기 실패, 기본 색으로', e);
+      console.warn(translateText("failed_to_create_a_car_model"), e);
       model = createCarModel('#e8463a');
     }
     model.setParts?.(parts.partLook(parts.getBuild(c.id)));
@@ -2834,7 +2873,7 @@ function createPreview(home) {
 // ------------------------------------------------------------------ 이름 (net.js와 같은 저장 칸 'gimmick.nick')
 const NICK_KEY = 'gimmick.nick';
 const cleanNick = (v) => String(v || '').replace(/[<>&"]/g, '').trim().slice(0, 12);
-const randomNick = () => ['번개', '질주', '질풍', '터보', '로켓', '바람', '유성', '폭풍', '코너', '에이펙스'][Math.floor(Math.random() * 10)] + Math.floor(10 + Math.random() * 90);
+const randomNick = () => [translateText("lightning"), translateText("gallop"), translateText("gale"), translateText("turbo"), translateText("rocket"), translateText("wind"), translateText("meteor"), translateText("storm"), translateText("corner"), translateText("apex")][Math.floor(Math.random() * 10)] + Math.floor(10 + Math.random() * 90);
 function getNick() {
   try {
     return localStorage.getItem(NICK_KEY) || '';
@@ -2865,20 +2904,20 @@ function welcomeDialog({ first = false } = {}) {
     const acc = meAcc && meAcc.claimed ? meAcc : null;
     const accCs = acc && online.cloudStatus ? online.cloudStatus() : {};
     wrap.innerHTML = `<div class="box" role="dialog" aria-modal="true">
-      ${first ? '<div class="wl-flag">🏁</div><h3>트랜스폼 레이서에 온 걸 환영해요!</h3><p>먼저 레이스에서 보일 <b>이름</b>을 정해 주세요. 멀티플레이와 결과표에 나와요.</p>' : '<h3>👤 내 이름</h3><p>멀티플레이 대기실과 레이스 결과표에 보이는 이름이에요.</p>'}
-      ${!first && acc ? `<div class="wl-acc"><span class="wl-acc-who"><small>지금 로그인한 계정</small><b>🔐 ${esc(acc.nick)}</b>${accCs.missing ? '' : `<em>${accCs.linked ? '☁ 진행 저장됨' : '☁ 저장 준비 중'}</em>`}</span><button class="gm-btn small cs-logout" data-r="logout">로그아웃</button></div>` : ''}
-      <div class="wl-name"><input type="text" maxlength="12" spellcheck="false" autocomplete="off" aria-label="이름"><button class="gm-btn small" data-r="dice" title="아무 이름이나">🎲</button></div>
-      <small class="wl-hint">최대 12글자 · 나중에 홈 오른쪽 위 👤에서 바꿀 수 있어요</small>
-      ${online.enabled ? `<div class="wl-pin"><label><span>🔐 비밀번호 <small>숫자 4자리</small></span><input type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="비밀번호 숫자 4자리" placeholder="••••"${online.isMine(cur) ? ' aria-describedby="wlPinNote"' : ''}></label>
-        ${online.isMine(cur) ? '<small class="wl-pinhint" id="wlPinNote">이 이름은 이미 내 것 · 비워 둬도 돼요</small>' : ''}
-        ${acc ? `<small class="wl-switch">↪ 다른 이름 + 비밀번호 = 그 계정으로 들어가요 (없는 이름이면 새 계정) · ${accCs.missing ? '서버가 아직 계정 저장을 지원하지 않아 지금은 계정 바꾸기를 막고 있어요.' : `지금 진행을 <b>${esc(acc.nick)}</b> 계정에 저장할 수 있을 때만 바꿀 수 있어요.`} 이름만 바꾸려면 비밀번호를 비워 두세요</small>` : `<small class="wl-pinhint">🌐 <b>같은 이름 + 같은 비밀번호면 다른 기기에서도 같은 계정</b>이에요 · 순위표 기록과 레벨을 이어 해요 · 조각·산 물건은 서버가 계정 저장을 지원할 때 이어져요. 처음 쓰는 이름이면 이 비밀번호로 내 이름이 돼요.${first ? ' 비워 두면 순위표에는 안 올라가요.' : ''}</small>`}
+      ${first ? `<div class="wl-flag">🏁</div><h3>${translateText("welcome_to_the_transform_racer")}</h3><p>${translateText("first_you_will_see_in_the")} <b>${translateText("name")}</b>${translateText("please_set_it_appears_in_the")}</p>` : `<h3>${translateText("my_name")}</h3><p>${translateText("this_is_the_name_shown_in")}</p>`}
+      ${!first && acc ? `<div class="wl-acc"><span class="wl-acc-who"><small>${translateText("the_account_you_are_currently_logged")}</small><b>🔐 ${esc(acc.nick)}</b>${accCs.missing ? '' : `<em>${accCs.linked ? translateText("progress_saved") : translateText("preparing_to_save")}</em>`}</span><button class="gm-btn small cs-logout" data-r="logout">${translateText("log_out")}</button></div>` : ''}
+      <div class="wl-name"><input type="text" maxlength="12" spellcheck="false" autocomplete="off" aria-label="${translateText("name")}"><button class="gm-btn small" data-r="dice" title="${translateText("any_name")}">🎲</button></div>
+      <small class="wl-hint">${translateText("up_to_12_letters_you_can")}</small>
+      ${online.enabled ? `<div class="wl-pin"><label><span>${translateText("password")} <small>${translateText("4_digits")}</small></span><input type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="${translateText("4_digit_password_number")}" placeholder="••••"${online.isMine(cur) ? ' aria-describedby="wlPinNote"' : ''}></label>
+        ${online.isMine(cur) ? `<small class="wl-pinhint" id="wlPinNote">${translateText("this_name_is_already_mine_you")}</small>` : ''}
+        ${acc ? `<small class="wl-switch">${translateText("enter_a_name_and_pin_to", { v0: accCs.missing ? translateText("the_server_hasn_t_supported_account") : `${translateText("proceed_now")} <b>${esc(acc.nick)}</b> ${translateText("you_can_only_change_it_when")}` })}</small>` : `<small class="wl-pinhint">🌐 <b>${translateText("same_name_same_password_same_account")}</b>${translateText("i_m_going_to_follow_the", { v0: first ? ` ${translateText("if_you_leave_it_empty_it")}` : '' })}</small>`}
         <div class="wl-err" role="alert"></div></div>` : ''}
-      ${first ? `<div class="wl-keypreset"><label for="welcomeKeyPreset"><b>⌨️ 어떤 배치로 할래요?</b></label>
-        <select id="welcomeKeyPreset" aria-label="조작키 배치">${PRESETS.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>
+      ${first ? `<div class="wl-keypreset"><label for="welcomeKeyPreset"><b>${translateText("what_kind_of_layout_would_you")}</b></label>
+        <select id="welcomeKeyPreset" aria-label="${translateText("key_bindings")}">${PRESETS.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>
         <small class="wl-keypreset-desc"></small><div class="wl-keypreset-keys"></div>
-        <small>기본은 WASD · 나중에 설정 → 조작키에서 바꾸거나 직접 고칠 수 있어요</small></div>` : ''}
-      ${first ? `<div class="wl-tut"><span class="ic">🎓</span><div><b>처음이라면 튜토리얼부터!</b><small>약 5분 · 출발 신호, 브레이크, 에이펙스, 변신(가속·배·비행)까지 직접 해 보며 배워요</small></div></div>` : ''}
-      <div class="btns">${first ? '<button class="gm-btn" data-r="skip">바로 둘러보기</button><button class="gm-btn primary" data-r="tut">🎓 튜토리얼 시작<kbd>Enter</kbd></button>' : '<button class="gm-btn" data-r="cancel">취소</button><button class="gm-btn primary" data-r="ok">저장<kbd>Enter</kbd></button>'}</div></div>`;
+        <small>${translateText("the_default_is_wasd_later_settings")}</small></div>` : ''}
+      ${first ? `<div class="wl-tut"><span class="ic">🎓</span><div><b>${translateText("if_it_s_your_first_time_2")}</b><small>${translateText("about_5_minutes_departure_signal_break")}</small></div></div>` : ''}
+      <div class="btns">${first ? `<button class="gm-btn" data-r="skip">${translateText("take_a_look_right_now")}</button><button class="gm-btn primary" data-r="tut">${translateText("start_the_tutorial")}<kbd>Enter</kbd></button>` : `<button class="gm-btn" data-r="cancel">${translateText("cancel")}</button><button class="gm-btn primary" data-r="ok">${translateText("storage")}<kbd>Enter</kbd></button>`}</div></div>`;
     const inp = wrap.querySelector('input');
     const pinInp = wrap.querySelector('.wl-pin input');
     const errEl = wrap.querySelector('.wl-err');
@@ -2886,20 +2925,20 @@ function welcomeDialog({ first = false } = {}) {
     const actions = document.createElement('div');
     actions.className = 'wl-actions';
     if (!first) {
-      actions.innerHTML = '<button class="gm-btn small" data-r="rename" aria-pressed="true">✏ 이름 변경</button>' + (online.enabled ? '<button class="gm-btn small" data-r="login" aria-pressed="false">🔑 다른 계정으로 로그인</button>' : '');
+      actions.innerHTML = `<button class="gm-btn small" data-r="rename" aria-pressed="true">${translateText("change_your_name")}</button>` + (online.enabled ? `<button class="gm-btn small" data-r="login" aria-pressed="false">${translateText("log_in_with_another_account")}</button>` : '');
       wrap.querySelector('.wl-name').before(actions);
     }
     const setPurpose = (next) => {
       purpose = next;
       if (pinInp) { pinInp.value = ''; pinInp.closest('.wl-pin').hidden = next === 'rename'; }
       if (!first) {
-        wrap.querySelector('h3').textContent = next === 'rename' ? '✏ 이름 변경' : '🔑 다른 계정으로 로그인';
+        wrap.querySelector('h3').textContent = next === 'rename' ? translateText("change_your_name") : translateText("log_in_with_another_account");
         wrap.querySelector('.box > p').textContent = next === 'rename'
-          ? (online.enabled && meAcc ? '기록·순위표·온라인 방 이름도 함께 바뀌어요. 레벨·조각·기록과 비밀번호는 그대로예요.' : online.enabled ? '이 기기에서 쓸 이름만 바꿔요. 온라인 계정은 로그인에서 연결해 주세요.' : '오프라인이에요. 이 기기에서 쓸 이름만 바뀌고 진행은 그대로예요.')
-          : '들어갈 계정의 이름과 비밀번호를 입력해 주세요. 처음 쓰는 이름이면 새 계정이 만들어져요.';
-        inp.setAttribute('aria-label', next === 'rename' ? '새 이름' : '로그인할 이름');
-        inp.placeholder = next === 'rename' ? '새 이름 (최대 12글자)' : '로그인할 이름';
-        wrap.querySelector('[data-r="ok"]').innerHTML = (next === 'rename' ? '이름 변경' : '로그인') + '<kbd>Enter</kbd>';
+          ? (online.enabled && meAcc ? translateText("the_record_leaderboard_and_online_room") : online.enabled ? translateText("just_change_the_name_to_use") : translateText("it_s_offline_only_the_name"))
+          : translateText("please_enter_the_name_and_password");
+        inp.setAttribute('aria-label', next === 'rename' ? translateText("new_name") : translateText("name_to_log_in"));
+        inp.placeholder = next === 'rename' ? translateText("new_name_up_to_12_characters") : translateText("name_to_log_in");
+        wrap.querySelector('[data-r="ok"]').innerHTML = (next === 'rename' ? translateText("change_your_name_2") : translateText("login")) + '<kbd>Enter</kbd>';
         actions.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r === next)));
         inp.value = next === 'rename' ? cur : '';
       }
@@ -2908,9 +2947,9 @@ function welcomeDialog({ first = false } = {}) {
     // 오류 안내는 비밀번호 칸을 숨겨도 보여야 해요.
     if (errEl) wrap.querySelector('.btns').before(errEl);
     const switchHint = wrap.querySelector('.wl-switch');
-    if (switchHint) switchHint.textContent = accCs.missing ? '서버가 아직 계정 저장을 지원하지 않아 계정 바꾸기를 막고 있어요.' : '지금 계정에 진행을 저장한 뒤, 들어갈 계정의 진행을 불러와요.';
+    if (switchHint) switchHint.textContent = accCs.missing ? translateText("the_server_hasn_t_supported_account_2") : translateText("save_the_progress_in_your_account");
     const pinNote = wrap.querySelector('#wlPinNote');
-    if (pinNote) pinNote.textContent = '로그인할 계정의 비밀번호를 입력해 주세요';
+    if (pinNote) pinNote.textContent = translateText("please_enter_the_password_for_the");
     setPurpose(purpose);
     const presetSelect = wrap.querySelector('#welcomeKeyPreset');
     if (presetSelect) {
@@ -2919,7 +2958,7 @@ function welcomeDialog({ first = false } = {}) {
       const drawPreset = () => {
         const preset = PRESETS.find((p) => p.id === keybinds.preset());
         wrap.querySelector('.wl-keypreset-desc').textContent = preset?.desc || '';
-        wrap.querySelector('.wl-keypreset-keys').innerHTML = [['throttle', '가속'], ['brake', '브레이크'], ['left', '왼쪽'], ['right', '오른쪽']]
+        wrap.querySelector('.wl-keypreset-keys').innerHTML = [['throttle', translateText("acceleration")], ['brake', translateText("brake")], ['left', translateText("left")], ['right', translateText("right_side")]]
           .map(([id, text]) => `<span><small>${text}</small>${keybinds.html(id)}</span>`).join('');
       };
       presetSelect.addEventListener('change', () => {
@@ -2954,26 +2993,26 @@ function welcomeDialog({ first = false } = {}) {
         // 온라인: 비밀번호를 넣었으면 이름 + 비밀번호로 시작/이어 하기, 안 넣었으면 이 기기 계정 이름만 바꿈
         if (pinInp && online.enabled) {
           const pin = purpose === 'rename' ? '' : pinInp.value.trim();
-          if (purpose === 'login' && !pin) return fail('비밀번호는 숫자 4자리예요', pinInp);
-          if (pin && !/^[0-9]{4}$/.test(pin)) return fail('비밀번호는 숫자 4자리예요');
+          if (purpose === 'login' && !pin) return fail(translateText("the_password_is_4_digits"), pinInp);
+          if (pin && !/^[0-9]{4}$/.test(pin)) return fail(translateText("the_password_is_4_digits"));
           busy = true;
           wrap.classList.add('busy');
           try {
             if (pin) {
               const res = await online.login(n, pin);
-              wrap.dataset.msg = res.switched ? (res.cloud?.ok ? `👤 ${res.nick} 계정으로 바꿨어요 · 그 계정 진행을 불러왔어요` : `👤 ${res.nick} 계정으로 바꿨어요 · 진행을 받지 못했어요. 인터넷 연결 뒤 홈을 다시 열어 주세요`) : res.cloud?.missing ? `🔐 ${res.nick} 이름을 지켰어요 · 진행은 지금 이 기기에만 있어요` : res.merged ? `👤 ${res.nick} 계정으로 이어 해요 · 이 기기 기록 ${res.merged}개를 합쳤어요` : res.created || res.claimed ? `🔐 ${res.nick} 이름을 지켰어요` : res.reload ? `👤 ${res.nick} 계정으로 이어 해요 · 계정 진행을 불러왔어요` : `👤 ${res.nick} 계정으로 이어 해요`;
+              wrap.dataset.msg = res.switched ? (res.cloud?.ok ? translateText("changed_to_account_i_called_the", { v0: res.nick }) : translateText("changed_to_account_i_didn_t", { v0: res.nick })) : res.cloud?.missing ? translateText("i_kept_my_name_progress_is", { v0: res.nick }) : res.merged ? translateText("continue_with_your_account_this_device", { v0: res.nick, v1: res.merged }) : res.created || res.claimed ? translateText("i_kept_my_name", { v0: res.nick }) : res.reload ? translateText("continue_with_the_account_i_have", { v0: res.nick }) : translateText("continue_with_your_account", { v0: res.nick });
               if (res.reload) wrap.dataset.reload = '1';
             } else if (!(await online.rename(n))) {
               busy = false;
               wrap.classList.remove('busy');
-              return fail('이미 쓰는 이름이에요 · 다른 이름을 골라 주세요', inp);
+              return fail(translateText("it_s_already_a_name_i"), inp);
             } else {
-              wrap.dataset.msg = `👤 이름을 ${n}(으)로 바꿨어요 · 진행은 그대로예요`;
+              wrap.dataset.msg = translateText("i_changed_my_name_to_the", { v0: n });
             }
           } catch (err) {
             busy = false;
             wrap.classList.remove('busy');
-            return fail(err.reason ? err.message : '서버에 연결하지 못했어요 (인터넷 확인)', purpose === 'rename' ? inp : pinInp);
+            return fail(err.reason ? err.message : translateText("couldn_t_connect_to_the_server"), purpose === 'rename' ? inp : pinInp);
           }
         }
         window.removeEventListener('keydown', onKey, true);
@@ -3037,12 +3076,12 @@ function firstDriveDialog(onMode) {
   return new Promise((resolve) => {
     const wrap = document.createElement('div');
     wrap.className = 'nf';
-    wrap.innerHTML = '<section class="nf-copy" role="dialog" aria-modal="true" aria-labelledby="nfTitle"><div class="nf-brand">🏁 TRANSFORM RACER <span>WELCOME, DRIVER</span></div><div class="nf-step nf-intro"><span class="nf-kicker">상상 밖의 레이스가 시작돼요</span><h1 id="nfTitle">달리고, 변신하고,<br><em>날아올라!</em></h1><p>한 대의 차로 땅 · 물 · 하늘까지.<br>운전만 하세요. 변신은 차가 알아서 해요.</p><div class="nf-route"><span>🚗 도로</span><i>→</i><span>🚤 바다</span><i>→</i><span>✈️ 하늘</span></div><h2>튜토리얼부터 해 볼까요?</h2><button class="gm-btn primary nf-choice" data-nf="tutorial"><b>운전 감각 익히기 <small>추천</small></b><span>약 3~5분 · 출발, 브레이크, 변신 맛보기</span><i>→</i></button><button class="gm-btn nf-choice" data-nf="race"><b>바로 첫 레이스</b><span>짧은 변신 연습장 · 쉬운 봇 3대와 출발</span><i>→</i></button><button class="nf-text" data-nf="home">홈부터 둘러보기</button></div><div class="nf-step nf-setup" hidden><span class="nf-kicker">출발 준비 · 마지막 한 단계</span><h2>어떻게 달릴까요?</h2><div class="nf-setup-fields"><label class="nf-label">레이스에서 쓸 이름<input maxlength="12" autocomplete="off" spellcheck="false" aria-label="레이스에서 쓸 이름"></label><small class="nf-note">지금은 별명만! 계정은 나중에 홈의 이름 버튼에서 만들 수 있어요.</small><label class="nf-label nf-keyboard-label">편한 조작키 배치<select aria-label="조작키 배치"></select></label><div class="nf-keys"></div><p class="nf-note nf-touch">휴대폰은 화면 버튼, 게임패드는 연결 후 버튼을 누르면 돼요.</p><div class="nf-ready"><b>처음엔 이것만 기억하세요</b><span>🟢 가속 → 🔴 브레이크 → 🟢 다시 가속</span><span>핸들은 짧게 톡톡 · 길을 벗어나면 복귀</span></div></div><div class="nf-actions"><button class="gm-btn" data-nf="back">‹ 이전</button><button class="gm-btn primary" data-nf="go">출발하기 →</button></div></div><div class="nf-progress"><b class="on">1 게임 소개</b><i></i><b>2 출발 준비</b></div></section><div class="nf-showcase" aria-hidden="true"><div class="nf-orbit"></div><span class="nf-form">🚗 도로에서는 자동차</span><small>한 대의 차, 네 가지 모습</small></div>';
+    wrap.innerHTML = `<section class="nf-copy" role="dialog" aria-modal="true" aria-labelledby="nfTitle"><div class="nf-brand">🏁 TRANSFORM RACER <span>WELCOME, DRIVER</span></div><div class="nf-step nf-intro"><span class="nf-kicker">${translateText("an_unexpected_race_begins")}</span><h1 id="nfTitle">${translateText("running_transforming")}<br><em>${translateText("fly_up")}</em></h1><p>${translateText("one_car_to_land_water_and")}<br>${translateText("just_drive_the_car_takes_care")}</p><div class="nf-route"><span>${translateText("road")}</span><i>→</i><span>${translateText("the_sea")}</span><i>→</i><span>${translateText("sky")}</span></div><h2>${translateText("shall_we_start_with_the_tutorial")}</h2><button class="gm-btn primary nf-choice" data-nf="tutorial"><b>${translateText("learning_to_drive_sense")} <small>${translateText("recommendation")}</small></b><span>${translateText("about_3_5_minutes_departure_break")}</span><i>→</i></button><button class="gm-btn nf-choice" data-nf="race"><b>${translateText("the_first_race")}</b><span>${translateText("short_transformation_practice_range_3_easy")}</span><i>→</i></button><button class="nf-text" data-nf="home">${translateText("take_a_tour_from_home")}</button></div><div class="nf-step nf-setup" hidden><span class="nf-kicker">${translateText("preparing_for_departure_one_last_step")}</span><h2>${translateText("how_should_i_run")}</h2><div class="nf-setup-fields"><label class="nf-label">${translateText("name_to_use_in_the_race")}<input maxlength="12" autocomplete="off" spellcheck="false" aria-label="${translateText("name_to_use_in_the_race")}"></label><small class="nf-note">${translateText("now_only_a_nickname_accounts_can")}</small><label class="nf-label nf-keyboard-label">${translateText("convenient_operation_key_placement")}<select aria-label="${translateText("key_bindings")}"></select></label><div class="nf-keys"></div><p class="nf-note nf-touch">${translateText("you_can_press_the_screen_button")}</p><div class="nf-ready"><b>${translateText("just_remember_this_at_first")}</b><span>${translateText("acceleration_break_acceleration_again")}</span><span>${translateText("the_handle_is_briefly_tapped_and")}</span></div></div><div class="nf-actions"><button class="gm-btn" data-nf="back">${translateText("previous")}</button><button class="gm-btn primary" data-nf="go">${translateText("start_2")}</button></div></div><div class="nf-progress"><b class="on">${translateText("1_game_introduction")}</b><i></i><b>${translateText("2_get_ready_for_departure")}</b></div></section><div class="nf-showcase" aria-hidden="true"><div class="nf-orbit"></div><span class="nf-form">${translateText("cars_on_the_road")}</span><small>${translateText("one_car_four_appearances")}</small></div>`;
     const touchMode = touchWanted();
     wrap.classList.toggle('nf-on-touch', touchMode);
     if (touchMode) {
-      wrap.querySelector('.nf-touch').textContent = '화면 버튼의 크기와 조향 방식은 나중에 설정에서 바꿀 수 있어요.';
-      wrap.querySelector('.nf-ready span:last-child').textContent = '왼쪽 패드를 조금씩 끌기 · 길을 벗어나면 ↺ 복귀';
+      wrap.querySelector('.nf-touch').textContent = translateText("the_size_and_steering_method_of");
+      wrap.querySelector('.nf-ready span:last-child').textContent = translateText("drag_the_left_pad_little_by");
     }
     const input = wrap.querySelector('input'), select = wrap.querySelector('select');
     input.value = getNick() || randomNick();
@@ -3053,22 +3092,22 @@ function firstDriveDialog(onMode) {
       const usePad = pad.connected() && !touchMode;
       wrap.querySelector('.nf-keyboard-label').hidden = touchMode || usePad;
       if (usePad) {
-        wrap.querySelector('.nf-keys').innerHTML = '<small>🎮 왼쪽 스틱으로 조향</small>' + [['throttle', '가속'], ['brake', '브레이크'], ['respawn', '복귀']].map(([id, label]) => '<span><b>' + label + '</b>' + pad.html(id) + '</span>').join('');
-        wrap.querySelector('.nf-touch').innerHTML = padKbd(0) + ' 확인 · ' + padKbd(1) + ' 뒤로 · 스틱/방향 버튼으로 고르기';
+        wrap.querySelector('.nf-keys').innerHTML = `<small>${translateText("steer_the_left_stick")}</small>` + [['throttle', translateText("acceleration")], ['brake', translateText("brake")], ['respawn', translateText("comeback")]].map(([id, label]) => '<span><b>' + label + '</b>' + pad.html(id) + '</span>').join('');
+        wrap.querySelector('.nf-touch').innerHTML = padKbd(0) + ` ${translateText("confirmation_2")} ` + padKbd(1) + ` ${translateText("back_stick_choose_with_direction_button")}`;
         return;
       }
-      if (!touchMode) wrap.querySelector('.nf-touch').textContent = '휴대폰은 화면 버튼, 게임패드는 연결 후 버튼을 누르면 돼요.';
+      if (!touchMode) wrap.querySelector('.nf-touch').textContent = translateText("you_can_press_the_screen_button");
       if (touchMode) {
-        wrap.querySelector('.nf-keys').innerHTML = '<small>두 손가락으로 편하게 운전해요</small><span><b>왼손</b>◀ 끌어서 조향 ▶</span><span><b>오른손</b>▲ 가속 · ▼ 브레이크</span><span><b>길 밖에서는</b>↺ 복귀</span>';
+        wrap.querySelector('.nf-keys').innerHTML = `<small>${translateText("driving_comfortably_with_two_fingers")}</small><span><b>${translateText("left_hand")}</b>${translateText("drag_and_steer")}</span><span><b>${translateText("right_hand")}</b>${translateText("acceleration_break")}</span><span><b>${translateText("outside_the_road")}</b>${translateText("reset")}</span>`;
         return;
       }
       const p = PRESETS.find((p) => p.id === select.value);
-      wrap.querySelector('.nf-keys').innerHTML = '<small>' + esc(p?.desc || '') + '</small>' + [['throttle', '가속'], ['brake', '브레이크'], ['left', '왼쪽'], ['right', '오른쪽'], ['respawn', '복귀']].map(([id, label]) => '<span><b>' + label + '</b>' + keybinds.html(id, 1) + '</span>').join('');
+      wrap.querySelector('.nf-keys').innerHTML = '<small>' + esc(p?.desc || '') + '</small>' + [['throttle', translateText("acceleration")], ['brake', translateText("brake")], ['left', translateText("left")], ['right', translateText("right_side")], ['respawn', translateText("comeback")]].map(([id, label]) => '<span><b>' + label + '</b>' + keybinds.html(id, 1) + '</span>').join('');
     };
     select.addEventListener('change', () => { keybinds.selectPreset(select.value); keyPreview(); });
     keyPreview();
     const offPad = pad.onConnect(keyPreview);
-    const forms = [['normal', '🚗 도로에서는 자동차'], ['accel', '🔥 직선에서 가속 모드'], ['boat', '🚤 물에 닿으면 배로'], ['fly', '✈️ 활주로에서는 비행기로']];
+    const forms = [['normal', translateText("cars_on_the_road")], ['accel', translateText("accelerate_mode_in_straight_line")], ['boat', translateText("when_it_comes_in_contact_with")], ['fly', translateText("on_the_runway_by_plane")]];
     let form = 0;
     const showForm = () => { onMode(forms[form][0]); wrap.querySelector('.nf-form').textContent = forms[form][1]; form = (form + 1) % forms.length; };
     showForm();
@@ -3086,7 +3125,7 @@ function firstDriveDialog(onMode) {
       wrap.querySelector('.nf-intro').hidden = true;
       wrap.querySelector('.nf-setup').hidden = false;
       wrap.querySelectorAll('.nf-progress b')[1].classList.add('on');
-      wrap.querySelector('[data-nf="go"]').textContent = action === 'tutorial' ? '튜토리얼 시작 →' : action === 'race' ? '첫 레이스 시작 →' : '홈으로 →';
+      wrap.querySelector('[data-nf="go"]').textContent = action === 'tutorial' ? translateText("start_the_tutorial_2") : action === 'race' ? translateText("start_of_the_first_race") : translateText("home_3");
       if (touchMode) wrap.querySelector('[data-nf="go"]').focus({ preventScroll: true });
       else { input.focus({ preventScroll: true }); input.select(); }
       wrap.scrollTop = 0;
@@ -3115,7 +3154,7 @@ function accountNotice(title, text, extraClass = '') {
  return new Promise(resolve => {
   const previous=document.activeElement, wrap=document.createElement('div');
   wrap.className='gm-confirm account-notice '+extraClass;
-  wrap.innerHTML='<div class="box" role="dialog" aria-modal="true" aria-labelledby="accountNoticeTitle"><h3 id="accountNoticeTitle"></h3><p></p><div class="btns"><button class="gm-btn primary">확인<kbd>Enter</kbd></button></div></div>';
+  wrap.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-labelledby="accountNoticeTitle"><h3 id="accountNoticeTitle"></h3><p></p><div class="btns"><button class="gm-btn primary">${translateText("confirmation")}<kbd>Enter</kbd></button></div></div>`;
   wrap.querySelector('h3').textContent=title;wrap.querySelector('p').textContent=text;
   const close=()=>{window.removeEventListener('keydown',key,true);wrap.remove();previous?.focus?.({preventScroll:true});resolve();};
   const key=e=>{e.stopImmediatePropagation();if(['Enter','NumpadEnter','Escape'].includes(e.code)){e.preventDefault();close();}else if(e.code==='Tab'){e.preventDefault();wrap.querySelector('button').focus();}};
@@ -3126,7 +3165,7 @@ function seasonOverwriteDialog(text) {
   return new Promise(resolve => {
     const previous = document.activeElement, wrap = document.createElement('div');
     wrap.className = 'gm-confirm season-overwrite';
-    wrap.innerHTML = '<div class="box" role="dialog" aria-modal="true" aria-labelledby="seasonOverwriteTitle"><h3 id="seasonOverwriteTitle">새 시즌을 시작할까요?</h3><p></p><div class="btns"><button class="gm-btn primary" data-choice="resume">이어 하기</button><button class="gm-btn" data-choice="new">새로 시작</button><button class="gm-btn" data-choice="cancel">취소</button></div></div>';
+    wrap.innerHTML = `<div class="box" role="dialog" aria-modal="true" aria-labelledby="seasonOverwriteTitle"><h3 id="seasonOverwriteTitle">${translateText("shall_we_start_the_new_season")}</h3><p></p><div class="btns"><button class="gm-btn primary" data-choice="resume">${translateText("next_to_do")}</button><button class="gm-btn" data-choice="new">${translateText("a_fresh_start")}</button><button class="gm-btn" data-choice="cancel">${translateText("cancel")}</button></div></div>`;
     wrap.querySelector('p').textContent = text;
     const buttons = [...wrap.querySelectorAll('button')];
     const done = choice => { window.removeEventListener('keydown', key, true); wrap.remove(); previous?.focus?.({preventScroll:true}); resolve(choice); };

@@ -1,3 +1,4 @@
+import { t as translateText } from './i18n.js';
 // DRS (2026-11-12, 사용자 요청 "멈춰 주는 게 아니라 어떤 시스템을 이용해서 격차가 많이 벌어지지 않게", 메모 .debug/agents/drs.md)
 //
 //   F1처럼: 코스마다 긴 직선(DRS 구간 1~3개)과 그 앞 '감지선'을 레이싱 라인 속도 계획에서 자동으로 찾음 (맵마다 적어 둔 값 없음).
@@ -311,12 +312,12 @@ export function createDrs(o) {
         if (!locals.includes(e)) continue;
         const gap = time - last;
         if (time < C.startDelay) {
-          if (e === o.me) e.drsMiss = { txt: '출발 직후엔 아직', t: 1.6 };
+          if (e === o.me) e.drsMiss = { txt: translateText("drs_label_0"), t: 1.6 };
         } else if (gap <= C.detectSec) {
           e.drsZ = z;
           e.drsShut = false;
           e.drsMiss = null;
-        } else if (e === o.me) e.drsMiss = { txt: isFinite(gap) && gap < 9.95 ? `앞차 +${gap.toFixed(1)}초` : '앞차 없음', t: 1.8 };
+        } else if (e === o.me) e.drsMiss = { txt: isFinite(gap) && gap < 9.95 ? translateText("drs_gap", { seconds: gap.toFixed(1) }) : translateText("drs_label_1"), t: 1.8 };
       }
     }
     // 열기·닫기 (내가 계산하는 차만)
@@ -359,7 +360,7 @@ export function createDrs(o) {
     if (!box) return;
     box.className = st ? 'on ' + st.split(':')[0] : '';
     const s = box.querySelector('.dr-st');
-    if (s) s.textContent = st === 'open' ? '열림' : st === 'armed' ? '가능 · 직선에서 자동으로 열려요' : st === 'shut' ? '닫힘 (브레이크)' : st.startsWith('miss:') ? '✕ ' + st.slice(5) + ' (1초 안이어야)' : '';
+    if (s) s.textContent = st === 'open' ? translateText("drs_label_2") : st === 'armed' ? translateText("drs_label_3") : st === 'shut' ? translateText("drs_label_4") : st.startsWith('miss:') ? '✕ ' + st.slice(5) + translateText("drs_label_5") : '';
   }
   return {
     zones,

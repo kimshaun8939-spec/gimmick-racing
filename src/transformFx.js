@@ -1,3 +1,4 @@
+import { audioLevel, createAudioBus } from './audioMix.js';
 import { accelProfile } from './carBody_accel.js';
 // accel3: 21대별 정밀 서보·래칫·유압·블로워·전자음·귀여운 팝 등 전용 리듬.
 //   위이잉 = 모터(서보)가 도는 소리: 톱니파가 올라가거나(변신) 내려감(되돌아감)
@@ -11,9 +12,9 @@ export function createTransformSfx() {
   let recentMode = 'normal';
 
   function init() {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    ctx = new AC();
+    if (ctx || !audioLevel('fx')) return;
+    ctx = createAudioBus('fx');
+    if (!ctx) return;
     out = ctx.createGain();
     out.gain.value = 0.55;
     out.connect(ctx.destination);
@@ -24,9 +25,9 @@ export function createTransformSfx() {
   }
   window.addEventListener('keydown', () => {
     if (!ctx) init();
-    else if (ctx.state === 'suspended') ctx.resume();
+    else if (ctx.state === 'suspended') ctx.resume().catch(() => {});
   });
-  window.addEventListener('pointerdown', () => {
+  window.addEventListener('pointerup', () => {
     if (!ctx) init();
   });
 
@@ -91,6 +92,7 @@ export function createTransformSfx() {
     },
     /** up: true = 변신(부품이 펼쳐짐), false = 원래대로 접힘 */
     play(up = true) {
+      if (!ctx) init();
       if (!ctx || muted || (window.game && window.game.paused)) return;
       const t = ctx.currentTime;
       if (t - lastAt < 0.4) return;

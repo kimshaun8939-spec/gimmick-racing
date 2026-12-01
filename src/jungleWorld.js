@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // 정글 유적: 용암 지하 세계 (차원 여행 기믹) — gpSpace.js(우주 차원)와 같은 방식
 //
 //   포털 A(사원 안) ~ 포털 B(폭포 절벽) 사이 도로(track.dimension t0~t1)는 지하 세계.
@@ -781,7 +782,7 @@ export function buildUnderworld(track, scene, { jungleObjects = [], jungleEnv = 
     if (announce) {
       flash = 1;
       labelT = 2.2;
-      label.textContent = under ? '🌋 용암 지하 세계' : '🌴 정글 귀환';
+      label.textContent = under ? t("lava_underworld_2") : t("return_to_the_jungle");
       label.style.textShadow = under ? '0 0 12px #ff5a10,0 0 28px #ffb347' : '0 0 12px #2f8a3a,0 0 28px #9dff7a';
       fx.style.background = under
         ? 'radial-gradient(circle, rgba(255,240,200,0.95) 0%, rgba(255,110,20,0.75) 45%, rgba(40,6,0,0.9) 100%)'

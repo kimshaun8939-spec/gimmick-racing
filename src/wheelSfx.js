@@ -5,30 +5,23 @@
 // 그림·움직임 엔진(index.html 인라인 window.__wf)이 'wheelfx' 이벤트로 알려 줌 (type: enter·spin·rate·progress·out).
 // 소리 크기: audioMix.js를 지나므로 전체·효과음 크기·소리 끄기(N·설정)·압축기·안전 상한을 그대로 따름.
 //   종류는 메뉴 소리(ui)로 둠 → Esc 메뉴·결과 화면처럼 게임 소리를 일부러 끄는 곳에서 눌러도 들림 (끄기·크기는 그대로 적용)
-// 자동 재생: 클릭이 있었던 앞 페이지에선 (a)가 나고, 새 페이지에선 소리 장치를 깨워 보고 되면 (b)(c), 안 되면 조용히(오류 없이).
-// 움직임 줄이기면 소리도 없음.
-import { setMix, mixState } from './audioMix.js';
+// 자동 재생: 현재 페이지에서 키를 누르거나 첫 터치를 마친 뒤에 재생한다.
+// 움직임 줄이기는 소리 크기와 별개로 적용한다.
+import { audioLevel, createAudioBus, mixState, setMix } from './audioMix.js';
+import { playUiSfx } from './uiSfx.js';
 
 const W = () => (typeof window !== 'undefined' ? window.__wf : null);
 let ctx = null, out = null, noiseBuf = null, hum = null, failed = false;
 const log = []; // 시험용: 실제로 낸 소리 (window.__wfSfx.log)
 
-// 소리 장치를 만들어도 되나: 이 페이지에서 누른 적이 있거나, 앞 페이지에서 눌러 바퀴로 넘어온 경우(크롬은 같은 사이트 이동이면 허락)
-//   주소를 직접 열거나 새로 고침(fresh)이면 만들지 않음 → 크롬의 '자동 재생 막힘' 경고도 안 뜸
-function allowed() {
-  try { if (navigator.userActivation && navigator.userActivation.hasBeenActive) return true; } catch {}
-  const m = W() && W().main;
-  return !!(m && m.mode === 'hold');
-}
-function ensure(fromClick = false) {
+function ensure() {
+  if (!audioLevel('ui')) return null;
   if (ctx || failed) return ctx;
-  if (!fromClick && !allowed()) return null;
-  try { if (mixState().muted) return null; } catch {} // 소리 끔이면 장치도 안 만듦 (나중에 켜면 그때 만듦)
-  const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) { failed = true; return null; }
-  try { ctx = new AC(); } catch { failed = true; return null; }
-  try { if (ctx.__bus) { ctx.__bus.cat = 'ui'; setMix({}); } } catch {}
-  out = ctx.createGain(); out.gain.value = 1; out.connect(ctx.destination);
+  try { ctx = createAudioBus('ui'); } catch { failed = true; }
+  if (!ctx) return null;
+  out = ctx.createGain();
+  out.gain.value = .75;
+  out.connect(ctx.destination);
   noiseBuf = makeNoise(ctx);
   return ctx;
 }
@@ -37,10 +30,9 @@ function makeNoise(c) {
   let s = 12345; for (let i = 0; i < len; i++) { s = (s * 16807) % 2147483647; d[i] = (s / 1073741823.5) - 1; }
   return b;
 }
-const reduced = () => !!(W() && W().RM);
 /** 소리를 낼 수 있나 (막혀 있으면 깨워 봄). 깨어나지 않으면 false — 이때 미리 예약하면 나중에 한꺼번에 터지므로 아무것도 안 함 */
-async function live(fromClick = false, useWheelMotion = true) {
-  if ((useWheelMotion && reduced()) || !ensure(fromClick)) return false;
+async function live() {
+  if (!ensure()) return false;
   if (ctx.state === 'running') return true;
   try { await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 160))]); } catch {}
   return ctx.state === 'running';
@@ -182,7 +174,7 @@ async function launchSound(d) {
       setMix(settings);
     } catch {}
   }
-  if (!(await live(d.type === 'launchHold', false)) || serial !== launchSoundTicket) return;
+  if (!(await live()) || serial !== launchSoundTicket) return;
   const t = ctx.currentTime;
   if (d.type === 'launchHold') {
     if (d.variant !== '3' && !d.returning) {
@@ -230,7 +222,8 @@ async function onEvent(e) {
     else if (d.type === 'rate') { humRate = d.rate; if (hum) hum.set(humP, humRate); }
     else if (d.type === 'out') {
       stopHum(d.at);
-      if (d.rm || !(await live())) return;
+      if (d.rm) { playUiSfx('select', Math.max(0, (d.at ?? performance.now()) - performance.now())); return; }
+      if (!(await live())) return;
       synthOut(ctx, out, noiseBuf, T(d.at), d.dur / 1000, { spinAt: d.spinAt / 1000, spinDur: d.spinDur / 1000, launchAt: d.launchAt / 1000 }); log.push({ s: 'out', t: performance.now() });
     }
   } catch {}
@@ -245,7 +238,7 @@ if (typeof window !== 'undefined' && !window.__wfSfx) {
     startHum();
   }
   // 막혀 있던 소리 장치가 첫 키·터치로 깨어나면 아직 도는 중일 때만 위이잉
-  const wake = () => { if (humWant && !hum && ctx) startHum(); };
+  const wake = () => { if (humWant && !hum) startHum(); };
   window.addEventListener('keydown', wake, { passive: true });
-  window.addEventListener('pointerdown', wake, { passive: true });
+  window.addEventListener('pointerup', wake, { passive: true });
 }

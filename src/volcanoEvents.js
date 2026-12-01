@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // 화산 지대 살아 있는 이벤트 (volcanoProps.js가 만들고 매 물리 스텝 update, 매 화면 animate를 부름)
 //
 //   1) 화산탄: 빛나는 바위가 하늘에서 플레이어 앞쪽으로 떨어짐 (연기·불티 꼬리)
@@ -287,24 +288,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
 const DECAL_FS = /* glsl */ `
-uniform sampler2D map; uniform float uTime;
-varying vec2 vUv; varying vec3 vI;
-void main() {
-  float kind = floor(vI.b * 2.0 + 0.5);
-  float fade = vI.r, glow = vI.g;
-  vec4 tx = texture2D(map, vec2((vUv.x + kind) / 3.0, vUv.y));
-  if (kind < 0.5) {
-    // 경고 원: 더하기 빛 (알파 0)
-    gl_FragColor = vec4(vec3(1.0, 0.1, 0.04) * tx.r * fade * (1.3 + 2.0 * glow) + vec3(1.0, 0.75, 0.3) * tx.g * fade * glow * 1.4, 0.0);
-  } else if (kind < 1.5) {
-    float sc = tx.r * fade;
-    float fl = 0.7 + 0.3 * sin(uTime * 9.0 + vUv.x * 23.0 + vUv.y * 17.0);
-    gl_FragColor = vec4(vec3(0.035, 0.025, 0.02) * sc + vec3(1.0, 0.38, 0.06) * tx.g * glow * fl * 1.6, sc * 0.93);
-  } else {
-    float fl = 0.75 + 0.25 * sin(uTime * 6.0 + vUv.x * 30.0);
-    gl_FragColor = vec4(vec3(1.0, 0.5, 0.1) * tx.r * glow * 1.3 + vec3(1.0, 0.85, 0.4) * tx.g * glow * fl, 0.0);
-  }
-}`;
+${t("uniform_sampler2d_map_uniform_float_utime")}`;
 // 빛기둥 (경고 기둥·간헐천 분출): 열린 원기둥, 아래 0 ~ 위 1
 const COL_VS = /* glsl */ `
 varying float vY; varying vec3 vI; varying vec3 vN; varying vec3 vV; varying float vAng;
@@ -759,7 +743,7 @@ export function createVolcanoEvents(track, scene, parent, opts = {}) {
           c.events.push('bump');
           if (c === player) {
             stats.hitPlayer++;
-            if (opts.toast) opts.toast('💥 화산탄에 맞았어요!', '빨간 원이 보이면 옆으로 피해요');
+            if (opts.toast) opts.toast(t("i_got_hit_by_a_volcanic"), t("if_you_see_a_red_circle"));
             if (cfg.sound.enabled) audio.hit();
           } else stats.hitBots++;
         } else if (c === player && dx * dx + dz * dz < 14 * 14) {
@@ -824,7 +808,7 @@ export function createVolcanoEvents(track, scene, parent, opts = {}) {
     if (cfg.sound.enabled) audio.erupt(strength, d, p);
     rumbleAt = performance.now() / 1000 + Math.min(4, d / 343);
     rumbleK = clamp(strength, 0.3, 1.4);
-    if (stats.erupts <= 2 && gameState() && opts.toast) opts.toast('🌋 화산 분화!', '화산탄이 쏟아져요 · 도로 위 빨간 원을 피하세요');
+    if (stats.erupts <= 2 && gameState() && opts.toast) opts.toast(t("a_volcano_eruption"), t("volcanic_bombs_are_pouring_avoid_the"));
   }
   let rumbleAt = -1, rumbleK = 0, rumbleNext = 0;
   const evErupt = (e) => {
@@ -1243,8 +1227,8 @@ export function createVolcanoEvents(track, scene, parent, opts = {}) {
         const m = ahead * ds;
         if (m > -2 && m < 220) {
           const myLat = car.trackInfo.lateral ?? 0;
-          const go = b.lat > myLat ? '◀ 왼쪽으로' : '오른쪽으로 ▶';
-          warnTxt = Math.abs(myLat - b.lat) > cfg.bombs.radius + 1.2 ? '⚠ 화산탄!' : `⚠ 화산탄! ${go}`;
+          const go = b.lat > myLat ? t("to_the_left_2") : t("to_the_right_2");
+          warnTxt = Math.abs(myLat - b.lat) > cfg.bombs.radius + 1.2 ? t("volcanic_bomb") : t("volcanic_bomb_2", { v0: go });
         }
       }
     }

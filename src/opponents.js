@@ -9,9 +9,12 @@
 import * as THREE from 'three';
 import { createCarModel } from './carModel.js';
 import { graphicsTier } from './settings.js';
+import { reducedGraphics } from './gfxConfig.js';
+import { compactCarModel } from './lodCar.js';
 import { batchLocal } from './staticBatch.js'; // 차 부품 묶어 그리기 (렉 줄이기)
 
 const FULL_DIST = 120; // 이 거리(m) 안에서만 자세한 모델 (밖은 단순한 모형)
+const COMPACT_DIST = 36;
 const HIDE_DIST = 900; // 이보다 멀면 안 그림 (안개 너머)
 const TAG_DIST = 260; // 이름표가 보이는 거리
 // 그림자 줄이기 (렉 줄이기 2, 2026-11-11): 봇 차 한 대가 그림자를 30~40조각으로 따로 그렸음 (봇 6대 = 그림자만 그림 호출 약 200)
@@ -190,6 +193,14 @@ export function createOpponents(scene, gridDisplayView) {
   const _x = new THREE.Vector3();
   const _tagPoint = new THREE.Vector3();
 
+  function attachCompact(entry) {
+    entry.compact = compactCarModel(entry.model);
+    // Replay already hides the proxy group, including any alternate shape inside it.
+    entry.proxyOriginal = new THREE.Group();
+    entry.proxyOriginal.add(...entry.proxy.children);
+    entry.proxy.add(entry.proxyOriginal, entry.compact);
+  }
+
   /** 화면용 부품 (모델 + 모형 + 이름표) */
   function makeVisual(entry) {
     const model = createCarModel(entry.look || '#e8463a');
@@ -206,6 +217,7 @@ export function createOpponents(scene, gridDisplayView) {
     entry.proxy = proxy;
     entry.tag = tag;
     entry.lod = 'full';
+    if (entry.isBot && reducedGraphics()) attachCompact(entry);
   }
 
   function add(opts, extra = {}) {
@@ -297,15 +309,25 @@ export function createOpponents(scene, gridDisplayView) {
     // 화면 높이·시야각에 따라 이름표가 5~9px로 작아지지 않게 실제 픽셀로 맞춤.
     const tagW = innerHeight <= 500 ? 104 : 116, tagH = tagW / 4; // 2026-11-14 작게 (예전 112/128, 박스는 이름 길이에 맞춤)
     const tagUnit = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.max(1, innerHeight);
+    const compact = reducedGraphics();
+    const budgetTier = graphicsTier();
     for (const e of entries) {
       if (e.remote) steerRemote(e, dt);
       const gridView = gridDisplayView?.(e.view, e.gridIndex, e.remote && e.target, e.model.normalBounds.front);
       const v = gridView || e.view;
       const d = v.pos.distanceTo(_cam);
-      const lod = d > HIDE_DIST ? 'none' : d > FULL_DIST ? 'proxy' : 'full';
+      let lod = d > HIDE_DIST ? 'none' : d > FULL_DIST ? 'proxy' : 'full';
+      const groundMode = v.mode === 'normal' || v.mode === 'accel';
+      const nearLimit = COMPACT_DIST + (e.lod === 'compact' ? -4 : 4);
+      if (lod !== 'none' && compact && e.isBot && groundMode && d > nearLimit) lod = 'compact';
       if (lod !== e.lod) {
         e.model.root.visible = lod === 'full';
-        e.proxy.visible = lod === 'proxy';
+        if (lod === 'compact' && !e.compact) attachCompact(e);
+        e.proxy.visible = lod === 'proxy' || lod === 'compact';
+        if (e.compact) {
+          e.compact.visible = lod === 'compact';
+          e.proxyOriginal.visible = lod === 'proxy';
+        }
         if (lod === 'full' && !gridView) e.model.sync(v, 1, elapsed); // 다시 보일 때 바로 제자리
         e.lod = lod;
       }
@@ -315,7 +337,7 @@ export function createOpponents(scene, gridDisplayView) {
         // 그림자 단계: 거리가 바뀌면 바로, 아니어도 1초마다 다시 (변신으로 부품이 풀려 새로 생긴 메시까지)
         let tier = shadowTierOf(d);
         if (e.shTier != null && tier !== e.shTier && shadowTierOf(d + (tier > e.shTier ? -2 : 2)) === e.shTier) tier = e.shTier; // 경계에서 2 m 여유 (깜빡임 방지)
-        tier = Math.max(graphicsTier() > 0 ? 1 : 0, tier);
+        tier = Math.max(budgetTier > 0 || (compact && e.isBot && d > 11) ? 1 : 0, tier);
         e.shT = (e.shT || 0) - dt;
         if (tier !== e.shTier || e.shT < 0) {
           applyShadowTier(e.model.root, tier);
@@ -323,7 +345,7 @@ export function createOpponents(scene, gridDisplayView) {
           e.shT = 1;
         }
       }
-      else if (lod === 'proxy') {
+      else if (lod === 'proxy' || lod === 'compact') {
         _x.crossVectors(v.up, v.fwd).normalize();
         _m.makeBasis(_x, v.up, v.fwd);
         _q.setFromRotationMatrix(_m);

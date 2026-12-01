@@ -1,4 +1,6 @@
 import { gpPlantGeometry } from './gfxGp.js';
+import { placeInstancedLods } from './lodScenery.js';
+import { reduceTextureSize } from './lodTexture.js';
 // 구름섬 그랑프리 · Sky Harbor — 하늘 / 자연 레이어
 // 하늘 돔, 해, 구름 바다(평면 2장 + 뭉게구름 무리), 높은 구름, 지평선의 먼 섬들, 새 떼,
 // 그리고 맵 세션이 쓰는 도우미: 섬 밑면(islandUnderside), 작은 떠 있는 바위섬(floatingRock),
@@ -777,7 +779,7 @@ function farTreeGeo(type) {
  * 식물 인스턴싱 모음.
  * add(type, x, y, z, scale, rotY) 로 모은 뒤 build(parent) 한 번 → 종류마다 InstancedMesh 1개.
  */
-export function createFlora() {
+export function createFlora({ compact = false } = {}) {
   const items = {};
   for (const t of FLORA_TYPES) items[t] = [];
   const meshes = [];
@@ -808,8 +810,12 @@ export function createFlora() {
         im.computeBoundingSphere();
         im.castShadow = type !== 'flowers';
         im.receiveShadow = true;
-        parent.add(im);
-        meshes.push(im);
+        const farGeometry = compact && gpPlantGeometry(type, true);
+        if (farGeometry) placeInstancedLods(parent, im, { cellSize: 340, near: 165, farGeometry });
+        else {
+          parent.add(im);
+          meshes.push(im);
+        }
       }
       return meshes;
     },
@@ -1082,7 +1088,7 @@ function buildBirds(center, spanX = 700, spanZ = 600) {
  * 돌려주는 update(time, dt, camPos): 매 프레임 호출 (camPos 를 주면 하늘 돔과 해가 카메라를 따라감)
  * radius = 코스(섬들)가 차지하는 반지름 (먼 섬·먼 구름은 이 바깥에), halfX/halfZ = 낮은 구름을 깔 범위 (코스 크기)
  */
-export function createSky(scene, { center = new THREE.Vector3(50, 0, 100), radius = 660, halfX = 620, halfZ = 420 } = {}) {
+export function createSky(scene, { center = new THREE.Vector3(50, 0, 100), radius = 660, halfX = 620, halfZ = 420, compact = false } = {}) {
   const root = new THREE.Group();
   root.name = 'gpSky';
   scene.add(root);
@@ -1163,6 +1169,10 @@ export function createSky(scene, { center = new THREE.Vector3(50, 0, 100), radiu
   const texA = cloudSeaTexture(101, 0);
   texA.repeat.set(7.5, 7.5);
   const texB = cloudSeaTexture(202, 1);
+  if (compact) {
+    reduceTextureSize(texA, 512);
+    reduceTextureSize(texB, 512);
+  }
   texB.repeat.set(4.3, 4.3);
   texB.rotation = 0.6;
   texB.center.set(0.5, 0.5);

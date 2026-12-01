@@ -11,6 +11,7 @@
 //   - 성능: 반복 물체는 InstancedMesh, 연기·김·빛은 빌보드 묶음(그림 호출 1번), 움직이는 것은 이름을 붙여 staticBatch가 건드리지 않게
 //   - 충돌: 원기둥 충돌체 격자 (collideCar, addCollider). 도로 가장자리(연석 끝)에서 3 m 안에는 충돌체를 두지 않음
 import * as THREE from 'three';
+import { reducedGraphics } from './gfxConfig.js';
 import { canvasTexture, seededRandom, makeNoise, lavaTexture } from './volcanoTrack.js';
 import {
   billboardCloud, skyMaterial, hazeLambert, rockGeo, basaltColumnGeo, deadTreeGeo, smokeTexture, glowTexture, crackTexture, sulfurTexture,
@@ -28,10 +29,12 @@ const UP = new THREE.Vector3(0, 1, 0);
 const GC = 5; // 지형 격자 한 칸 (volcanoTrack.js CELL과 같음)
 
 export function buildVolcanoScenery(track, scene) {
+  const compact = reducedGraphics();
   const t0 = performance.now();
   const rand = seededRandom(9127);
   const noise = makeNoise(5151);
   const group = new THREE.Group();
+  group.userData.mobileBatch = true;
   group.name = 'volcanoScenery';
   scene.add(group);
   const animators = []; // (time, dt, car) => void
@@ -47,7 +50,7 @@ export function buildVolcanoScenery(track, scene) {
   // ---------------------------------------------------------------- 빛·안개: 붉은 저녁, 화산재로 뿌연 공기
   const FOG = new THREE.Color('#6e2f1f');
   scene.background = FOG.clone();
-  scene.fog = new THREE.Fog(FOG.clone(), 320, 2500);
+  scene.fog = new THREE.Fog(FOG.clone(), 320, compact ? 1950 : 2500);
   scene.traverse((o) => {
     if (o.isHemisphereLight) {
       o.color.set('#ffb48c');
@@ -258,6 +261,7 @@ export function buildVolcanoScenery(track, scene) {
   //   맵 전체 바위·나무를 늘 다 그리면 삼각형이 너무 많음 → 카메라가 range의 1/8쯤 움직일 때마다 가까운 것만 다시 골라 넣음
   const ranged = [];
   function rangeLOD(im, range) {
+    if (compact) range *= .78;
     const n = im.count;
     const mats = new Float32Array(n * 16), px = new Float32Array(n), pz = new Float32Array(n);
     for (let i = 0; i < n; i++) {
@@ -605,7 +609,7 @@ export function buildVolcanoScenery(track, scene) {
     farGlow.flush();
     // 연기 기둥: 아래는 용암 빛에 주황, 위로 갈수록 회색·투명, 바람에 기울어짐
     for (const P of plumeCfg) {
-      for (let q = 0; q < P.n; q++) {
+      for (let q = 0; q < P.n; q += compact ? 2 : 1) {
         const f = (t / P.life + q / P.n) % 1;
         const i = P.first + q;
         const lean = f ** 1.4 * P.drift;
@@ -2355,7 +2359,7 @@ export function buildVolcanoScenery(track, scene) {
   animators.push((t, dt) => {
     // 김: 생겨서 위로 퍼지며 사라짐
     for (const v of steamSrc) {
-      for (let q = 0; q < v.n; q++) {
+      for (let q = 0; q < v.n; q += compact ? 2 : 1) {
         const f = (t / v.life + v.ph + q / v.n) % 1;
         const i = v.first + q;
         const sway = Math.sin(t * 0.7 + q * 2 + v.ph * 9) * 0.6 * f * v.s1 * 0.3;

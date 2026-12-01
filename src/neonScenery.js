@@ -10,6 +10,7 @@
 // 충돌: 도로 양옆이 모두 방호벽이라 풍경과 부딪힐 일이 없음 (collideCar는 비어 있음)
 import * as THREE from 'three';
 import { neonVisualSurfaces } from './gfxNeon.js';
+import { reducedGraphics } from './gfxConfig.js';
 import { seededRandom, canvasTexture } from './neonTrack.js';
 import { NEON, facadeTextures, signAtlas, signUV, SIGN_CELLS, quadBatch, hologramMaterial, adTexture, screenMaterial, createRain, neonGantry, glowTexture } from './neonAssets.js';
 import { buildGlitch } from './neonGlitch.js';
@@ -19,6 +20,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 export function buildNeonScenery(track, scene) {
   const t0 = performance.now();
+  const compact = reducedGraphics();
   const rand = seededRandom(20261110);
   const R = (a, b) => a + rand() * (b - a);
   const pick = (arr) => arr[Math.floor(rand() * arr.length)];
@@ -26,6 +28,7 @@ export function buildNeonScenery(track, scene) {
   const city = new THREE.Group();
   city.name = 'neonCity';
   city.userData.world = 'city';
+  city.userData.mobileBatch = true;
   scene.add(city);
   const animators = [];
   const tmpV = new THREE.Vector3();
@@ -34,7 +37,7 @@ export function buildNeonScenery(track, scene) {
 
   // ---------------------------------------------------------------- 밤 환경
   scene.background = new THREE.Color('#090620');
-  scene.fog = new THREE.Fog('#1a0f34', 140, 1250);
+  scene.fog = new THREE.Fog('#1a0f34', 140, compact ? 1075 : 1250);
   const hemi = scene.children.find((o) => o.isHemisphereLight);
   const sun = scene.children.find((o) => o.isDirectionalLight);
   if (hemi) hemi.color.set('#7a6ad8'), hemi.groundColor.set('#1c0d2a'), (hemi.intensity = 1.0);
@@ -819,7 +822,7 @@ export function buildNeonScenery(track, scene) {
   }
 
   // ---------------------------------------------------------------- 비
-  const rain = createRain();
+  const rain = createRain(compact ? { count: 1150 } : undefined);
   city.add(rain.obj);
   animators.push((t) => {
     rain.mat.uniforms.uTime.value = t;
@@ -879,7 +882,15 @@ export function buildNeonScenery(track, scene) {
     band.position.y = 2;
     es.add(band);
     const pm = new THREE.PMREMGenerator(renderer);
-    const rt = pm.fromScene(es, 0.02);
+    let rt;
+    if (compact) {
+      const cube = new THREE.WebGLCubeRenderTarget(64, { type: THREE.HalfFloatType });
+      new THREE.CubeCamera(.1, 100, cube).update(renderer, es);
+      rt = pm.fromCubemap(cube.texture);
+      cube.dispose();
+    } else {
+      rt = pm.fromScene(es, 0.02);
+    }
     cityEnv = rt.texture;
     scene.environment = cityEnv;
     pm.dispose();

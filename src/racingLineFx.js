@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // 레이싱 라인 표시 (F1 게임의 주행 라인 보조처럼) + 에이펙스 알림
 //
 //   도로 위에 얇은 띠로 "가장 빠른 길"을 그립니다. 차 앞 약 170 m만 보이고, 색으로 알려 줍니다.
@@ -201,10 +202,10 @@ function createApexPopup() {
   return {
     show({ perfect, combo }) {
       void combo; // 연속 수는 코너 탈출 알림의 '연계 ×n'으로 대신함
-      flash(perfect ? '완벽한 에이펙스!' : '에이펙스!', perfect ? '#7dff6a' : '#ffd23a');
+      flash(perfect ? t("perfect_apex") : t("apex_6"), perfect ? '#7dff6a' : '#ffd23a');
     },
     miss() {
-      flash('<span style="font-size:16px">연속 끊김</span>', '#ffffffcc');
+      flash(`<span style="font-size:16px">${t("continuous_interruption")}</span>`, '#ffffffcc');
     },
   };
 }
@@ -223,14 +224,14 @@ function createCornerPopup() {
     textShadow: '0 1px 0 #000c, 0 0 8px #0009', opacity: '0', zIndex: 3,
   });
   document.body.appendChild(el);
-  const fmt = (d) => `${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}초`;
+  const fmt = (d) => t("s_2", { v0: d < 0 ? '−' : '+', v1: Math.abs(d).toFixed(2) });
   return {
     show(info, delta) {
       if (!info) return;
       let label = '';
-      if (info.clean) label = info.chain >= 2 ? `<span style="color:#7dff6a">연계 ×${info.chain}</span>` : '<span style="color:#7dff6a">깔끔한 코너</span>';
-      else if (info.goodExit) label = '<span style="color:#bfe9ff">좋은 탈출</span>';
-      else if (info.broke) label = '<span style="color:#ffffffaa">연계 끊김</span>';
+      if (info.clean) label = info.chain >= 2 ? `<span style="color:#7dff6a">${t("linked", { v0: info.chain })}</span>` : `<span style="color:#7dff6a">${t("a_neat_corner")}</span>`;
+      else if (info.goodExit) label = `<span style="color:#bfe9ff">${t("good_escape")}</span>`;
+      else if (info.broke) label = `<span style="color:#ffffffaa">${t("disconnection")}</span>`;
       const d = delta == null || Math.abs(delta) < 0.005 ? '' : `<span style="margin-left:10px;color:${delta < 0 ? '#7dff6a' : '#ff6b5e'}">${fmt(delta)}</span>`;
       if (!label && !d) return;
       const tag = `<span style="display:inline-block;padding:1px 6px;margin-right:8px;border-radius:4px;background:#ffffff26;font-size:13px">T${info.num}</span>`;

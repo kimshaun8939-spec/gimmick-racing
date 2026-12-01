@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // 네온 시티 · 글리치 차원
 //
 //   포털 A(data.dimension.t0)를 지나면 "글리치 차원"으로 들어가고, 포털 B(t1)를 지나면 도시로 돌아옵니다.
@@ -390,7 +391,7 @@ export function buildGlitch(track, scene, { cityObjects = [], getCityEnv = () =>
     if (announce) {
       flash = 1;
       labelT = 2.2;
-      label.textContent = g ? '⚡ 지지직 차원' : '🌃 네온 도시 귀환';
+      label.textContent = g ? t("supportive_dimension") : t("return_to_the_neon_city");
       label.style.textShadow = g ? '-3px 0 #ff2fd0, 3px 0 #38f0ff, 0 0 18px #ff2fd0' : '0 0 14px #38f0ff, 0 0 28px #ff2f8e';
       fx.style.background = g
         ? 'radial-gradient(circle, rgba(255,255,255,0.9) 0%, rgba(255,47,208,0.7) 45%, rgba(20,0,40,0.9) 100%)'

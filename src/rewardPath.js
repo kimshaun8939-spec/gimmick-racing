@@ -1,3 +1,4 @@
+import { t as translateText } from './i18n.js';
 // 보상 길 (rewards1, 2026-11-15, 점검 .debug/agents/rewards-review.md 제안 B)
 //   레벨 순서로 '무엇이 열리는지'를 한 목록으로: 차 · 색 · 부품 · 코스튬(지금 고른 차 먼저, 다른 차는 뒤) · 티어
 //   데이터는 복사하지 않고 profile·unlocks·parts·carCostumes·metaCatalog에서 읽기만 함 (저장 값은 하나도 안 바꿈)
@@ -72,7 +73,7 @@ export function rewardPath(opts = {}) {
     for (const k of listCostumes(c.id)) {
       const ach = ACHIEVEMENTS.find((a) => a.costume === k.id);
       const has = !!owned['costume:' + k.id];
-      out.push({ level: k.unlockLevel || 0, kind: 'costume', id: k.id, key: 'costume:' + k.id, carId: c.id, carName: c.name, name: k.name, desc: k.desc || '', icon: '✦', color: k.look && k.look.body, price: costumePrice(k), how: 'coin', currency: 'custom', via: 'custom', alt: ach ? `업적 「${ach.name}」 달성` : '', mine: c.id === carId, state: has ? 'owned' : L >= (k.unlockLevel || 0) ? 'open' : 'locked' });
+      out.push({ level: k.unlockLevel || 0, kind: 'costume', id: k.id, key: 'costume:' + k.id, carId: c.id, carName: c.name, name: k.name, desc: k.desc || '', icon: '✦', color: k.look && k.look.body, price: costumePrice(k), how: 'coin', currency: 'custom', via: 'custom', alt: ach ? translateText("achieved_achievement", { v0: ach.name }) : '', mine: c.id === carId, state: has ? 'owned' : L >= (k.unlockLevel || 0) ? 'open' : 'locked' });
     }
   }
   return sortPath(out);

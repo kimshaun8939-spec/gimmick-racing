@@ -1,3 +1,4 @@
+import { t as translateText, canonicalCarName, displayCarName, formatNumber } from './i18n.js';
 // 온라인 멀티플레이 로비 (방 만들기 · 코드로 참가 · 차/맵 고르기 · 준비 · 채팅 · 출발)
 //   openLobby({ map, car, join, room, host, onClose })
 //     join: 초대 링크(?join=CODE)로 들어왔을 때 그 코드 → 바로 참가 시도
@@ -34,7 +35,7 @@ export async function openLobby(opts = {}) {
   try {
     cars = await roster.listCars();
   } catch {}
-  if (!cars.length) cars = [{ id: 'f1', name: '블레이즈', tag: '경주 머신 · 균형형', look: '#e8463a' }];
+  if (!cars.length) cars = [{ id: 'f1', name: translateText("blaze"), tag: translateText("race_car_all_rounder"), look: '#e8463a' }];
   const carOf = (id) => cars.find((c) => c.id === id) || cars[0];
   let classes = [];
   try {
@@ -67,8 +68,8 @@ export async function openLobby(opts = {}) {
   el.innerHTML = `
     <div class="lb-bg"></div>
     <div class="lb-top">
-      <div class="lb-title"><span class="globe">🌐</span><div><b>온라인 멀티플레이</b><small>${opts.room ? '같은 방에서 한 판 더 · 각자 준비 완료 → 방장이 출발' : '방 만들기 → 초대 링크 공유 → 친구와 함께 출발'}</small></div></div>
-      <button class="gm-btn small" data-act="close">✕ 닫기 <kbd>Esc</kbd></button>
+      <div class="lb-title"><span class="globe">🌐</span><div><b>${translateText("online_multiplayer")}</b><small>${opts.room ? translateText("one_more_plate_in_the_same") : translateText("create_a_room_share_an_invitation")}</small></div></div>
+      <button class="gm-btn small" data-act="close">${translateText("close_2")} <kbd>Esc</kbd></button>
     </div>
     <div class="lb-view" data-view="entry"></div>
     <div class="lb-view" data-view="busy"></div>
@@ -95,24 +96,24 @@ export async function openLobby(opts = {}) {
   views.entry.innerHTML = `
     <div class="lb-entry">
       <section class="lb-card lb-me">
-        <h3>내 정보</h3>
-        <label class="lb-field"><span>닉네임</span><input id="lbNick" maxlength="12" placeholder="닉네임 (최대 12자)" autocomplete="off" spellcheck="false"></label>
-        <div class="lb-field"><span>내 차</span><div class="lb-cars" id="lbCars"></div></div>
+        <h3>${translateText("my_info")}</h3>
+        <label class="lb-field"><span>${translateText("nickname")}</span><input id="lbNick" maxlength="12" placeholder="${translateText("nickname_up_to_12_characters")}" autocomplete="off" spellcheck="false"></label>
+        <div class="lb-field"><span>${translateText("my_car")}</span><div class="lb-cars" id="lbCars"></div></div>
       </section>
       <section class="lb-card lb-big create">
         <div class="ic">🏁</div>
-        <h3>방 만들기</h3>
-        <p>방 코드가 생겨요. 초대 링크를 친구에게 보내면 바로 들어와요.</p>
-        <button class="gm-btn primary" data-act="create" data-coach="lobby.create">방 만들기 <kbd>Enter</kbd></button>
+        <h3>${translateText("create_room")}</h3>
+        <p>${translateText("there_is_a_room_code_send")}</p>
+        <button class="gm-btn primary" data-act="create" data-coach="lobby.create">${translateText("create_room")} <kbd>Enter</kbd></button>
       </section>
       <section class="lb-card lb-big join">
         <div class="ic">🔑</div>
-        <h3>코드로 참가</h3>
-        <p>친구에게 받은 4자리 방 코드를 넣으세요.</p>
-        <div class="lb-code-in"><input id="lbCode" maxlength="6" placeholder="K7Q2" autocomplete="off" spellcheck="false"><button class="gm-btn" data-act="join" data-coach="lobby.join">참가</button></div>
+        <h3>${translateText("join_with_code")}</h3>
+        <p>${translateText("enter_the_4_digit_room_code")}</p>
+        <div class="lb-code-in"><input id="lbCode" maxlength="6" placeholder="K7Q2" autocomplete="off" spellcheck="false"><button class="gm-btn" data-act="join" data-coach="lobby.join">${translateText("join")}</button></div>
       </section>
       <p class="lb-err" id="lbErr"></p>
-      <p class="lb-note">같은 와이파이가 아니어도 인터넷만 되면 연결돼요. 회사·학교 네트워크에서는 막힐 수도 있어요.</p>
+      <p class="lb-note">${translateText("even_if_it_s_not_the")}</p>
     </div>`;
   const nickIn = $('#lbNick');
   const codeIn = $('#lbCode');
@@ -134,7 +135,7 @@ export async function openLobby(opts = {}) {
   const lockInfo = (id) => {
     let lv = 0, price = 0, buy = false;
     try { lv = carUnlockLevel(id) || 0; price = carPrice(id) || 0; buy = canBuyCar(id); } catch {}
-    return { lv, price, buy, tip: buy ? `피트 조각 ${price.toLocaleString('ko-KR')}개로 상점·차고에서 살 수 있어요` : lv ? `레벨 ${lv}부터 피트 조각 ${price.toLocaleString('ko-KR')}개로 살 수 있어요` : '아직 없는 차예요' };
+    return { lv, price, buy, tip: buy ? translateText("you_can_buy_in_the_store", { v0: formatNumber(price) }) : lv ? translateText("you_can_buy_from_level_with", { v0: lv, v1: formatNumber(price) }) : translateText("it_s_a_car_that_doesn") };
   };
   const unlocked = (id) => {
     try {
@@ -161,8 +162,8 @@ export async function openLobby(opts = {}) {
         const tag = String(c.tag || '').split('·').pop().trim();
         if (!unlocked(c.id)) {
           const L = lockInfo(c.id);
-          const price = L.price ? `${currencyIcon('pit', 12)} ${L.price.toLocaleString('ko-KR')}` : '';
-          return `<button class="lb-car locked" data-lockcar="${esc(c.id)}" aria-disabled="true" title="${esc(L.tip)}" aria-label="${esc(c.name + ' · ' + L.tip)}" style="--cc:${esc((k && k.color) || '#ffcf3f')};opacity:${L.buy ? '.72' : '.5'};cursor:not-allowed"><span class="pic" style="filter:grayscale(1) brightness(.6)">${picHtml(c.id)}${k ? `<i class="cl">${esc(k.id)}</i>` : ''}</span><b>${esc(c.name)}</b><small style="color:${L.buy ? '#ffc98a' : '#ffd27a'};display:inline-flex;align-items:center;gap:3px;white-space:nowrap">🔒 ${L.buy ? price || '잠김' : L.lv ? 'Lv.' + L.lv + (price ? ' · ' + price : '') : '잠김'}</small></button>`;
+          const price = L.price ? `${currencyIcon('pit', 12)} ${formatNumber(L.price)}` : '';
+          return `<button class="lb-car locked" data-lockcar="${esc(c.id)}" aria-disabled="true" title="${esc(L.tip)}" aria-label="${esc(c.name + ' · ' + L.tip)}" style="--cc:${esc((k && k.color) || '#ffcf3f')};opacity:${L.buy ? '.72' : '.5'};cursor:not-allowed"><span class="pic" style="filter:grayscale(1) brightness(.6)">${picHtml(c.id)}${k ? `<i class="cl">${esc(k.id)}</i>` : ''}</span><b>${esc(c.name)}</b><small style="color:${L.buy ? '#ffc98a' : '#ffd27a'};display:inline-flex;align-items:center;gap:3px;white-space:nowrap">🔒 ${L.buy ? price || translateText("locked_3") : L.lv ? 'Lv.' + L.lv + (price ? ' · ' + price : '') : translateText("locked_3")}</small></button>`;
         }
         return `<button class="lb-car${c.id === carId ? ' on' : ''}" data-car="${esc(c.id)}" title="${esc(c.desc || c.tag || '')}" style="--cc:${esc((k && k.color) || '#ffcf3f')}"><span class="pic">${picHtml(c.id)}${k ? `<i class="cl">${esc(k.id)}</i>` : ''}<span class="chk">✓</span></span><b>${esc(c.name)}</b><small>${esc(tag)}</small></button>`;
       })
@@ -185,7 +186,7 @@ export async function openLobby(opts = {}) {
       });
     },
   });
-  thumbJob.done.catch((e) => console.warn('차 사진', e));
+  thumbJob.done.catch((e) => console.warn(translateText("car_image"), e));
   el.addEventListener('click', (e) => {
     const lockedChip = e.target.closest('[data-lockcar]');
     if (lockedChip) {
@@ -213,8 +214,8 @@ export async function openLobby(opts = {}) {
     else if (a === 'create') startCreate();
     else if (a === 'join') startJoin(codeIn.value);
     else if (a === 'cancel') cancelBusy();
-    else if (a === 'copyLink') copy(inviteUrl(session.code), act, '링크 복사됨!');
-    else if (a === 'copyCode') copy(session.code, act, '복사됨!');
+    else if (a === 'copyLink') copy(inviteUrl(session.code), act, translateText("link_copied"));
+    else if (a === 'copyCode') copy(session.code, act, translateText("copied"));
     else if (a === 'share') shareLink();
     else if (a === 'ready') session && session.setMe({ ready: !session.me().ready });
     else if (a === 'go') session && session.go();
@@ -227,7 +228,7 @@ export async function openLobby(opts = {}) {
 
   // ------------------------------------------------------------------ 2) 연결 중 화면
   function busy(title, sub) {
-    views.busy.innerHTML = `<div class="lb-busy"><div class="spin"></div><h2>${esc(title)}</h2><p id="lbBusySub">${esc(sub || '')}</p><button class="gm-btn" data-act="cancel">취소</button></div>`;
+    views.busy.innerHTML = `<div class="lb-busy"><div class="spin"></div><h2>${esc(title)}</h2><p id="lbBusySub">${esc(sub || '')}</p><button class="gm-btn" data-act="cancel">${translateText("cancel")}</button></div>`;
     show('busy');
   }
   const busySub = (t) => {
@@ -259,7 +260,7 @@ export async function openLobby(opts = {}) {
 
   async function startCreate(fixedCode) {
     needNick();
-    busy('방 만드는 중…', '연결 서버에 접속하는 중');
+    busy(translateText("making_a_room"), translateText("connecting_to_the_connected_server"));
     abort = new AbortController();
     const signal = abort.signal;
     try {
@@ -283,9 +284,9 @@ export async function openLobby(opts = {}) {
   }
   async function startJoin(raw, patient = false) {
     const code = normCode(raw);
-    if (!validCode(code)) return err('방 코드는 4자리 영문·숫자예요 (예: K7Q2)');
+    if (!validCode(code)) return err(translateText("the_room_code_is_4_digits"));
     needNick();
-    if (!patient || view !== 'busy') busy(`${code} 방에 들어가는 중…`, '연결 서버에 접속하는 중');
+    if (!patient || view !== 'busy') busy(translateText("on_entering_the_room", { v0: code }), translateText("connecting_to_the_connected_server"));
     abort = new AbortController();
     const signal = abort.signal;
     try {
@@ -297,9 +298,9 @@ export async function openLobby(opts = {}) {
       if (signal.aborted) return;
       // 방이 없으면: 혹시 레이스 중인지 확인 → 레이스 중이면 끝나고 로비가 다시 열릴 때까지 기다림
       if (e.type === 'not-found' && !patient) {
-        busySub('혹시 레이스 중인지 확인하는 중…');
+        busySub(translateText("i_m_checking_if_i_m"));
         if ((await probePeer(racePeerId(code))) && !signal.aborted) {
-          busy(`${code} 방은 지금 레이스 중이에요 🏁`, '레이스가 끝나고 방장이 "로비로 돌아가기"를 누르면 자동으로 들어가요');
+          busy(translateText("the_room_is_in_the_race", { v0: code }), translateText("after_the_race_is_over_the"));
           return startJoin(code, true);
         }
         if (signal.aborted) return;
@@ -325,7 +326,7 @@ export async function openLobby(opts = {}) {
     } catch {}
     const chat = [];
     let going = false;
-    const meInfo = () => ({ pid, name: nick, car: carId, carName: carOf(carId).name, look: carOf(carId).look, ready: true, host: true, ping: 0 });
+    const meInfo = () => ({ pid, name: nick, car: carId, carName: canonicalCarName(carOf(carId).name), look: carOf(carId).look, ready: true, host: true, ping: 0 });
     players.set(pid, meInfo());
     const s = {
       code,
@@ -354,14 +355,14 @@ export async function openLobby(opts = {}) {
       {
         onJoin(p, link) {
           const h = link.hello || {};
-          if (h.v !== NET_VERSION) return hub.kick(p, { t: 'reject', reason: '게임 버전이 달라요. 페이지를 새로고침해 주세요.' });
-          if (going) return hub.kick(p, { t: 'reject', reason: '이미 출발한 방이에요.' });
-          if (!players.has(p) && players.size >= MAX_PLAYERS) return hub.kick(p, { t: 'reject', reason: `방이 꽉 찼어요 (최대 ${MAX_PLAYERS}명)` });
+          if (h.v !== NET_VERSION) return hub.kick(p, { t: 'reject', reason: translateText("the_game_version_is_different_please") });
+          if (going) return hub.kick(p, { t: 'reject', reason: translateText("it_s_a_room_that_has") });
+          if (!players.has(p) && players.size >= MAX_PLAYERS) return hub.kick(p, { t: 'reject', reason: translateText("the_room_is_full_up_to", { v0: MAX_PLAYERS }) });
           const c = carOf(h.car);
           const isNew = !players.has(p);
-          players.set(p, { pid: p, name: cleanNick(h.name) || '손님', car: c.id, carName: c.name, look: c.look, ready: false, host: false, ping: 0, joinedAt: Date.now() });
+          players.set(p, { pid: p, name: cleanNick(h.name) || '손님', car: c.id, carName: canonicalCarName(c.name), look: c.look, ready: false, host: false, ping: 0, joinedAt: Date.now() });
           hub.send(p, { t: 'welcome', you: p, chat: chat.slice(-30) });
-          if (isNew) sys(`${players.get(p).name} 님이 들어왔어요`), joinSound();
+          if (isNew) sys(translateText("came_in", { v0: players.get(p).name })), joinSound();
           push();
         },
         onMessage(p, m) {
@@ -371,7 +372,7 @@ export async function openLobby(opts = {}) {
             if (m.name != null) pl.name = cleanNick(m.name) || pl.name;
             if (m.car != null) {
               const c = carOf(m.car);
-              Object.assign(pl, { car: c.id, carName: c.name, look: c.look });
+              Object.assign(pl, { car: c.id, carName: canonicalCarName(c.name), look: c.look });
             }
             if (m.ready != null) pl.ready = !!m.ready;
             if (m.ping != null) pl.ping = Math.round(+m.ping) || 0;
@@ -385,7 +386,7 @@ export async function openLobby(opts = {}) {
           const pl = players.get(p);
           if (!pl || going) return;
           players.delete(p);
-          sys(`${pl.name} 님이 나갔어요`);
+          sys(translateText("is_out", { v0: pl.name }));
           push();
         },
       },
@@ -394,14 +395,14 @@ export async function openLobby(opts = {}) {
     const keep = setInterval(() => !going && hub.broadcast(state()), 3000); // 핑 숫자 갱신
     Object.assign(s, {
       setMe(v) {
-        Object.assign(players.get(pid), v.car ? { car: v.car, carName: carOf(v.car).name, look: carOf(v.car).look } : {}, v.name ? { name: v.name } : {});
+        Object.assign(players.get(pid), v.car ? { car: v.car, carName: canonicalCarName(carOf(v.car).name), look: carOf(v.car).look } : {}, v.name ? { name: v.name } : {});
         push();
       },
       setMap(id) {
         mapId = id;
         setLast({ map: id });
         for (const pl of players.values()) if (!pl.host) pl.ready = false; // 맵이 바뀌면 다시 준비
-        sys(`맵: ${mapOf(id).title}`);
+        sys(translateText("map_3", { v0: mapOf(id).title }));
         push();
       },
       setBots(n) {
@@ -415,15 +416,15 @@ export async function openLobby(opts = {}) {
         try {
           localStorage.setItem('gimmick.lobbyMode', mode);
         } catch {}
-        sys(mode === 'item' ? '레이스 방식: 🎁 파워업 레이스' : '레이스 방식: 🏁 클래식 레이스');
+        sys(mode === 'item' ? translateText("race_method_power_up_lace") : translateText("race_method_classic_lace"));
         push();
       },
       kick(p) {
         const pl = players.get(p);
         if (!pl || pl.host) return;
-        hub.kick(p, { t: 'reject', reason: '방장이 내보냈어요' });
+        hub.kick(p, { t: 'reject', reason: translateText("the_manager_sent_it_out") });
         players.delete(p);
-        sys(`${pl.name} 님을 내보냈어요`);
+        sys(translateText("i_sent_out", { v0: pl.name }));
         push();
       },
       sendChat(text) {
@@ -433,7 +434,7 @@ export async function openLobby(opts = {}) {
       go() {
         if (going) return;
         if (!s.allReady()) {
-          toastIn('모두 준비해야 출발할 수 있어요');
+          toastIn(translateText("all_you_have_to_do_to"));
           return;
         }
         going = true;
@@ -505,7 +506,7 @@ export async function openLobby(opts = {}) {
         onClose() {
           if (gone || !session || session !== s) return;
           session = null;
-          err(rejected || '방장이 방을 닫았거나 연결이 끊겼어요');
+          err(rejected || translateText("the_room_manager_has_closed_the"));
           codeIn.value = code;
         },
       },
@@ -513,7 +514,7 @@ export async function openLobby(opts = {}) {
         signal,
         tries: patient ? 300 : 2, // (없는 방은 PeerJS 서버가 약 5초 뒤에 알려 줌 → 2번이면 약 13초)
         delay: patient ? 2500 : 1500,
-        onStatus: (t, i) => busySub(patient ? `방장이 로비를 열기를 기다리는 중… (${i})` : `방을 찾는 중… (${i})`),
+        onStatus: (t, i) => busySub(patient ? translateText("waiting_for_the_manager_to_open", { v0: i }) : translateText("looking_for_a_room", { v0: i })),
       },
     );
     const pinger = setInterval(() => link.open && link.send({ t: 'set', ping: myPing }), 2500);
@@ -539,7 +540,7 @@ export async function openLobby(opts = {}) {
     for (let i = 0; i < 40 && !st.code && !rejected && link.open; i++) await new Promise((r) => setTimeout(r, 100));
     if (rejected || !link.open) {
       s.leave();
-      throw new Error(rejected || '방에 들어가지 못했어요');
+      throw new Error(rejected || translateText("i_couldn_t_get_into_the"));
     }
     return s;
   }
@@ -550,16 +551,16 @@ export async function openLobby(opts = {}) {
     views.room.innerHTML = `
       <div class="lb-room"><div class="lb-room-content">
         <section class="lb-card lb-codecard">
-          <div class="lbl">방 코드</div>
-          <div class="code" data-act="copyCode" title="눌러서 복사"></div>
-          <div class="link"><input readonly id="lbLink"><button class="gm-btn small primary" data-act="copyLink">🔗 초대 링크 복사</button></div>
-          <div class="share-row"><button class="gm-btn small" data-act="share" id="lbShare">📤 공유</button><small>링크를 받은 친구는 누르기만 하면 이 방으로 와요</small></div>
+          <div class="lbl">${translateText("room_code")}</div>
+          <div class="code" data-act="copyCode" title="${translateText("press_to_copy")}"></div>
+          <div class="link"><input readonly id="lbLink"><button class="gm-btn small primary" data-act="copyLink">${translateText("copy_the_invitation_link")}</button></div>
+          <div class="share-row"><button class="gm-btn small" data-act="share" id="lbShare">${translateText("share")}</button><small>${translateText("the_friend_who_received_the_link")}</small></div>
         </section>
-        <section class="lb-card lb-players"><h3>선수 <span id="lbCount"></span></h3><div class="list" id="lbPlayers"></div></section>
-        <section class="lb-card lb-maps"><h3 id="lbMapTitle">맵</h3><div class="grid" id="lbMaps"></div><div class="lb-bots" id="lbMode"></div><p class="lb-modehelp" id="lbModeHelp"></p><div class="lb-bots" id="lbBots"></div></section>
-        <section class="lb-card lb-mycar"><h3>내 차 <button class="gm-btn small" data-act="rename">✏️ 이름 바꾸기</button></h3><div class="lb-cars" id="lbCars2"></div></section>
-        <section class="lb-card lb-chat"><h3>채팅</h3><div class="log" id="lbChat"></div><form id="lbChatForm"><input id="lbChatIn" maxlength="80" placeholder="메시지 입력 후 Enter" autocomplete="off"><button class="gm-btn small">보내기</button></form></section>
-        </div><div class="lb-bar"><button class="gm-btn danger" data-act="leave">← 방 나가기</button><span class="status" id="lbStatus"></span><button class="gm-btn primary" id="lbMain"></button></div>
+        <section class="lb-card lb-players"><h3>${translateText("player")} <span id="lbCount"></span></h3><div class="list" id="lbPlayers"></div></section>
+        <section class="lb-card lb-maps"><h3 id="lbMapTitle">${translateText("map")}</h3><div class="grid" id="lbMaps"></div><div class="lb-bots" id="lbMode"></div><p class="lb-modehelp" id="lbModeHelp"></p><div class="lb-bots" id="lbBots"></div></section>
+        <section class="lb-card lb-mycar"><h3>${translateText("my_car")} <button class="gm-btn small" data-act="rename">${translateText("change_your_name_3")}</button></h3><div class="lb-cars" id="lbCars2"></div></section>
+        <section class="lb-card lb-chat"><h3>${translateText("chatting")}</h3><div class="log" id="lbChat"></div><form id="lbChatForm"><input id="lbChatIn" maxlength="80" placeholder="${translateText("enter_after_entering_the_message")}" autocomplete="off"><button class="gm-btn small">${translateText("send")}</button></form></section>
+        </div><div class="lb-bar"><button class="gm-btn danger" data-act="leave">${translateText("leave_the_room")}</button><span class="status" id="lbStatus"></span><button class="gm-btn primary" id="lbMain"></button></div>
       </div>`;
     $('#lbLink').value = inviteUrl(session.code);
     if (!navigator.share) $('#lbShare').style.display = 'none';
@@ -597,13 +598,13 @@ export async function openLobby(opts = {}) {
           const pingCls = p.host ? '' : p.ping > 180 ? 'bad' : p.ping > 90 ? 'mid' : 'good';
           return `<div class="lb-pl${me ? ' me' : ''}" style="animation-delay:${i * 0.04}s">
             <span class="sw" style="--a:${esc(a)};--b:${esc(b)}">${picHtml(p.car)}</span>
-            <div class="who"><b>${p.host ? '👑 ' : ''}${esc(p.name)}${me ? ' <em>(나)</em>' : ''}</b><small>${esc(p.carName || p.car)}</small></div>
+            <div class="who"><b>${p.host ? '👑 ' : ''}${esc(p.name)}${me ? ` <em>${translateText("you_2")}</em>` : ''}</b><small>${esc(displayCarName(p.carName || p.car))}</small></div>
             <span class="ping ${pingCls}">${ping}</span>
-            <span class="rd ${p.ready ? 'on' : ''}">${p.host ? '방장' : p.ready ? '준비 완료' : '준비 중'}</span>
-            ${s.isHost && !p.host ? `<button class="gm-btn small kick" data-act="kick" data-pid="${esc(p.pid)}" title="내보내기">✕</button>` : ''}
+            <span class="rd ${p.ready ? 'on' : ''}">${p.host ? translateText("the_boss") : p.ready ? translateText("ready") : translateText("coming_soon")}</span>
+            ${s.isHost && !p.host ? `<button class="gm-btn small kick" data-act="kick" data-pid="${esc(p.pid)}" title="${translateText("export")}">✕</button>` : ''}
           </div>`;
         })
-        .join('') + (list.length < 2 ? `<div class="lb-empty">친구를 기다리는 중… 초대 링크를 보내 주세요 <span class="dots"><i></i><i></i><i></i></span></div>` : '');
+        .join('') + (list.length < 2 ? `<div class="lb-empty">${translateText("waiting_for_a_friend_please_send")} <span class="dots"><i></i><i></i><i></i></span></div>` : '');
     // 맵
     const mid = s.map();
     if (mapsBuiltFor !== s.isHost) {
@@ -615,42 +616,38 @@ export async function openLobby(opts = {}) {
     }
     el.querySelectorAll('.lb-map').forEach((b) => b.classList.toggle('on', b.dataset.map === mid));
     const mm = mapOf(mid);
-    const laps = mapPts[mid] ? ` · ${mapPts[mid].laps}바퀴` : '';
-    $('#lbMapTitle').innerHTML = `맵 <span class="sub">${esc(mm.title)}${laps}${s.isHost ? '' : ' · 방장이 골라요'}</span>`;
+    const laps = mapPts[mid] ? ` ${translateText("wheels_2", { v0: mapPts[mid].laps })}` : '';
+    $('#lbMapTitle').innerHTML = `${translateText("map")} <span class="sub">${esc(mm.title)}${laps}${s.isHost ? '' : ` ${translateText("choose_the_manager")}`}</span>`;
     // 레이스 방식: 방장이 고르고 참가자는 보기만
     const rmode = s.mode ? s.mode() : 'race';
-    const MODES = [['race', '🏁 클래식 레이스'], ['item', '🎁 파워업 레이스']];
+    const MODES = [['race', translateText("classic_race")], ['item', translateText("power_up_race_2")]];
     const modeBox = $('#lbMode');
     if (modeBox)
-      modeBox.innerHTML = `<span>🎮 레이스 방식</span>${
-        s.isHost
+      modeBox.innerHTML = `<span>${translateText("race_method")}</span>${s.isHost
           ? `<div class="gm-seg">${MODES.map(([m, t]) => `<button data-act="mode" data-m="${m}" class="${m === rmode ? 'on' : ''}">${t}</button>`).join('')}</div>`
-          : `<b>${rmode === 'item' ? '🎁 파워업 레이스' : '🏁 클래식 레이스'}</b>`
-      }`;
+          : `<b>${rmode === 'item' ? translateText("power_up_race_2") : translateText("classic_race")}</b>`}`;
     $('#lbModeHelp').textContent = rmode === 'item'
-      ? '🎁 상자를 지나 아이템을 얻고, 화면 위 아이템 칸을 눌러 사용해요.'
-      : '🏁 정해진 바퀴를 먼저 완주하면 승리해요. 다른 사람이 모두 준비 완료를 누르면 방장이 출발해요.';
+      ? translateText("go_past_the_box_to_get")
+      : translateText("complete_the_fixed_wheel_first_and");
     const bots = s.bots();
-    $('#lbBots').innerHTML = `<span>🤖 컴퓨터 차</span>${
-      s.isHost
-        ? `<div class="gm-seg">${[0, 1, 3, 5].map((n) => `<button data-act="bots" data-n="${n}" class="${n === bots ? 'on' : ''}">${n ? n + '대' : '없음'}</button>`).join('')}</div>`
-        : `<b>${bots ? bots + '대' : '없음'}</b>`
-    }`;
+    $('#lbBots').innerHTML = `<span>${translateText("computer_car")}</span>${s.isHost
+        ? `<div class="gm-seg">${[0, 1, 3, 5].map((n) => `<button data-act="bots" data-n="${n}" class="${n === bots ? 'on' : ''}">${n ? n + translateText("cars_4") : translateText("none")}</button>`).join('')}</div>`
+        : `<b>${bots ? bots + translateText("cars_4") : translateText("none")}</b>`}`;
     el.querySelectorAll('#lbCars2 [data-car]').forEach((b) => b.classList.toggle('on', b.dataset.car === (s.me().car || carId)));
     // 아래 버튼
     const main = $('#lbMain');
     const status = $('#lbStatus');
     if (s.isHost) {
       const waiting = list.filter((p) => !p.ready).length;
-      main.textContent = list.length < 2 ? '혼자 출발 ▶' : '출발! ▶';
+      main.textContent = list.length < 2 ? translateText("departing_alone") : translateText("let_s_go");
       main.disabled = waiting > 0;
-      status.textContent = waiting ? `준비 안 된 사람 ${waiting}명` : list.length < 2 ? '혼자서도 연습할 수 있어요' : '모두 준비 완료!';
+      status.textContent = waiting ? translateText("unprepared_person", { v0: waiting }) : list.length < 2 ? translateText("you_can_practice_on_your_own") : translateText("everyone_is_ready");
     } else {
       const r = s.me().ready;
-      main.textContent = r ? '준비 취소' : '준비 완료 ✓';
+      main.textContent = r ? translateText("cancel_preparation") : translateText("ready_2");
       main.classList.toggle('primary', !r);
       main.disabled = false;
-      status.textContent = r ? '방장이 출발하기를 기다리는 중…' : '준비되면 눌러 주세요';
+      status.textContent = r ? translateText("waiting_for_the_head_of_the") : translateText("when_ready_please_click");
     }
   }
   function renderMapThumbs() {
@@ -668,7 +665,7 @@ export async function openLobby(opts = {}) {
     box.scrollTop = box.scrollHeight;
   }
   function renameMe() {
-    const n = cleanNick(prompt('새 닉네임 (최대 12자)', nick) || '');
+    const n = cleanNick(prompt(translateText("new_nickname_up_to_12_characters"), nick) || '');
     if (!n) return;
     nick = n;
     setNick(n);
@@ -699,7 +696,7 @@ export async function openLobby(opts = {}) {
     // 3·2·1 화면 → 이동
     const go = $('.lb-go');
     go.classList.add('on');
-    $('small', go).textContent = `${mapOf(msg.map).title} · ${msg.players.length}명`;
+    $('small', go).textContent = translateText("people", { v0: mapOf(msg.map).title, v1: msg.players.length });
     let n = 3;
     const step = () => {
       $('.n', go).textContent = n > 0 ? n : 'GO!';
@@ -787,7 +784,7 @@ export async function openLobby(opts = {}) {
     return r;
   }
   function shareLink() {
-    navigator.share({ title: '트랜스폼 레이서 같이 하자!', text: `방 코드 ${session.code}`, url: inviteUrl(session.code) }).catch(() => {});
+    navigator.share({ title: translateText("let_s_play_transform_racer_together"), text: translateText("room_code_2", { v0: session.code }), url: inviteUrl(session.code) }).catch(() => {});
   }
   function toastIn(t) {
     const s = $('#lbStatus');

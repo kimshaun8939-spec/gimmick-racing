@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // 게임패드 (Gamepad API). 표준 배치('standard': Xbox·PlayStation·스위치 프로 컨트롤러 등) 기준
 //   - 게임 중: 왼쪽 스틱 = 조향(아날로그), RT/R2 = 가속, LT/L2 = 브레이크 (밟은 만큼). 나머지 버튼 = 행동 (조작키 화면의 "게임패드" 탭에서 바꿈)
 //   - 메뉴(홈·Esc 메뉴·확인 창·대기실·튜토리얼 설명·결과 화면): 스틱/D-패드 = 화살표, A = Enter, B = Esc, LB/RB = 탭 넘기기
@@ -265,10 +266,10 @@ export function padToast(html, ms = 3200) {
 connListeners.add((on) => {
   if (on) {
     const n = NAMES[style];
-    padToast(`🎮 게임패드 연결됨 · ${padKbd(0)} 고르기 · ${padKbd(1)} 뒤로 · ${padKbd(MENU_BTN)} 메뉴`);
+    padToast(t("connected_gamepad_select_back_menu", { v0: padKbd(0), v1: padKbd(1), v2: padKbd(MENU_BTN) }));
     void n;
   } else {
-    padToast('🎮 게임패드 연결이 끊겼어요');
+    padToast(t("the_connection_of_the_gamepad_is"));
     // 달리는 중에 끊기면 일시정지 (메뉴를 엶)
     const g = window.game;
     if (g && g.race && g.race.phase === 'racing' && !screenMode()) sendKey('Escape');
@@ -277,9 +278,9 @@ connListeners.add((on) => {
 
 /** 버튼 글자 <kbd> */
 export function padKbd(btn) {
-  if (btn == null) return '<kbd class="none">없음</kbd>';
+  if (btn == null) return `<kbd class="none">${t("none")}</kbd>`;
   const face = btn <= 3 ? ` pf pf${btn}` : '';
-  return `<kbd class="pad${face}">${escHtml(NAMES[style][btn] || `버튼 ${btn}`)}</kbd>`;
+  return `<kbd class="pad${face}">${escHtml(NAMES[style][btn] || t("button", { v0: btn }))}</kbd>`;
 }
 
 // ------------------------------------------------------------------ 밖에서 쓰는 것
@@ -329,7 +330,7 @@ export const pad = {
       .map((o) => ({ id: o, label: BY_ID[o] ? BY_ID[o].label : o }));
   },
   /** 버튼 이름 (예: 'A', '✕', 'RT') */
-  name: (btn) => (btn == null ? '' : NAMES[style][btn] || `버튼 ${btn}`),
+  name: (btn) => (btn == null ? '' : NAMES[style][btn] || t("button", { v0: btn })),
   label(id) {
     return this.name(id === 'menu' ? MENU_BTN : binds[id]);
   },
@@ -400,9 +401,9 @@ export function capturePad(title, sub = '') {
     wrap.innerHTML = `<div class="box" role="dialog" aria-modal="true">
       <div class="kb-wave"><i></i><i></i><i></i></div>
       <h3></h3><p class="sub"></p>
-      <div class="kb-press">🎮 쓰고 싶은 패드 버튼을 누르세요</div>
-      <p class="hint">${padKbd(MENU_BTN)} 버튼은 메뉴 전용이에요 · 키보드 <kbd>Esc</kbd> 취소 · <kbd>Backspace</kbd> 비우기</p>
-      <div class="btns"><button class="gm-btn small" data-r="clear">비우기</button><button class="gm-btn small" data-r="cancel">취소</button></div></div>`;
+      <div class="kb-press">${t("press_the_pad_button_you_want")}</div>
+      <p class="hint">${t("the_button_is_for_menu_only", { v0: padKbd(MENU_BTN) })} <kbd>Esc</kbd> ${t("cancel_2")} <kbd>Backspace</kbd> ${t("empty")}</p>
+      <div class="btns"><button class="gm-btn small" data-r="clear">${t("empty")}</button><button class="gm-btn small" data-r="cancel">${t("cancel")}</button></div></div>`;
     wrap.querySelector('h3').textContent = title;
     wrap.querySelector('.sub').textContent = sub;
     let done = false;
@@ -424,7 +425,7 @@ export function capturePad(title, sub = '') {
     captureCb = (btn) => {
       if (btn === MENU_BTN) {
         const p = wrap.querySelector('.kb-press');
-        p.textContent = '그 버튼은 메뉴 전용이라 쓸 수 없어요. 다른 버튼을 눌러 주세요';
+        p.textContent = t("the_button_cannot_be_used_because");
         p.classList.add('bad');
         return;
       }
@@ -437,7 +438,7 @@ export function capturePad(title, sub = '') {
     });
     window.addEventListener('keydown', onKey, true);
     document.body.appendChild(wrap);
-    if (gpIndex < 0) wrap.querySelector('.kb-press').textContent = '🎮 패드를 연결하고 버튼을 눌러 주세요';
+    if (gpIndex < 0) wrap.querySelector('.kb-press').textContent = t("connect_the_pad_and_press_the");
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   });
 }
@@ -464,7 +465,7 @@ export function createPadPanel(opts = {}) {
   const settingsEl = root.querySelector('.pad-settings');
   const rows = [];
   let group = null, groupEl = null;
-  const ANALOG = { throttle: '트리거는 밟은 만큼 가속', brake: '트리거는 밟은 만큼 브레이크', left: '왼쪽 스틱으로도 (아날로그)', right: '왼쪽 스틱으로도 (아날로그)', menu: '메뉴 버튼은 바꿀 수 없어요' };
+  const ANALOG = { throttle: t("triggers_accelerate_as_much_as_you"), brake: t("break_as_much_as_you_step"), left: t("even_with_the_left_stick_analog"), right: t("even_with_the_left_stick_analog"), menu: t("you_can_t_change_the_menu") };
   for (const a of ACTIONS) {
     if (!(a.id in PAD_DEF)) continue;
     if (a.group !== group) {
@@ -478,32 +479,32 @@ export function createPadPanel(opts = {}) {
     row.className = 'gm-set-row kb-row';
     row.dataset.action = a.id;
     row.innerHTML = `<div class="gm-set-label"><b>${escHtml(a.label)}</b><small class="kb-desc"></small></div>
-      <div class="kb-slots"><button class="kb-slot pad-slot" data-nav data-slot="0" title="패드 버튼"></button><button class="kb-reset" data-nav data-reset title="이 줄만 기본값으로">↺</button></div>`;
+      <div class="kb-slots"><button class="kb-slot pad-slot" data-nav data-slot="0" title="${t("pad_button")}"></button><button class="kb-reset" data-nav data-reset title="${t("only_this_line_is_the_default")}">↺</button></div>`;
     groupEl.appendChild(row);
     rows.push({ a, row });
   }
   const foot = document.createElement('div');
   foot.className = 'gm-set-foot';
-  foot.innerHTML = `<span>칸을 누르고 패드 버튼을 누르면 바뀌어요 · 메뉴에서는 ${padKbd(0)} 고르기 · ${padKbd(1)} 뒤로</span><button class="gm-btn small" data-nav data-resetall>모든 버튼 기본값으로</button>`;
+  foot.innerHTML = `<span>${t("press_the_field_and_press_the", { v0: padKbd(0), v1: padKbd(1) })}</span><button class="gm-btn small" data-nav data-resetall>${t("all_button_defaults")}</button>`;
   root.appendChild(foot);
 
   function refresh() {
     const st = pad.info();
-    root.querySelector('.pad-txt .t').textContent = st.connected ? `🎮 연결됨 (${st.style === 'ps' ? 'PlayStation 배치' : 'Xbox 배치'})` : '🎮 패드가 아직 안 보여요';
-    root.querySelector('.pad-txt .s').textContent = st.connected ? st.id.replace(/\(.*?Vendor.*?\)/i, '').trim().slice(0, 60) : '패드를 USB·블루투스로 연결하고 아무 버튼이나 한 번 눌러 주세요';
+    root.querySelector('.pad-txt .t').textContent = st.connected ? t("connected_2", { v0: st.style === 'ps' ? t("playstation_placement") : t("xbox_placement") }) : t("i_can_t_see_the_pad");
+    root.querySelector('.pad-txt .s').textContent = st.connected ? st.id.replace(/\(.*?Vendor.*?\)/i, '').trim().slice(0, 60) : t("connect_the_pad_via_usb_bluetooth");
     root.classList.toggle('on', st.connected);
     for (const { a, row } of rows) {
       row.hidden = !actionVisible(a.id);
       const b = row.querySelector('.pad-slot');
       const locked = LOCKED.has(a.id);
-      b.innerHTML = (a.id === 'menu' || binds[a.id] != null ? pad.html(a.id) : '<span class="empty">+ 추가</span>') + (locked ? '<span class="lock">🔒</span>' : '');
+      b.innerHTML = (a.id === 'menu' || binds[a.id] != null ? pad.html(a.id) : `<span class="empty">${t("added")}</span>`) + (locked ? '<span class="lock">🔒</span>' : '');
       b.disabled = locked;
       b.classList.toggle('locked', locked);
       const c = pad.conflictsOf(a.id);
       row.classList.toggle('conflict', c.length > 0);
       row.classList.toggle('custom', !pad.isDefault(a.id));
       row.querySelector('.kb-reset').style.visibility = pad.isDefault(a.id) ? 'hidden' : '';
-      row.querySelector('.kb-desc').innerHTML = c.length ? `⚠ '${c.map((o) => escHtml(o.label)).join("', '")}'와 같은 버튼이에요` : escHtml(ANALOG[a.id] || a.desc || '');
+      row.querySelector('.kb-desc').innerHTML = c.length ? t("it_s_the_same_button_as", { v0: c.map((o) => escHtml(o.label)).join("', '") }) : escHtml(ANALOG[a.id] || a.desc || '');
     }
     root.querySelectorAll('.kb-group').forEach((g) => (g.hidden = ![...g.querySelectorAll('.kb-row')].some((r) => !r.hidden)));
     root.querySelector('.btnrow').innerHTML = [0, 1, 2, 3, 4, 5, 12, 13, 14, 15, 8, 9].map((i) => `<span data-b="${i}">${escHtml(pad.name(i))}</span>`).join('');
@@ -513,7 +514,7 @@ export function createPadPanel(opts = {}) {
     if (LOCKED.has(id)) return;
     const a = BY_ID[id];
     sound('select');
-    const btn = await capturePad(`'${a.label}' 패드 버튼`, `지금: ${binds[id] != null ? pad.name(binds[id]) : '없음'}`);
+    const btn = await capturePad(t("pad_button_2", { v0: a.label }), t("now", { v0: binds[id] != null ? pad.name(binds[id]) : t("none") }));
     if (btn === null) return sound('back');
     pad.set(id, btn === '' ? null : btn);
     sound(btn !== '' && pad.conflictsOf(id).length ? 'back' : 'toggle');

@@ -1,3 +1,5 @@
+import { playUiSfx } from './uiSfx.js';
+
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 const root = document.documentElement;
 const ease = 'cubic-bezier(.22,.72,.25,1)';
@@ -18,7 +20,8 @@ function animate(el, frames, options) {
   return animation;
 }
 
-export function enterView(el, direction = 'right', { duration = 236, distance = 18, delay = 0 } = {}) {
+export function enterView(el, direction = 'right', { duration = 236, distance = 18, delay = 0, sound } = {}) {
+  if (el && sound) playUiSfx(sound, delay);
   if (!supported() || !el?.isConnected) return;
   const reduced = reducedMotion();
   const offset = { right: [distance, 0], left: [-distance, 0], up: [0, distance], down: [0, -distance] }[direction];

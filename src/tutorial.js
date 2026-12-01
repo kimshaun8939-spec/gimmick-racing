@@ -1,3 +1,4 @@
+import { t as translateText } from './i18n.js';
 // 튜토리얼: 처음 하는 사람이 "운전하는 법 → 빠르게 달리는 법 → 변신 → 메뉴·레이스 방식"을 차례로 배움
 //   주소 ?map=gp&tutorial=1 (main.js가 이 파일의 startTutorial(game)을 부름)
 //   ?tutorial=boat 는 바닷가(sea) 맵에서 배 모드만 따로 연습 (그랑프리에는 물이 없어서)
@@ -17,7 +18,7 @@ import { keybinds, actionsFor, codeLabel } from './keybinds.js';
 import { pad, padKbd } from './gamepad.js';
 import { settings, uiSound } from './settings.js';
 import { raceUrl, homeUrl, setLast } from './gameData.js';
-import { touch, touchWanted } from './touch.js';
+import { touch, touchWanted, touchSteeringCue } from './touch.js';
 import { cornerPlan, createCoachUI, createDemo, createDrill, momentText, kbd as kbdTd, demoButtonsHtml } from './tutorialDemo.js';
 import { needOf, smartProfile, coachSpeed } from './brakeNeed.js';
 import { TUTORIAL_TEXT } from './academyText.js';
@@ -28,15 +29,15 @@ const DOWN = new THREE.Vector3(0, -1, 0);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 // 지금 정한 키 (<kbd>). 패드를 쓰는 중이면 패드 버튼
 // 휴대폰(터치 버튼)이면 화면 버튼 이름으로
-const TOUCH_LBL = { menu: '☰ 메뉴', camView: '👁 시점', throttle: '▲ 가속', brake: '▼ 브레이크', climb: '⬆ 상승', dive: '⬇ 하강', respawn: '↺ 복귀', left: '◀', right: '▶' };
+const TOUCH_LBL = { menu: translateText("menu_3"), camView: translateText("point_of_view_3"), throttle: translateText("throttle"), brake: translateText("brake_2"), climb: translateText("climb"), dive: translateText("descend"), respawn: translateText("reset"), left: '◀', right: '▶' };
 const onTouch = () => !pad.usingPad() && touchWanted();
-const TK = (id) => (onTouch() && TOUCH_LBL[id] ? `<kbd>${TOUCH_LBL[id]}</kbd>` : null);
+const TK = (id) => (onTouch() && TOUCH_LBL[id] ? `<kbd>${id === 'left' || id === 'right' ? touchSteeringCue(id) : TOUCH_LBL[id]}</kbd>` : null);
 // 운전 키(가속·브레이크·좌우)는 W와 ↑처럼 기본·보조 키를 같이 보여 줌 (방향키로 하는 사람도 있어서)
 const DRIVE_IDS = new Set(['throttle', 'brake', 'left', 'right']);
 const K = (id) => TK(id) || (pad.usingPad() && pad.get(id) != null ? pad.html(id) : keybinds.html(id, DRIVE_IDS.has(id) ? 2 : 1));
 const KK = (id) => TK(id) || (pad.usingPad() && pad.get(id) != null ? pad.html(id) : keybinds.html(id, 2));
-/** 조향 글자: 패드면 왼쪽 스틱, 터치면 왼쪽 끌기, 키보드면 왼쪽·오른쪽 키 */
-const STEER = () => (pad.usingPad() ? '<kbd class="pad">L 스틱</kbd>' : onTouch() ? '<kbd>◀ 왼쪽 끌기 ▶</kbd>' : [0, 1].flatMap((s) => [keybinds.keys('left')[s], keybinds.keys('right')[s]]).filter(Boolean).map((c) => `<kbd>${esc(codeLabel(c))}</kbd>`).join('') || `${K('left')}${K('right')}`);
+/** 조향 안내는 현재 쓰는 입력 방식에 맞춰요. */
+const STEER = () => (pad.usingPad() ? `<kbd class="pad">${translateText("l_stick")}</kbd>` : onTouch() ? `<kbd>${touchSteeringCue()}</kbd>` : [0, 1].flatMap((s) => [keybinds.keys('left')[s], keybinds.keys('right')[s]]).filter(Boolean).map((c) => `<kbd>${esc(codeLabel(c))}</kbd>`).join('') || `${K('left')}${K('right')}`);
 
 export function startTutorial(game) {
   if (!game || !game.car) return;
@@ -139,7 +140,7 @@ export function startTutorial(game) {
     })(),
   };
   // 그랑프리 코너 번호 이름 (T1 등)
-  const cname = (c) => (c ? `T${c.num}` : '코너');
+  const cname = (c) => (c ? `T${c.num}` : translateText("corner"));
 
   // ------------------------------------------------------------------ 차 옮기기
   /** 라인 지점 i에 차를 놓고, 레이싱 라인 속도의 factor 배로 굴러가게 */
@@ -198,17 +199,17 @@ export function startTutorial(game) {
   root.id = 'tutorial';
   root.innerHTML = `
     <div class="tut-card-wrap"><div class="tut-card">
-      <div class="tut-top"><span class="tut-chip"></span><div class="tut-dots"></div><button class="tut-x" data-t="quit" title="튜토리얼 끝내기">✕</button></div>
+      <div class="tut-top"><span class="tut-chip"></span><div class="tut-dots"></div><button class="tut-x" data-t="quit" title="${translateText("finishing_the_tutorial")}">✕</button></div>
       <div class="tut-hero"><div class="tut-ic"></div><h2></h2></div>
       <div class="tut-body"></div>
-      <div class="tut-btns"><button class="gm-btn" data-t="prev">‹ 이전</button><span class="sp"></span><button class="gm-btn" data-t="skip">건너뛰기</button><button class="gm-btn primary" data-t="go"></button></div>
+      <div class="tut-btns"><button class="gm-btn" data-t="prev">${translateText("previous")}</button><span class="sp"></span><button class="gm-btn" data-t="skip">${translateText("skip_2")}</button><button class="gm-btn primary" data-t="go"></button></div>
     </div></div>
     <div class="tut-panel">
       <div class="tut-mission"><div class="tut-ph"><span class="tut-chip"></span><span class="tut-pt"></span></div>
       <div class="tut-pb"></div>
       <div class="tut-goals"></div>
       <div class="tut-hint"></div></div>
-      <div class="tut-pbtns"><button class="gm-btn small" data-t="retry">↺ 다시 <span class="k"></span></button><button class="gm-btn small" data-t="demo">▶ 시범</button><button class="gm-btn small" data-t="slow">🐢 천천히</button><button class="gm-btn small" data-t="card">? 설명</button><button class="gm-btn small" data-t="skip">건너뛰기 ›</button></div>
+      <div class="tut-pbtns"><button class="gm-btn small" data-t="retry">${translateText("retry")} <span class="k"></span></button><button class="gm-btn small" data-t="demo">${translateText("demo")}</button><button class="gm-btn small" data-t="slow">${translateText("slow_motion")}</button><button class="gm-btn small" data-t="card">${translateText("briefing")}</button><button class="gm-btn small" data-t="skip">${translateText("skip_3")}</button></div>
     </div>
     <div class="tut-burst"><div class="ok">✓</div><div class="tx"></div><div class="sub"></div></div>`;
   document.body.appendChild(root);
@@ -218,10 +219,10 @@ export function startTutorial(game) {
 
   // ------------------------------------------------------------------ 그림들 (SVG)
   const SVG = {
-    lights: `<div class="tut-lights"><i></i><i></i><i></i><i></i><i></i></div><div class="tut-arrow">빨간불 5개 → 모두 <b>꺼지는 순간</b> 출발!</div>`,
-    lineColors: `<div class="tut-swatch"><span style="--c:#4dff7a">초록</span><em>계획 속도 이하 — 밟아도 돼요</em></div>
-      <div class="tut-swatch"><span style="--c:#ffd23a">노랑</span><em>조금 빨라요 — 액셀을 떼요</em></div>
-      <div class="tut-swatch"><span style="--c:#ff4b3a">빨강</span><em>너무 빨라요 — 브레이크!</em></div>`,
+    lights: `<div class="tut-lights"><i></i><i></i><i></i><i></i><i></i></div><div class="tut-arrow">${translateText("5_red_lights_all")} <b>${translateText("the_moment_you_turn_it_off")}</b> ${translateText("start_race")}</div>`,
+    lineColors: `<div class="tut-swatch"><span style="--c:#4dff7a">${translateText("green")}</span><em>${translateText("under_the_planning_speed_you_can")}</em></div>
+      <div class="tut-swatch"><span style="--c:#ffd23a">${translateText("yellow")}</span><em>${translateText("a_little_faster_take_off_the")}</em></div>
+      <div class="tut-swatch"><span style="--c:#ff4b3a">${translateText("red")}</span><em>${translateText("so_fast_break")}</em></div>`,
     // 아웃-인-아웃: 바깥에서 들어가 안쪽 연석(에이펙스)을 스치고 다시 바깥으로
     outInOut: `<svg class="tut-svg" viewBox="0 0 420 210" aria-hidden="true">
       <defs><pattern id="tutKerb" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="5" height="10" fill="#ff4b3a"/><rect x="5" width="5" height="10" fill="#fff"/></pattern></defs>
@@ -229,12 +230,12 @@ export function startTutorial(game) {
       <path d="M54 230 L54 108 Q54 14 148 14 L440 14" fill="none" stroke="#ffffffaa" stroke-width="2"/>
       <path d="M127 230 L127 112 Q127 87 152 87 L440 87" fill="none" stroke="url(#tutKerb)" stroke-width="6"/>
       <rect x="56" y="150" width="69" height="34" fill="#ff4b3a40" stroke="#ff6b5e" stroke-dasharray="5 4"/>
-      <text x="90" y="171" class="s" text-anchor="middle">제동 (곧게)</text>
+      <text x="90" y="171" class="s" text-anchor="middle">${translateText("braking_right")}</text>
       <path d="M62 230 L62 150 Q64 100 122 90 Q190 80 250 34 Q275 20 440 20" fill="none" stroke="#4dff7a" stroke-width="5" stroke-linecap="round"/>
       <circle cx="123" cy="90" r="8" fill="#ffd23a" stroke="#000" stroke-width="2"/>
-      <text x="64" y="204" class="b">① 바깥에서</text>
-      <text x="142" y="118" class="b">② 에이펙스</text><text x="142" y="134" class="s">안쪽 연석을 스침</text>
-      <text x="268" y="74" class="b">③ 바깥으로 · 액셀 꾹</text>
+      <text x="64" y="204" class="b">${translateText("outside_3")}</text>
+      <text x="142" y="118" class="b">${translateText("apex_5")}</text><text x="142" y="134" class="s">${translateText("pass_through_the_inner_curb")}</text>
+      <text x="268" y="74" class="b">${translateText("outside_hold_the_accelerator")}</text>
     </svg>`,
     // 왼쪽으로 도는 코너용 (위 그림을 좌우로 뒤집음, 글자는 그대로 읽히게)
     outInOutL: `<svg class="tut-svg" viewBox="0 0 420 210" aria-hidden="true">
@@ -247,31 +248,31 @@ export function startTutorial(game) {
       <path d="M62 230 L62 150 Q64 100 122 90 Q190 80 250 34 Q275 20 440 20" fill="none" stroke="#4dff7a" stroke-width="5" stroke-linecap="round"/>
       <circle cx="123" cy="90" r="8" fill="#ffd23a" stroke="#000" stroke-width="2"/>
       </g>
-      <text x="330" y="171" class="s" text-anchor="middle">제동 (곧게)</text>
-      <text x="356" y="204" class="b" text-anchor="end">① 바깥에서</text>
-      <text x="278" y="118" class="b" text-anchor="end">② 에이펙스</text><text x="278" y="134" class="s" text-anchor="end">안쪽 연석을 스침</text>
-      <text x="152" y="74" class="b" text-anchor="end">③ 바깥으로 · 액셀 꾹</text>
+      <text x="330" y="171" class="s" text-anchor="middle">${translateText("braking_right")}</text>
+      <text x="356" y="204" class="b" text-anchor="end">${translateText("outside_3")}</text>
+      <text x="278" y="118" class="b" text-anchor="end">${translateText("apex_5")}</text><text x="278" y="134" class="s" text-anchor="end">${translateText("pass_through_the_inner_curb")}</text>
+      <text x="152" y="74" class="b" text-anchor="end">${translateText("outside_hold_the_accelerator")}</text>
     </svg>`,
     // 직선에서 브레이크 → 코너 (속도 그래프)
     brakeGraph: `<svg class="tut-svg" viewBox="0 0 420 150" aria-hidden="true">
       <line x1="20" y1="130" x2="410" y2="130" stroke="#ffffff33"/>
       <path d="M20 30 L210 30 L270 92 L300 92 L410 40" fill="none" stroke="#ffd23a" stroke-width="4" stroke-linejoin="round"/>
       <rect x="210" y="22" width="60" height="108" fill="#ff4b3a22"/>
-      <text x="110" y="22" class="s" text-anchor="middle">직선: 끝까지 밟기</text>
-      <text x="240" y="145" class="b" text-anchor="middle">곧게 꾹! 제동</text>
-      <text x="285" y="112" class="s" text-anchor="middle">코너</text>
-      <text x="360" y="30" class="s" text-anchor="middle">일찍 가속</text>
+      <text x="110" y="22" class="s" text-anchor="middle">${translateText("straight_step_to_the_end")}</text>
+      <text x="240" y="145" class="b" text-anchor="middle">${translateText("hold_it_straight_braking")}</text>
+      <text x="285" y="112" class="s" text-anchor="middle">${translateText("corner")}</text>
+      <text x="360" y="30" class="s" text-anchor="middle">${translateText("accelerate_early")}</text>
       <g class="sign"><rect x="150" y="96" width="24" height="18" rx="3"/><text x="162" y="109">150</text><rect x="180" y="96" width="24" height="18" rx="3"/><text x="192" y="109">100</text><rect x="210" y="96" width="24" height="18" rx="3"/><text x="222" y="109">50</text></g>
     </svg>`,
     // 이어진 코너 (S자)
     linked: `<svg class="tut-svg" viewBox="0 0 420 150" aria-hidden="true">
       <path d="M0 120 C90 120 110 30 210 30 S330 120 420 120" fill="none" stroke="#3a4154" stroke-width="54"/>
       <path d="M0 136 C95 136 112 52 210 52 S335 104 420 104" fill="none" stroke="#4dff7a" stroke-width="4" stroke-dasharray="10 6"/>
-      <text x="110" y="140" class="b" text-anchor="middle">T1 탈출을 잘 하면</text>
-      <text x="320" y="24" class="b" text-anchor="middle">T2도 빠르게 → 연계 ×2</text>
+      <text x="110" y="140" class="b" text-anchor="middle">${translateText("if_you_escape_the_t1_well")}</text>
+      <text x="320" y="24" class="b" text-anchor="middle">${translateText("t2_also_quickly_linked_2")}</text>
     </svg>`,
-    forms: `<div class="tut-forms"><div><span>🚗</span>→<span>🔥</span><b>가속</b><small>150 km/h↑ · 핸들 곧게</small></div><div><span>🚗</span>→<span>🚤</span><b>배</b><small>물에 닿으면</small></div><div><span>🚗</span>→<span>✈️</span><b>비행</b><small>활주로에 올라서면</small></div></div>`,
-    modes: `<div class="tut-modes"><div><span>🏁</span><b>봇 레이스</b><small>같은 등급 봇들과 순위 경쟁</small></div><div><span>⏱️</span><b>타임 어택</b><small>고스트(반투명 차)와 내 최고 기록 경쟁</small></div><div><span>🟪</span><b>구간 기록</b><small>한 바퀴 3구간 · 초록 = 내 최고보다 빠름</small></div><div><span>🌐</span><b>멀티플레이</b><small>방 코드로 친구와</small></div></div>`,
+    forms: `<div class="tut-forms"><div><span>🚗</span>→<span>🔥</span><b>${translateText("acceleration")}</b><small>${translateText("150_km_h_straighten_the_handle")}</small></div><div><span>🚗</span>→<span>🚤</span><b>${translateText("ship")}</b><small>${translateText("if_it_comes_in_contact_with")}</small></div><div><span>🚗</span>→<span>✈️</span><b>${translateText("flight_2")}</b><small>${translateText("when_you_go_up_on_the")}</small></div></div>`,
+    modes: `<div class="tut-modes"><div><span>🏁</span><b>${translateText("race_vs_ai")}</b><small>${translateText("ranked_with_the_same_rank_bots")}</small></div><div><span>⏱️</span><b>${translateText("time_trial")}</b><small>${translateText("ghost_translucent_car_and_my_best")}</small></div><div><span>🟪</span><b>${translateText("section_record")}</b><small>${translateText("one_lap_3_sections_green_faster")}</small></div><div><span>🌐</span><b>${translateText("multiplayer")}</b><small>${translateText("with_the_room_code_with_friends")}</small></div></div>`,
   };
 
   // ------------------------------------------------------------------ 단계들
@@ -302,26 +303,26 @@ export function startTutorial(game) {
     }
     return worst > 3.5 ? 'red' : worst > 0.8 ? 'yellow' : 'green';
   }
-  const COLOR_TXT = { red: ['빨강', '브레이크!', '#ff5a48'], yellow: ['노랑', '액셀을 떼요', '#ffd23a'], green: ['초록', '밟아도 돼요', '#4dff7a'] };
+  const COLOR_TXT = { red: [translateText("red"), translateText("break_2"), '#ff5a48'], yellow: [translateText("yellow"), translateText("remove_the_accelerator"), '#ffd23a'], green: [translateText("green"), translateText("you_can_step_on_it"), '#4dff7a'] };
   const colorChip = () => {
     const c = COLOR_TXT[lineColorNear()];
-    return `<div class="tut-gauge on" style="border-color:${c[2]}"><div class="gt"><span>지금 차 앞 라인</span><b style="color:${c[2]}">${c[0]}</b></div><div class="gs">${c[1]}</div></div>`;
+    return `<div class="tut-gauge on" style="border-color:${c[2]}"><div class="gt"><span>${translateText("the_front_line_of_the_car")}</span><b style="color:${c[2]}">${c[0]}</b></div><div class="gs">${c[1]}</div></div>`;
   };
 
   if (boatOnly) {
     // ---------------- 바닷가: 배 모드 연습만
     const wr = (track.waterRanges || [])[0];
     add({
-      id: 'boatIntro', ic: '🚤', chip: '배 모드', title: '바다에서는 배로 변신!', info: true,
-      card: () => `<p>이 코스에는 <b>바다 구간</b>이 있어요. 물에 닿으면 차가 <b>자동으로 배</b>로 변신하고, 땅에 올라오면 다시 차가 돼요.</p>
-        ${SVG.forms}<p class="tut-tip">💡 배는 물살에 살짝 미끄러져요. 굽은 물길에선 미리 조금씩 꺾어요. 파도는 오르내려요: 앞의 하얀 거품 줄이 밝을 때 타면 높이 날아요. 부표 줄 밖 하늘색 물살 길은 밀어 주는 다른 길이에요(안 타도 괜찮아요).</p>`,
-      go: '연습하러 가기',
+      id: 'boatIntro', ic: '🚤', chip: translateText("ship_mode"), title: translateText("transform_from_the_sea_to_a"), info: true,
+      card: () => `<p>${translateText("on_this_course")} <b>${translateText("sea_section")}</b>${translateText("there_is_this_when_it_comes")} <b>${translateText("automatically_ship")}</b>${translateText("transform_into_a_and_when_you")}</p>
+        ${SVG.forms}<p class="tut-tip">${translateText("the_boat_slides_slightly_in_the")}</p>`,
+      go: translateText("go_to_practice"),
     });
     add({
-      id: 'boat', ic: '🌊', chip: '배 모드', title: '물 건너기',
+      id: 'boat', ic: '🌊', chip: translateText("ship_mode"), title: translateText("crossing_the_water"),
       card: null,
-      task: () => `${K('throttle')} 로 바다까지 달려가 배로 변신한 뒤, 건너편 땅까지 가 보세요.`,
-      goals: ['물에 닿아 배로 변신', '건너편 땅에 올라오기'],
+      task: () => translateText("run_to_the_sea_with_turn", { v0: K('throttle') }),
+      goals: [translateText("it_comes_in_contact_with_water"), translateText("get_to_the_other_side_of")],
       keys: true,
       setup(s) {
         if (!wr || !line) {
@@ -337,43 +338,43 @@ export function startTutorial(game) {
         if (s.noWater) return 'done';
         if (seen.includes('autoBoat') || car.mode === 'boat') s.g0 = true;
         if (s.g0 && car.mode !== 'boat' && car.grounded) s.g1 = true;
-        if (seen.includes('sink')) return 'fail:가라앉았어요. 물에서는 액셀을 계속 밟아요';
-        if (seen.includes('fall') || car.pos.y < -15) return 'fail:떨어졌어요. 다시 해 봐요';
+        if (seen.includes('sink')) return translateText("fail_it_has_settled_continue_to");
+        if (seen.includes('fall') || car.pos.y < -15) return translateText("fail_it_s_gone_try_again");
         if (s.g0 && s.g1) return 'done';
         const d = fwd(s.i0, idxNow());
-        if (d > fwd(s.i0, s.iEnd) + 120 && d < track.length / 2) return s.g0 ? 'done' : 'fail:물을 지나쳤어요';
+        if (d > fwd(s.i0, s.iEnd) + 120 && d < track.length / 2) return s.g0 ? 'done' : translateText("fail_i_passed_the_water");
         return null;
       },
       progress: (s) => [s.g0, s.g1],
-      after: '배 변신 완료!',
+      after: translateText("ship_transformation_complete"),
     });
     add({
-      id: 'boatDone', ic: '🎉', chip: '배 모드', title: '배 모드 끝!', info: true,
-      card: () => `<p>물에서는 배, 땅에서는 차! 변신은 모두 <b>자동</b>이라 운전만 신경 쓰면 돼요.</p>
-        <div class="tut-choices"><button class="gm-btn primary" data-goto="gp">🎓 그랑프리 튜토리얼 이어서 하기</button><button class="gm-btn" data-goto="home">🏠 홈으로</button></div>`,
-      go: '그랑프리로 돌아가기',
+      id: 'boatDone', ic: '🎉', chip: translateText("ship_mode"), title: translateText("the_boat_mode_is_over"), info: true,
+      card: () => `<p>${translateText("boat_in_water_tea_on_the")} <b>${translateText("automatic")}</b>${translateText("you_just_need_to_worry_about")}</p>
+        <div class="tut-choices"><button class="gm-btn primary" data-goto="gp">${translateText("continuing_the_grand_prix_tutorial_2")}</button><button class="gm-btn" data-goto="home">${translateText("home_5")}</button></div>`,
+      go: translateText("back_to_the_grand_prix"),
       onGo: () => goTo('gp'),
     });
   } else {
     // ---------------- 그랑프리: 처음 하는 사람용 전체 과정 (2026-11-12 다시 만듦: 작은 단계 + 시범 주행 + 따라 하기)
     add({
-      id: 'welcome', ic: '🏁', chip: '시작', title: '첫 출발, 같이 해 봐요!', info: true,
-      card: () => `<p>약 <b>7분</b> 동안 운전하는 법부터 <b>진짜 레이스처럼 코너 도는 법</b>까지 하나씩 해 봐요. 게임을 처음 해도 괜찮아요!</p>
-        <ul class="tut-list"><li>🎮 출발 · 가속 · 핸들 · 브레이크</li><li>🟩 라인 색 읽기</li><li>🎬 시범 주행 (슬로 모션)</li><li>🏎️ 따라 하기 → 성적표</li><li>🔄 자동 변신</li><li>🧭 복귀 · 메뉴</li></ul>
-        <p class="tut-tip">💡 막혀도 괜찮아요: 실패하면 <b>그 자리로 자동으로 돌아가고</b>, 도움말이 떠요. 미션마다 <b>건너뛰기</b>도 있어요. ${K('restart')} = 그 미션 다시.</p>
+      id: 'welcome', ic: '🏁', chip: translateText("start_3"), title: translateText("first_off_let_s_do_it"), info: true,
+      card: () => `<p>${translateText("about")} <b>${translateText("7_minutes")}</b> ${translateText("from_how_to_drive_while")} <b>${translateText("how_to_turn_corners_like_a")}</b>${translateText("try_doing_it_one_by_one")}</p>
+        <ul class="tut-list"><li>${translateText("start_acceleration_handle_break")}</li><li>${translateText("read_line_color")}</li><li>${translateText("trial_driving_slow_motion")}</li><li>${translateText("follow_up_transcript")}</li><li>${translateText("automatic_transformation")}</li><li>${translateText("return_menu")}</li></ul>
+        <p class="tut-tip">${translateText("it_s_okay_to_get_stuck")} <b>${translateText("automatically_return_to_the_place")}</b>${translateText("the_help_pops_up_every_mission")} <b>${translateText("skip_2")}</b>${translateText("there_is_also_that_mission_again", { v0: K('restart') })}</p>
         ${pad.connected()
-          ? `<p class="tut-tip tut-pad">🎮 게임패드 OK! ${pad.html('throttle')} 가속 · ${pad.html('brake')} 브레이크 · <kbd class="pad">L 스틱</kbd> 조향 · 설명 카드는 ${padKbd(0)}로 넘겨요</p>`
-          : '<p class="tut-tip tut-pad">🎮 게임패드도 돼요. 연결하고 아무 버튼이나 누르면 안내가 패드 버튼으로 바뀌어요</p>'}`,
-      go: '시작하기',
+          ? `<p class="tut-tip tut-pad">${translateText("gamepad_ok_acceleration_brake", { v0: pad.html('throttle'), v1: pad.html('brake') })} <kbd class="pad">${translateText("l_stick")}</kbd> ${translateText("steering_and_explanatory_cards_are_transferred", { v2: padKbd(0) })}</p>`
+          : `<p class="tut-tip tut-pad">${translateText("gamepad_too_if_you_connect_and")}</p>`}`,
+      go: translateText("getting_started"),
     });
     add({
-      id: 'start', ic: '🚦', chip: '출발', title: '레이싱 출발 신호',
-      card: () => `${SVG.lights}<p>빨간불이 하나씩 켜지고, 5개가 다 켜진 뒤 <b>한꺼번에 꺼지는 순간</b> ${K('throttle')}를 밟아요.</p>
-        <p>불이 꺼지기 전에 밟고 있으면 <b>부정 출발</b> → 시동이 꺼져서 늦게 출발해요. 꺼지고 0.3초 안에 밟으면 <b>완벽한 출발</b>!</p>
-        <p class="tut-tip">💡 손을 키에서 떼고 기다리다가, 불이 <b>모두 사라지면</b> 꾹!</p>`,
-      go: '출발선으로',
-      task: () => `불이 <b>모두 꺼지면</b> ${K('throttle')}! 그 전엔 손을 떼고 기다려요.`,
-      goals: ['부정 출발 없이 출발하기'],
+      id: 'start', ic: '🚦', chip: translateText("start"), title: translateText("racing_start_signal"),
+      card: () => `${SVG.lights}<p>${translateText("after_the_red_lights_are_on")} <b>${translateText("the_moment_it_turns_off_all")}</b> ${translateText("step_on_2", { v1: K('throttle') })}</p>
+        <p>${translateText("if_you_step_on_it_before")} <b>${translateText("negative_departure")}</b> ${translateText("the_engine_is_off_so_it")} <b>${translateText("the_perfect_start")}</b>!</p>
+        <p class="tut-tip">${translateText("i_took_my_hand_off_the")} <b>${translateText("when_they_all_disappear")}</b> ${translateText("hold_on")}</p>`,
+      go: translateText("as_the_starting_line"),
+      task: () => `${translateText("the_fire_is")} <b>${translateText("when_everything_is_turned_off")}</b> ${translateText("before_that_i_took_my_hands", { v0: K('throttle') })}`,
+      goals: [translateText("start_without_a_negative_start")],
       keys: true,
       setup(s) {
         game.resetRace();
@@ -381,24 +382,24 @@ export function startTutorial(game) {
         seen.length = 0;
       },
       update(dt, s) {
-        if (seen.includes('jumpStart')) { s.jump = true; return 'fail:부정 출발! 가속에서 손을 떼고, 불이 모두 꺼진 다음 눌러요'; }
+        if (seen.includes('jumpStart')) { s.jump = true; return translateText("fail_derogation_starts_release_your_hands"); }
         coach.cue(race.phase === 'racing' ? 'throttle' : null);
         if (race.phase === 'racing' && car.forwardSpeed > 4) {
-          if (s.jump) return 'fail:부정 출발! 불이 꺼진 다음에 밟아요';
+          if (s.jump) return translateText("fail_derogation_starts_i_step_on");
           const r = race.reaction;
-          s.after = r != null ? (r <= (car.cfg.engine.perfectReaction ?? 0.3) ? `완벽한 출발! 반응 ${r.toFixed(2)}초` : `출발! 반응 ${r.toFixed(2)}초`) : '출발!';
+          s.after = r != null ? (r <= (car.cfg.engine.perfectReaction ?? 0.3) ? translateText("the_perfect_start_reaction_seconds", { v0: r.toFixed(2) }) : translateText("let_s_go_reaction_seconds", { v0: r.toFixed(2) })) : translateText("start_race");
           return 'done';
         }
         return null;
       },
       progress: (s) => [race.phase === 'racing' && !s.jump],
-      hint: () => '불이 켜지는 동안은 아무 키도 누르지 말고, 5개가 한 번에 꺼지면 그때 꾹!',
+      hint: () => translateText("while_the_lights_are_on_do"),
     });
     add({
-      id: 'gas', ic: '🟢', chip: '가속', title: '가속',
+      id: 'gas', ic: '🟢', chip: translateText("acceleration"), title: translateText("acceleration"),
       card: null,
-      task: () => `${K('throttle')} 를 <b>꾹 누르고 있으면</b> 빨라져요. <b>100 km/h</b>까지!`,
-      goals: ['100 km/h 넘기'],
+      task: () => `${translateText("label_4", { v0: K('throttle') })} <b>${translateText("if_you_hold_down_and_hold")}</b> ${translateText("it_gets_faster")} <b>100 km/h</b>${translateText("until")}`,
+      goals: [translateText("over_100_km_h")],
       keys: true,
       setup(s) {
         // 가속만 배우는 동안은 조향이 필요 없는 기존 직선 연습 자리를 써요.
@@ -411,13 +412,13 @@ export function startTutorial(game) {
         return car.forwardSpeed * 3.6 >= 100 ? 'done' : null;
       },
       bar: (s) => s.p || 0,
-      after: '좋아요! 이제 핸들도 써 봐요',
+      after: translateText("okay_now_try_using_the_handle"),
     });
     add({
-      id: 'steer', ic: '↔️', chip: '핸들', title: '길 따라 달리기',
+      id: 'steer', ic: '↔️', chip: translateText("handle"), title: translateText("run_along_the_road"),
       card: null,
-      task: () => `${STEER()} 로 방향을 바꿔요. <b>도로 안에서</b> 200 m 달려 보세요. 키를 <b>짧게 톡톡</b> 누르면 부드럽게 꺾여요.`,
-      goals: ['도로 안에서 200 m 달리기'],
+      task: () => `${translateText("change_direction_to", { v0: STEER() })} <b>${translateText("on_the_road_3")}</b> ${translateText("run_200_m_key")} <b>${translateText("tok_briefly")}</b> ${translateText("when_you_press_it_it_breaks")}`,
+      goals: [translateText("200m_running_on_the_road")],
       keys: true,
       setup(s) {
         // 입문 첫 핸들 연습은 출발 직후 급한 굽이를 피해 넓고 완만한 구간에서.
@@ -431,20 +432,20 @@ export function startTutorial(game) {
       update(dt, s) {
         const d = fwd(s.i0, idxNow());
         if (car.offK > 0.6) s.off += dt;
-        if (s.off > 1.5) return 'fail:도로 밖으로 나갔어요. 길이 휘는 쪽으로 미리 살짝 꺾어요';
+        if (s.off > 1.5) return translateText("fail_i_went_out_of_the");
         s.p = d < track.length / 2 ? Math.min(1, d / 200) : 0;
         return s.p >= 1 ? 'done' : null;
       },
       bar: (s) => s.p || 0,
-      after: '핸들 OK! 빠를수록 조금만 꺾어도 많이 돌아요',
-      hint: () => `왼쪽은 ${K('left')}, 오른쪽은 ${K('right')}. 꾹 누르지 말고 톡톡!`,
+      after: translateText("handle_ok_the_faster_you_turn"),
+      hint: () => translateText("the_left_side_is_the_right", { v0: K('left'), v1: K('right') }),
     });
     const S = SPOT.straight;
     add({
-      id: 'stop', ic: '🛑', chip: '브레이크', title: '브레이크',
+      id: 'stop', ic: '🛑', chip: translateText("brake"), title: translateText("brake"),
       card: null,
-      task: () => `${K('brake')} 를 꾹 → <b>50 km/h 아래</b>로 줄이고, 다시 ${K('throttle')} 로 <b>80 km/h</b>!`,
-      goals: [`${keybinds.main('brake')}로 50 km/h 아래로`, `다시 ${keybinds.main('throttle')}로 80 km/h`],
+      task: () => `${translateText("hold_down", { v0: K('brake') })} <b>${translateText("50_km_h_below")}</b>${translateText("reduced_to_and_back_to", { v1: K('throttle') })} <b>80 km/h</b>!`,
+      goals: [translateText("50_km_h_down_by", { v0: keybinds.main('brake') }), translateText("80_km_h_back_to", { v0: keybinds.main('throttle') })],
       keys: true,
       setup(s) {
         const i = S ? S.i0 : W(0.97 * N);
@@ -459,19 +460,19 @@ export function startTutorial(game) {
         return s.g0 && s.g1 ? 'done' : null;
       },
       progress: (s) => [s.g0, s.g1],
-      after: '좋아요! 브레이크는 세게, 짧게',
-      hint: () => `${K('brake')}를 손을 떼지 말고 꾹 누르고 있어요. 서 있을 때 누르면 뒤로 가요`,
+      after: translateText("okay_the_brakes_are_hard_and"),
+      hint: () => translateText("do_not_release_the_and_hold", { v0: K('brake') }),
     });
     const LC = SPOT.lineC;
     if (LC && line) {
       add({
-        id: 'line', ic: '🟩', chip: '라인 색', title: '도로 위 색깔 띠 = 레이싱 라인',
-        card: () => `<p>도로 위의 띠는 <b>가장 빠른 길</b>이에요. 색은 <b>지금 속도가 괜찮은지</b> 알려 줘요.</p>${SVG.lineColors}
-          <p>직선에서는 초록 → 코너가 가까워지면 <b style="color:#ff6b5e">빨강</b>으로 바뀌어요. 빨강이 차 앞까지 오면 ${K('brake')}, 다시 초록이 되면 ${K('throttle')}!</p>
-          <p class="tut-tip">💡 ${K('racingLine')} 키로 켜고 끌 수 있어요. 익숙해질 때까지 켜 두세요.</p>`,
-        go: `${cname(LC)} 코너로`,
-        task: () => `라인이 <b style="color:#ff6b5e">빨강</b>이면 ${K('brake')}, <b style="color:#4dff7a">초록</b>이 되면 다시 ${K('throttle')}.`,
-        goals: ['빨강일 때 브레이크', '초록이 되면 다시 가속'],
+        id: 'line', ic: '🟩', chip: translateText("line_color"), title: translateText("color_band_on_the_road_racing"),
+        card: () => `<p>${translateText("the_belt_on_the_road")} <b>${translateText("the_fastest_way")}</b>${translateText("yeah_the_color_is")} <b>${translateText("i_wonder_if_the_speed_is")}</b> ${translateText("let_me_know")}</p>${SVG.lineColors}
+          <p>${translateText("green_corner_in_a_straight_line")} <b style="color:#ff6b5e">${translateText("red")}</b>${translateText("it_turns_into_when_red_comes", { v1: K('brake'), v2: K('throttle') })}</p>
+          <p class="tut-tip">${translateText("you_can_turn_it_on_and", { v3: K('racingLine') })}</p>`,
+        go: translateText("to_the_corner", { v0: cname(LC) }),
+        task: () => `${translateText("the_line")} <b style="color:#ff6b5e">${translateText("red")}</b>${translateText("if_it_s", { v0: K('brake') })} <b style="color:#4dff7a">${translateText("green")}</b>${translateText("when_this_happens_again", { v1: K('throttle') })}`,
+        goals: [translateText("break_when_it_s_red"), translateText("when_it_s_green_it_accelerates")],
         keys: true,
         slowable: true,
         setup(s) {
@@ -489,37 +490,37 @@ export function startTutorial(game) {
           if (!s.g0 && col !== 'green' && car.brk > 0.4 && m > P.dB - 200) s.g0 = true;
           if (s.g0 && !s.g1 && col === 'green' && car.thr > 0.6 && m > P.dB) s.g1 = true;
           coach.cue(col === 'red' ? 'brake' : col === 'green' ? 'throttle' : null);
-          if (seen.includes('respawn')) return 'fail:길을 벗어났어요. 빨강일 때 더 일찍 브레이크';
+          if (seen.includes('respawn')) return translateText("fail_you_re_out_of_the");
           if (s.g0 && s.g1) return 'done';
-          if (m > P.dX + 60) return s.g0 ? 'done' : 'fail:브레이크를 안 밟았어요. 라인이 빨개지면 꾹!';
+          if (m > P.dX + 60) return s.g0 ? 'done' : translateText("fail_i_didn_t_hit_the");
           return null;
         },
         progress: (s) => [s.g0, s.g1],
         gauge: () => colorChip(),
-        after: '라인 읽기 OK!',
-        hint: (f) => (f >= 2 ? '어려우면 🐢 천천히를 눌러 보세요. 빨강이 보이면 바로 브레이크!' : '차 바로 앞 라인이 빨개지는 순간 브레이크!'),
+        after: translateText("read_the_line_ok"),
+        hint: (f) => (f >= 2 ? translateText("if_it_s_difficult_try_pressing") : translateText("the_moment_the_line_right_in")),
       });
     }
     // 시범 주행 + 따라 하기 (가장 크게 제동하는 땅 위 코너)
     const DC = SPOT.demo;
     if (DC && line) {
       add({
-        id: 'demo', ic: '🎬', chip: '시범 주행', title: '코너는 이렇게! 시범 주행',
+        id: 'demo', ic: '🎬', chip: translateText("trial_run"), title: translateText("connor_is_like_this_trial_run"),
         kind: 'demo',
-        card: () => `${DC.side > 0 ? SVG.outInOut : SVG.outInOutL}<p>빠른 사람이 코너를 도는 순서예요. 이제 <b>${cname(DC)} 코너</b>에서 자동 운전이 직접 보여 줄게요. 중요한 순간엔 <b>🐢 슬로 모션</b>으로 멈칫해요.</p>
+        card: () => `${DC.side > 0 ? SVG.outInOut : SVG.outInOutL}<p>${translateText("it_s_the_order_in_which")} <b>${translateText("corner_2", { v1: cname(DC) })}</b>${translateText("i_ll_show_you_the_automatic")} <b>${translateText("slow_motion_3")}</b>${translateText("i_stop_with_it")}</p>
           ${steps4(DC)}
-          <p class="tut-tip">💡 화면 아래 키가 <b>지금 누르는 키</b>예요. 오른쪽 막대는 액셀·브레이크를 얼마나 밟는지 보여 줘요.</p>`,
-        go: '▶ 시범 보기',
-        after: '이제 따라 해 볼까요?',
+          <p class="tut-tip">${translateText("the_key_below_the_screen")} <b>${translateText("the_key_you_are_pressing_now")}</b>${translateText("yeah_the_right_bar_shows_how")}</p>`,
+        go: translateText("watch_demo_2"),
+        after: translateText("now_let_s_follow_along_shall"),
       });
       add({
-        id: 'follow', ic: '🏎️', chip: '따라 하기', title: '이제 따라 해 보세요!',
+        id: 'follow', ic: '🏎️', chip: translateText("try_it"), title: translateText("follow_me_now"),
         kind: 'drill', corner: DC, slowDefault: false, // 사용자 요청 2026-11-12: 슬로 모션은 🐢 천천히를 직접 고를 때만
-        card: () => `<p>방금 본 <b>${cname(DC)} 코너</b>를 직접 달려 봐요. 같은 자리에서 시작해요.</p>${steps4(DC)}
-          <p class="tut-tip">💡 처음엔 코너 근처가 <b>🐢 천천히</b> 흘러가요. 화면 위 글자와 <b>깜빡이는 키</b>를 따라 하세요. 끝나면 <b>성적표</b>가 나와요.</p>`,
-        go: '따라 하기 시작',
-        task: () => `${cname(DC)}: 바깥 → ${K('brake')} → ${STEER()} → 에이펙스 → ${K('throttle')}`,
-        goals: ['바깥에서 들어가기', '브레이크', '에이펙스', '에이펙스 뒤 가속'],
+        card: () => `<p>${translateText("i_just_saw_it")} <b>${translateText("corner_3", { v0: cname(DC) })}</b>${translateText("try_running_directly_start_in_the")}</p>${steps4(DC)}
+          <p class="tut-tip">${translateText("at_first_it_was_near_the")} <b>${translateText("slow_motion")}</b> ${translateText("it_s_flowing_the_letters_on")} <b>${translateText("blinking_key")}</b>${translateText("please_follow_when_you_re_done")} <b>${translateText("grade_card")}</b>${translateText("it_s_coming_out")}</p>`,
+        go: translateText("start_to_follow"),
+        task: () => translateText("outside_apex", { v0: cname(DC), v1: K('brake'), v2: STEER(), v3: K('throttle') }),
+        goals: [translateText("go_outside"), translateText("brake"), translateText("apex"), translateText("acceleration_after_apex")],
         keys: true,
         slowable: true,
       });
@@ -527,30 +528,30 @@ export function startTutorial(game) {
     const D2 = SPOT.drill2;
     if (D2 && line) {
       add({
-        id: 'follow2', ic: '🔁', chip: '한 번 더', title: `다른 코너에서 한 번 더 (${D2.side > 0 ? '오른쪽' : '왼쪽'} 코너)`,
+        id: 'follow2', ic: '🔁', chip: translateText("try_again"), title: translateText("one_more_time_in_another_corner", { v0: D2.side > 0 ? translateText("right_side") : translateText("left") }),
         kind: 'drill', corner: D2, slowDefault: false, before: 170, factor: 0.9,
-        card: () => `<p>이번엔 <b>${cname(D2)}</b>, ${D2.side > 0 ? '오른쪽' : '왼쪽'}으로 도는 코너예요. 요령은 같아요!</p>${steps4(D2)}
-          <p class="tut-tip">💡 이번엔 진짜 속도예요. 어려우면 🐢 천천히를 켜도 되고, 건너뛰어도 괜찮아요.</p>`,
-        go: '달리기',
-        task: () => `${cname(D2)}: 바깥 → ${K('brake')} → ${STEER()} → 에이펙스 → ${K('throttle')}`,
-        goals: ['바깥에서 들어가기', '브레이크', '에이펙스', '에이펙스 뒤 가속'],
+        card: () => `<p>${translateText("this_time")} <b>${cname(D2)}</b>${translateText("it_s_a_corner_that_turns", { v1: D2.side > 0 ? translateText("right_side") : translateText("left") })}</p>${steps4(D2)}
+          <p class="tut-tip">${translateText("this_time_it_s_really_fast")}</p>`,
+        go: translateText("run"),
+        task: () => translateText("outside_apex", { v0: cname(D2), v1: K('brake'), v2: STEER(), v3: K('throttle') }),
+        goals: [translateText("go_outside"), translateText("brake"), translateText("apex"), translateText("acceleration_after_apex")],
         keys: true,
         slowable: true,
         hard: true,
       });
     }
     add({
-      id: 'forms', ic: '🔄', chip: '자동 변신', title: '차가 알아서 변신해요', info: true,
-      card: () => `${SVG.forms}<p>변신은 모두 <b>자동</b>이에요. 운전만 하면 돼요. 화면 아래 버튼은 지금 모드를 보여 줄 뿐이에요.</p>
-        <p class="tut-tip">💡 그랑프리에는 바다가 없어요. 배 변신은 <b>바닷가 코스</b>에서 해 볼 수 있어요.
-        <button class="gm-btn small" data-goto="boat">🚤 바닷가에서 배 연습</button></p>`,
-      go: '가속 모드 해 보기',
+      id: 'forms', ic: '🔄', chip: translateText("automatic_transformation_2"), title: translateText("the_car_transforms_on_its_own"), info: true,
+      card: () => `${SVG.forms}<p>${translateText("all_transformations")} <b>${translateText("automatic")}</b>${translateText("yeah_all_you_have_to_do")}</p>
+        <p class="tut-tip">${translateText("there_is_no_sea_in_the")} <b>${translateText("beach_course")}</b>${translateText("you_can_try_it_in")}
+        <button class="gm-btn small" data-goto="boat">${translateText("practice_boat_on_the_beach")}</button></p>`,
+      go: translateText("try_acceleration_mode"),
     });
     add({
-      id: 'accel', ic: '🔥', chip: '가속 모드', title: '긴 직선에서 가속 모드',
+      id: 'accel', ic: '🔥', chip: translateText("acceleration_mode"), title: translateText("accelerated_mode_in_long_straight_lines"),
       card: null,
-      task: () => `긴 직선이에요. ${K('throttle')} 꾹, 핸들은 <b>곧게</b> → 150 km/h를 넘으면 자동 변신!`,
-      goals: ['가속 모드로 변신'],
+      task: () => `${translateText("it_s_a_long_straight_line", { v0: K('throttle') })} <b>${translateText("straight_up")}</b> ${translateText("automatically_transforms_when_it_exceeds_150")}`,
+      goals: [translateText("transform_into_acceleration_mode")],
       keys: true,
       setup(s) {
         if (S) {
@@ -567,21 +568,21 @@ export function startTutorial(game) {
         coach.cue('throttle');
         if (car.mode === 'accel') return 'done';
         const d = fwd(s.i0, idxNow());
-        if (d < track.length / 2 && d > s.dEnd + 80) return 'fail:핸들을 곧게 하고 끝까지 밟아요';
+        if (d < track.length / 2 && d > s.dEnd + 80) return translateText("fail_keep_the_handle_straight_and");
         return null;
       },
       bar: () => Math.min(1, (car.forwardSpeed * 3.6) / 150),
-      after: '🔥 가속 모드! 빠르지만 조금 미끄러워요',
+      after: translateText("accelerate_mode_it_s_fast_but"),
     });
     if (track.runway) {
       add({
-        id: 'fly', ic: '✈️', chip: '비행', title: '활주로 = 비행기로 변신',
-        card: () => `<p>그랑프리 활주로에 올라서면 자동으로 <b>비행 모드</b>! 약 94 km/h를 넘으면 ${K('climb')}로 이륙해요.</p>
-          <div class="tut-rules"><span>${K('climb')} 상승</span><span>${K('dive')} 하강</span><span>${STEER()} 기울여 선회</span><span>${K('throttle')} 추력</span></div>
-          <p class="tut-tip">💡 고리를 잇는 하늘길에서만 날 수 있어요. 벗어나면 자동으로 내려와요. 이번엔 <b>2초</b>만 날면 성공!</p>`,
-        go: '활주로로',
-        task: () => `${K('throttle')} 로 속도를 올리고 ${K('climb')} 로 이륙 → <b>2초</b> 날기!`,
-        goals: ['이륙', '2초 날기'],
+        id: 'fly', ic: '✈️', chip: translateText("flight_2"), title: translateText("runway_transformed_into_an_airplane"),
+        card: () => `<p>${translateText("automatically_on_the_runway_of_the")} <b>${translateText("flight_mode")}</b>${translateText("if_it_exceeds_about_94_km", { v0: K('climb') })}</p>
+          <div class="tut-rules"><span>${translateText("rises", { v1: K('climb') })}</span><span>${translateText("descending", { v2: K('dive') })}</span><span>${translateText("turning", { v3: STEER() })}</span><span>${translateText("thrust", { v4: K('throttle') })}</span></div>
+          <p class="tut-tip">${translateText("you_can_only_fly_in_the")} <b>${translateText("2_seconds")}</b>${translateText("success_if_only_fly")}</p>`,
+        go: translateText("on_the_runway"),
+        task: () => `${translateText("speed_up_with_and_take_off", { v0: K('throttle'), v1: K('climb') })} <b>${translateText("2_seconds")}</b> ${translateText("fly")}`,
+        goals: [translateText("take_off_2"), translateText("fly_for_2_seconds")],
         setup(s) {
           const rw = track.runway;
           const smp = rw.samples.find((x) => x.dist >= 60) || rw.samples[Math.floor(rw.samples.length / 3)];
@@ -600,21 +601,21 @@ export function startTutorial(game) {
           if (car.flying) (s.took = true), (s.air += dt);
           s.p = Math.min(1, s.air / 2);
           if (s.air >= 2) return 'done';
-          if (seen.includes('respawn') || seen.includes('fall')) return 'fail:떨어졌어요. 속도를 유지하며 날아요';
-          if (!car.flying && car.mode !== 'fly' && (s.t = (s.t || 0) + dt) > 4) return 'fail:활주로 위에서 이륙해요';
-          if (!car.flying && (s.g = (s.g || 0) + dt) > 9) return `fail:${keybinds.main('throttle')}로 속도를 올린 뒤 ${keybinds.main('climb')}를 눌러요`;
+          if (seen.includes('respawn') || seen.includes('fall')) return translateText("fail_it_s_gone_fly_while");
+          if (!car.flying && car.mode !== 'fly' && (s.t = (s.t || 0) + dt) > 4) return translateText("fail_take_off_from_the_runway");
+          if (!car.flying && (s.g = (s.g || 0) + dt) > 9) return translateText("fail_then_press", { v0: keybinds.main('throttle'), v1: keybinds.main('climb') });
           return null;
         },
         progress: (s) => [s.took, s.air >= 2],
         bar: (s) => s.p || 0,
-        after: '✈️ 비행 성공! 레이스에선 고리를 따라 날다 착륙장에 내려요',
+        after: translateText("flying_success_in_the_race_fly"),
       });
     }
     add({
-      id: 'respawn', ic: '↩️', chip: '복귀', title: '길을 벗어나면 복귀',
+      id: 'respawn', ic: '↩️', chip: translateText("comeback"), title: translateText("return_if_you_get_off_the"),
       card: null,
-      task: () => `도로 밖에 나왔어요! ${K('respawn')} 를 눌러 도로로 돌아가요.`,
-      goals: [pad.usingPad() && pad.get('respawn') != null ? `${pad.label('respawn')} 버튼으로 복귀` : onTouch() ? '↺ 복귀 버튼으로 복귀' : `${keybinds.main('respawn')} 키로 복귀`],
+      task: () => translateText("i_m_out_of_the_road", { v0: K('respawn') }),
+      goals: [pad.usingPad() && pad.get('respawn') != null ? translateText("return_to_the_button", { v0: pad.label('respawn') }) : onTouch() ? translateText("return_to_the_return_button") : translateText("return_to_the_key", { v0: keybinds.main('respawn') })],
       setup(s) {
         // 도로 옆 땅 위 (떨어지지 않는 평평한 곳)를 찾음
         const half = track.width / 2;
@@ -644,13 +645,13 @@ export function startTutorial(game) {
         if (s.keyed && seen.includes('respawn')) return 'done';
         return null;
       },
-      after: '복귀! 굴러가는 속도로 다시 시작해요',
+      after: translateText("come_back_start_over_at_a"),
     });
     add({
-      id: 'menu', ic: '⏸', chip: '메뉴', title: '메뉴 · 일시정지',
+      id: 'menu', ic: '⏸', chip: translateText("menu_2"), title: translateText("menu_pause"),
       card: null,
-      task: () => `${K('menu')} 로 메뉴를 열어 보세요. 설정·조작키·다시 시작·홈이 있어요. 그다음 <b>계속하기</b>.`,
-      goals: ['메뉴 열기', '계속하기'],
+      task: () => `${translateText("try_opening_the_menu_with_there", { v0: K('menu') })} <b>${translateText("resume")}</b>.`,
+      goals: [translateText("open_the_menu"), translateText("resume")],
       setup(s) {
         setSpeed(0); // 메뉴 안내를 읽는 동안 차가 저절로 도로 밖으로 가지 않게
         s.noOffFail = true;
@@ -661,23 +662,23 @@ export function startTutorial(game) {
         return s.opened && s.closed ? 'done' : null;
       },
       progress: (s) => [s.opened, s.closed],
-      after: '창을 벗어나면 자동으로 멈춰요',
+      after: translateText("automatically_stops_when_you_leave_the"),
     });
     add({
-      id: 'modes', ic: '🏆', chip: '레이스 방식', title: '이제 진짜 레이스!', info: true,
-      card: () => `${SVG.modes}<p>홈에서 <b>레이스 시작</b>을 누르면 방식을 골라요. 봇 수·실력, 고스트는 설정에서도 바꿀 수 있어요.</p>
-        <p class="tut-tip">💡 기록을 줄이는 순서: ① 코너 전 바깥으로 → ② 직선에서 브레이크 → ③ 에이펙스 → ④ 에이펙스 뒤 일찍 액셀</p>
-        <p class="tut-tip">🎥 달리는 중 ${K('camView')} 로 시점을 바꿀 수 있어요 (기본 · 가까이 · 멀리 · 보닛 · 운전석).</p>
-        <p class="tut-tip">💨 레이스에서 뒤처지면: 앞차 바로 뒤에 붙으면 슬립스트림으로 빨라져요 · 많이 멀어지면 🧲 견인이 가속을 도와줘요.</p>`,
-      go: '다음',
+      id: 'modes', ic: '🏆', chip: translateText("race_mode_2"), title: translateText("now_the_real_race"), info: true,
+      card: () => `${SVG.modes}<p>${translateText("at_home")} <b>${translateText("start_race_2")}</b>${translateText("press_to_choose_a_method_you")}</p>
+        <p class="tut-tip">${translateText("the_order_of_reducing_the_record")}</p>
+        <p class="tut-tip">${translateText("you_can_change_the_viewpoint_with", { v1: K('camView') })}</p>
+        <p class="tut-tip">${translateText("if_you_fall_behind_in_the")}</p>`,
+      go: translateText("next_2"),
     });
     add({
-      id: 'done', ic: '🎉', chip: '끝', title: '튜토리얼 완료!', info: true, final: true,
+      id: 'done', ic: '🎉', chip: translateText("end"), title: translateText("the_tutorial_is_complete"), info: true, final: true,
       card: () => `<div class="tut-summary">${STEPS.filter((x) => !x.info).map((x) => `<span class="${doneSet.has(x.id) ? 'ok' : 'skip'}">${doneSet.has(x.id) ? '✓' : '–'} ${esc(x.chip)}</span>`).join('')}</div>
-        <p>이제 마음껏 달려 보세요! 처음엔 <b>봇 실력 '쉬움'</b>이 좋아요. 언제든 홈의 <b>튜토리얼</b>로 다시 볼 수 있어요.</p>
-        <button class="gm-btn tut-next-ac" data-goto="academy"><span class="ic">🎓</span><span><b>다음은 드라이빙 아카데미</b><small>브레이크 포인트·트레일 브레이킹·연석·슬립스트림… 레슨 10개로 메달을 모으고 라이선스 C → S를 따요</small></span><i>›</i></button>
-        <div class="tut-choices"><button class="gm-btn" data-goto="time">⏱️ 타임 어택</button><button class="gm-btn" data-goto="free">🧭 자유 연습</button><button class="gm-btn" data-goto="home">🏠 홈으로</button></div>`,
-      go: '봇 레이스 시작',
+        <p>${translateText("run_to_your_heart_s_content")} <b>${translateText("bot_skills_easy")}</b>${translateText("i_like_this_anytime_at_home")} <b>${translateText("tutorial_2")}</b>${translateText("you_can_see_it_again_with")}</p>
+        <button class="gm-btn tut-next-ac" data-goto="academy"><span class="ic">🎓</span><span><b>${translateText("next_up_is_the_driving_academy")}</b><small>${translateText("break_point_trail_breaking_curb_slipstream")}</small></span><i>›</i></button>
+        <div class="tut-choices"><button class="gm-btn" data-goto="time">${translateText("time_attack")}</button><button class="gm-btn" data-goto="free">${translateText("free_practice_2")}</button><button class="gm-btn" data-goto="home">${translateText("home_5")}</button></div>`,
+      go: translateText("start_bot_race"),
       onGo: () => goTo('race'),
     });
   }
@@ -687,28 +688,28 @@ export function startTutorial(game) {
     const keep = new Set(['welcome', 'start', 'gas', 'steer', 'stop', 'line', 'forms', 'accel', 'fly', 'respawn', 'menu', 'modes', 'done']);
     for (let i = STEPS.length - 1; i >= 0; i--) if (!keep.has(STEPS[i].id)) STEPS.splice(i, 1);
     const intro = STEPS.find((x) => x.id === 'welcome');
-    if (intro) intro.card = () => '<p>딱 필요한 것만, <b>약 3~5분</b> 함께 달려 봐요.</p><div class="nq-roadmap"><span>① 불이 꺼지면 출발</span><span>② 핸들은 짧게 톡톡</span><span>③ 빨강은 브레이크</span><span>④ 차가 알아서 변신!</span></div><p class="tut-tip">막히면 건너뛰어도 괜찮아요. 레이스는 시험이 아니에요. 마치면 짧은 변신 연습장에서 쉬운 봇 3대와 첫 레이스!</p>';
+    if (intro) intro.card = () => `<p>${translateText("just_what_you_need")} <b>${translateText("about_3_5_minutes")}</b> ${translateText("let_s_run_together")}</p><div class="nq-roadmap"><span>${translateText("start_when_the_light_is_off")}</span><span>${translateText("the_handle_is_briefly_tapped")}</span><span>${translateText("red_is_the_break")}</span><span>${translateText("the_car_transforms_itself")}</span></div><p class="tut-tip">${translateText("if_you_get_stuck_you_can_2")}</p>`;
     const endStep = STEPS.find((x) => x.id === 'done');
     if (endStep) {
-      endStep.title = '이제 출발할 준비 끝!';
-      endStep.go = '첫 레이스 시작';
-      endStep.card = () => '<div class="nq-finish">🏁<b>다음 목적지: 변신 연습장</b><span>한 바퀴에 배·비행·점프 · 쉬운 봇 3대 · 레이싱 라인 켬</span></div><p>순위보다 <b>코너를 하나씩 완성하는 재미</b>부터! 초록이면 가속, 빨강이면 브레이크. 변신은 자동이에요.</p><div class="tut-choices"><button class="gm-btn" data-goto="academy">🎓 아카데미 둘러보기</button><button class="gm-btn" data-goto="home">홈으로</button></div>';
+      endStep.title = translateText("now_ready_to_start");
+      endStep.go = translateText("the_first_race_begins");
+      endStep.card = () => `<div class="nq-finish">🏁<b>${translateText("next_destination_transformation_practice")}</b><span>${translateText("ship_flight_jump_in_one_wheel")}</span></div><p>${translateText("rather_than_ranking")} <b>${translateText("fun_to_complete_corners_one_by")}</b>${translateText("from_accelerate_if_green_break_if")}</p><div class="tut-choices"><button class="gm-btn" data-goto="academy">${translateText("take_a_tour_of_the_academy")}</button><button class="gm-btn" data-goto="home">${translateText("home_4")}</button></div>`;
     }
   }
 
   /** 코너 요령 4칸 (바깥 → 브레이크 → 꺾기·에이펙스 → 가속) */
   function steps4(c) {
-    const out = c.side > 0 ? '왼쪽' : '오른쪽', turn = c.side > 0 ? 'right' : 'left';
-    return `<div class="td-steps4"><div><span>①</span>코너 전<br>바깥(${out})으로</div><div><span>②</span>직선에서<br>${kbdTd('brake')} 꾹</div><div><span>③</span>${kbdTd(turn)} 꺾어<br>안쪽 에이펙스</div><div><span>④</span>지나면<br>${kbdTd('throttle')} 꾹</div></div>`;
+    const out = c.side > 0 ? translateText("left") : translateText("right_side"), turn = c.side > 0 ? 'right' : 'left';
+    return `<div class="td-steps4"><div><span>①</span>${translateText("before_the_corner")}<br>${translateText("outside_4", { v0: out })}</div><div><span>②</span>${translateText("in_a_straight_line")}<br>${translateText("hold_on_to_4", { v1: kbdTd('brake') })}</div><div><span>③</span>${translateText("turn_off_the", { v2: kbdTd(turn) })}<br>${translateText("inner_apex")}</div><div><span>④</span>${translateText("after_2")}<br>${translateText("hold_on_to_5", { v3: kbdTd('throttle') })}</div></div>`;
   }
 
   function exitReason(c) {
     const k = car.cfg.corner || {};
-    if (c.noBrake === false) return '에이펙스 뒤에 브레이크를 밟았어요';
-    if (c.thrAvg != null && c.thrAvg < (k.exitThrottle ?? 0.75)) return '탈출에서 액셀을 더 일찍, 꾹 밟아요';
-    if (c.latErr != null && c.latErr > (k.exitTol ?? 2.5)) return '바깥쪽까지 넓게 나가요 (라인을 따라)';
-    if (c.ratio != null && c.ratio < (k.exitSpeedRatio ?? 0.8)) return '너무 느려요. 브레이크 키를 더 일찍 떼요';
-    return '잔디에 닿았어요';
+    if (c.noBrake === false) return translateText("i_hit_the_brakes_behind_the");
+    if (c.thrAvg != null && c.thrAvg < (k.exitThrottle ?? 0.75)) return translateText("from_the_escape_i_press_the");
+    if (c.latErr != null && c.latErr > (k.exitTol ?? 2.5)) return translateText("go_out_wide_to_the_outside");
+    if (c.ratio != null && c.ratio < (k.exitSpeedRatio ?? 0.8)) return translateText("it_s_so_slow_release_the");
+    return translateText("i_touched_the_grass");
   }
 
   // ------------------------------------------------------------------ 진행
@@ -781,10 +782,10 @@ export function startTutorial(game) {
       $('.tut-card .tut-body').innerHTML = s.card ? s.card() : `<p>${s.task ? s.task() : ''}</p>`;
     }
     $('.tut-card .tut-btns').style.display = '';
-    $('.tut-card [data-t="go"]').innerHTML = `${esc(s.go || (s.info ? '다음' : '시작'))}${onTouch() ? '' : pad.usingPad() ? ' <kbd>A</kbd>' : ' <kbd>Enter</kbd>'}`;
+    $('.tut-card [data-t="go"]').innerHTML = `${esc(s.go || (s.info ? translateText("next_2") : translateText("start_3")))}${onTouch() ? '' : pad.usingPad() ? ' <kbd>A</kbd>' : ' <kbd>Enter</kbd>'}`;
     $('.tut-card [data-t="prev"]').style.visibility = cur > 0 ? '' : 'hidden';
     $('.tut-card [data-t="skip"]').style.display = s.final ? 'none' : '';
-    $('.tut-card [data-t="skip"]').textContent = s.info ? '튜토리얼 끝내기' : s.kind === 'demo' ? '시범 건너뛰기' : '이 미션 건너뛰기';
+    $('.tut-card [data-t="skip"]').textContent = s.info ? translateText("finishing_the_tutorial") : s.kind === 'demo' ? translateText("skip_the_demonstration") : translateText("skip_this_mission");
     openCard($('.tut-card [data-t="go"]'));
   }
   function openCard(focusEl) {
@@ -824,16 +825,16 @@ export function startTutorial(game) {
       try {
         s.setup && s.setup(st);
       } catch (e) {
-        console.warn('튜토리얼 준비 실패', e);
+        console.warn(translateText("tutorial_preparation_failed"), e);
       }
     }
     renderPanel();
-    if (again && lastReason) setHint(`다시! 지난번: ${lastReason}${s.hint ? ' · ' : ''}${s.hint ? s.hint(fails) : ''}`, false, true);
+    if (again && lastReason) setHint(translateText("again_last_time", { v0: lastReason, v1: s.hint ? ' · ' : '', v2: s.hint ? s.hint(fails) : '' }), false, true);
     panel.classList.add('on');
     coach.buttons('');
     if (s.keys) {
       coach.show('follow');
-      coach.badge(s.kind === 'drill' ? `🏎️ 따라 하기 · ${cname(s.corner)}${slowOn(s) ? ' · 🐢 천천히' : ''}` : '');
+      coach.badge(s.kind === 'drill' ? translateText("follow_up", { v0: cname(s.corner), v1: slowOn(s) ? ` ${translateText("slow_motion_2")}` : '' }) : '');
       coach.caption('', '');
       coach.clearStrip();
       coach.slow(1);
@@ -849,7 +850,7 @@ export function startTutorial(game) {
     demo = createDemo(game, P, coach, () => placeRolling(P.i0, 0.95));
     demo.start();
     // 시범 조작 (2026-11-15, 아카데미와 같은 엔진): ⏸ 멈춤/▶ 계속(Space·P) · ↺ 처음부터(R) · 🐢 천천히/보통
-    coach.buttons(`${demoButtonsHtml(keybinds.main('respawn'))}<button class="gm-btn small" data-t="demoSkip">${returnTo != null ? '돌아가기 ›' : '건너뛰기 ›'}</button>`);
+    coach.buttons(`${demoButtonsHtml(keybinds.main('respawn'))}<button class="gm-btn small" data-t="demoSkip">${returnTo != null ? translateText("back_4") : translateText("skip_3")}</button>`);
   }
   function demoDone(skipped) {
     const sum = !skipped && demo && demo.summaryHtml ? demo.summaryHtml() : '';
@@ -866,8 +867,8 @@ export function startTutorial(game) {
     if (skipped) return next();
     phase = 'success';
     waitT = 1.4;
-    burst.querySelector('.tx').textContent = s.after || '시범 끝!';
-    burst.querySelector('.sub').textContent = '이번엔 직접 해 봐요';
+    burst.querySelector('.tx').textContent = s.after || translateText("demo_complete");
+    burst.querySelector('.sub').textContent = translateText("try_it_yourself_this_time");
     burst.classList.remove('on');
     void burst.offsetWidth;
     burst.classList.add('on');
@@ -875,13 +876,13 @@ export function startTutorial(game) {
   }
   /** 요점 카드: 방금 시범의 자막들을 순서대로 → [다시 보기] / [따라 하기 ›] (2026-11-15) */
   function showDemoSummary(s, sum) {
-    cardFrame(s, `${cur + 1} / ${STEPS.length} · 시범 요점`);
+    cardFrame(s, translateText("pilot_points", { v0: cur + 1, v1: STEPS.length }));
     phase = 'report'; // 성적표처럼: Enter = 따라 하기, ↺ = 다시 보기
     $('.tut-card').classList.remove('tdr');
     $('.tut-card').classList.add('td-sumcard');
-    $('.tut-card h2').textContent = '시범 요점';
-    $('.tut-card .tut-body').innerHTML = `<p class="td-sum-lead">방금 시범에서 본 순서예요. 이대로 따라 해 봐요!</p>${sum}
-      <div class="tdr-btns"><button class="gm-btn" data-t="demoAgain">↺ 다시 보기</button><span class="sp"></span><button class="gm-btn primary" data-t="sumNext">${returnTo != null ? '돌아가기 ›' : '따라 하기 ›'}${onTouch() ? '' : ' <kbd>Enter</kbd>'}</button></div>`;
+    $('.tut-card h2').textContent = translateText("the_pilot_point");
+    $('.tut-card .tut-body').innerHTML = `<p class="td-sum-lead">${translateText("this_is_the_order_i_just")}</p>${sum}
+      <div class="tdr-btns"><button class="gm-btn" data-t="demoAgain">${translateText("replay")}</button><span class="sp"></span><button class="gm-btn primary" data-t="sumNext">${returnTo != null ? translateText("back_4") : translateText("follow_2")}${onTouch() ? '' : ' <kbd>Enter</kbd>'}</button></div>`;
     $('.tut-card .tut-btns').style.display = 'none';
     chime(true);
     openCard($('.tut-card [data-t="sumNext"]'));
@@ -903,25 +904,25 @@ export function startTutorial(game) {
     else fails++;
     lastReason = '';
     const P = st.P;
-    cardFrame(s, `${cur + 1} / ${STEPS.length} · 성적표`);
+    cardFrame(s, translateText("transcript", { v0: cur + 1, v1: STEPS.length }));
     phase = 'report';
     const stars = res.rows.filter((r) => r.ok === 'ok').length;
-    $('.tut-card h2').textContent = res.respawn ? '길을 벗어났어요' : stars === 4 ? '완벽해요! 진짜 레이서!' : res.pass ? '잘했어요!' : stars >= 2 ? '거의 다 왔어요!' : '괜찮아요, 한 번 더!';
+    $('.tut-card h2').textContent = res.respawn ? translateText("you_left_the_track") : stars === 4 ? translateText("perfect_a_real_racer") : res.pass ? translateText("well_done") : stars >= 2 ? translateText("almost_everything_is_here") : translateText("okay_one_more_time");
     const worst = res.rows.find((r) => r.ok === 'bad') || res.rows.find((r) => r.ok === 'meh');
-    const tip = res.respawn ? '브레이크를 더 일찍, 세게 밟아 보세요' : worst ? `다음엔 이것만: ${worst.text}` : '이 느낌 그대로 레이스에서도!';
+    const tip = res.respawn ? translateText("try_breaking_the_brakes_earlier") : worst ? translateText("next_time_only_this", { v0: worst.text }) : translateText("just_like_this_feeling_even_in");
     const slow = slowOn(s);
     $('.tut-card .tut-body').innerHTML = `
       <div class="tdr-stars">${[0, 1, 2, 3].map((j) => `<i class="${j < stars ? 'on' : ''}" style="animation-delay:${0.15 * j}s">★</i>`).join('')}</div>
       <div class="tdr-rows">${res.rows.map((r) => `<div class="tdr-row ${r.ok}"><span class="ic">${r.ok === 'ok' ? '✓' : r.ok === 'meh' ? '△' : '✗'}</span><b>${esc(r.title)}</b><span>${r.text}</span></div>`).join('')}</div>
-      <div class="tdr-tip">💡 ${tip}${res.slow ? ' · 🐢 천천히로 달렸어요' : ''}</div>
+      <div class="tdr-tip">💡 ${tip}${res.slow ? ` ${translateText("i_ran_slowly_2")}` : ''}</div>
       <div class="tdr-btns">
-        <button class="gm-btn ${res.pass ? '' : 'primary'}" data-t="again">↺ 다시 해 보기</button>
-        <button class="gm-btn" data-t="demo">▶ 시범 다시 보기</button>
-        <button class="gm-btn" data-t="slowTog">${slow ? '🏁 진짜 속도로' : '🐢 천천히 해 보기'}</button>
+        <button class="gm-btn ${res.pass ? '' : 'primary'}" data-t="again">${translateText("try_again_2")}</button>
+        <button class="gm-btn" data-t="demo">${translateText("demonstration_replay")}</button>
+        <button class="gm-btn" data-t="slowTog">${slow ? translateText("at_real_speed") : translateText("try_it_slowly")}</button>
         <span class="sp"></span>
-        <button class="gm-btn ${res.pass ? 'primary' : ''}" data-t="next">다음 ›</button>
+        <button class="gm-btn ${res.pass ? 'primary' : ''}" data-t="next">${translateText("next_5")}</button>
       </div>
-      ${!res.pass && fails >= 2 ? '<p class="tut-tip">어려우면 <b>다음 ›</b>으로 넘어가도 괜찮아요. 레이스에서 연습하면 늘어요!</p>' : ''}`;
+      ${!res.pass && fails >= 2 ? `<p class="tut-tip">${translateText("if_it_s_difficult")} <b>${translateText("next_5")}</b>${translateText("it_s_okay_to_move_on")}</p>` : ''}`;
     $('.tut-card .tut-btns').style.display = 'none';
     $('.tut-card').classList.add('tdr');
     void P;
@@ -935,7 +936,7 @@ export function startTutorial(game) {
     const tl = document.getElementById('topLeft');
     const r = tl && tl.getBoundingClientRect();
     if (r && r.height && innerWidth > 720) panel.style.top = `${Math.round(Math.min(innerHeight * 0.45, r.bottom + 14))}px`;
-    $('.tut-panel .tut-chip').textContent = `미션 ${cur + 1}/${STEPS.length}`;
+    $('.tut-panel .tut-chip').textContent = translateText("mission", { v0: cur + 1, v1: STEPS.length });
     $('.tut-panel .tut-pt').textContent = `${s.ic} ${s.chip}`;
     $('.tut-panel .tut-pb').innerHTML = s.task ? s.task() : '';
     $('.tut-panel [data-t="retry"] .k').innerHTML = K('restart');
@@ -944,10 +945,10 @@ export function startTutorial(game) {
     $('.tut-panel [data-t="demo"]').style.display = s.kind === 'drill' ? '' : 'none';
     const sb = $('.tut-panel [data-t="slow"]');
     sb.style.display = s.slowable ? '' : 'none';
-    sb.textContent = slowOn(s) ? '🐢 천천히 켬' : '🐢 천천히';
+    sb.textContent = slowOn(s) ? translateText("slow_motion_on") : translateText("slow_motion");
     sb.classList.toggle('primary', slowOn(s));
     renderGoals();
-    setHint(s.hard && fails >= 2 ? '어려우면 건너뛰기를 눌러도 괜찮아요' : '');
+    setHint(s.hard && fails >= 2 ? translateText("if_it_s_difficult_it_s") : '');
   }
   function renderGoals() {
     const s = STEPS[cur];
@@ -978,8 +979,8 @@ export function startTutorial(game) {
     setTS(1);
     coach.cue(null);
     renderGoals();
-    burst.querySelector('.tx').textContent = (st && st.after) || s.after || '성공!';
-    burst.querySelector('.sub').textContent = '잘했어요!';
+    burst.querySelector('.tx').textContent = (st && st.after) || s.after || translateText("success");
+    burst.querySelector('.sub').textContent = translateText("well_done");
     burst.classList.remove('on');
     void burst.offsetWidth;
     burst.classList.add('on');
@@ -993,8 +994,8 @@ export function startTutorial(game) {
     setTS(1);
     const s = STEPS[cur];
     const extra = s.hint && fails >= 1 ? ` <br>💡 ${s.hint(fails)}` : '';
-    const skipTip = fails >= 3 ? ' · 어려우면 건너뛰기를 눌러도 괜찮아요' : '';
-    setHint(`✗ ${esc(reason)}${skipTip}${extra}<br><small>잠깐 뒤 그 자리로 돌아가요…</small>`, true, true);
+    const skipTip = fails >= 3 ? ` ${translateText("if_you_re_having_trouble_it")}` : '';
+    setHint(`✗ ${esc(reason)}${skipTip}${extra}<br><small>${translateText("let_s_go_back_to_that")}</small>`, true, true);
     chime(false);
   }
 
@@ -1081,7 +1082,7 @@ export function startTutorial(game) {
       try {
         r = demo ? demo.update(dt) : 'done';
       } catch (e) {
-        console.warn('시범 주행 오류', e);
+        console.warn(translateText("trial_driving_error"), e);
         r = 'done';
       }
       seen.length = 0;
@@ -1110,16 +1111,16 @@ export function startTutorial(game) {
         const dd = d < track.length / 2 ? d : 0;
         if (st._far == null || dd > st._far + 5) (st._far = dd), (st._stuck = 0);
         else st._stuck = (st._stuck || 0) + dt;
-        if (st._stuck > 6) r = 'fail:멈췄어요. 그 자리에서 다시 해요';
+        if (st._stuck > 6) r = translateText("fail_i_stopped_i_ll_do");
       }
       // 도로 밖에 오래 있으면 자동으로 연습 자리로 (복귀 미션은 빼고)
       if (!st.noOffFail && car.offK > 0.85 && car.grounded && car.mode !== 'boat' && car.mode !== 'fly' && !car.flying) st._off = (st._off || 0) + dt;
       else st._off = Math.max(0, (st._off || 0) - dt * 2);
-      if (!r && st._off > 3) r = 'fail:도로 밖에 오래 있었어요. 연습 자리로 돌아가요';
+      if (!r && st._off > 3) r = translateText("fail_i_ve_been_on_the");
       try {
         if (!r) r = s.kind === 'drill' ? drillUpdate(dt, s) : s.update(dt, st);
       } catch (e) {
-        console.warn('튜토리얼 판정 오류', e);
+        console.warn(translateText("tutorial_judgment_error"), e);
       }
       // 따라 하기에서 도로 밖·멈춤으로 끝나면 그냥 다시 하지 않고 성적표로 (무엇이 문제였는지 알려 줌)
       if (s.kind === 'drill' && drill && r && r.startsWith('fail:')) {
@@ -1242,7 +1243,7 @@ export function startTutorial(game) {
     }
     if (acts.includes('map')) {
       e.stopImmediatePropagation();
-      setHint('튜토리얼 중에는 맵을 바꿀 수 없어요');
+      setHint(translateText("you_can_t_change_the_map_2"));
       return;
     }
     if (acts.includes('respawn') && st) st.keyed = true;
@@ -1252,7 +1253,7 @@ export function startTutorial(game) {
   pad.setActionFilter((id) => {
     if (ended || phase === 'card' || phase === 'report') return true;
     if (id === 'restart') return retry(), false;
-    if (id === 'map') return setHint('튜토리얼 중에는 맵을 바꿀 수 없어요'), false;
+    if (id === 'map') return setHint(translateText("you_can_t_change_the_map_2")), false;
     if (phase === 'demo' && demo && id === 'climb') return uiSound('select'), demo.toggle(), false; // 패드 A = 멈춤/계속
     if (phase === 'demo' && demo && id === 'respawn') return retry(), false; // 패드 Y = 처음부터
     if (phase === 'demo' && demo && id === 'booster') return uiSound('move'), (demo.speed = demo.speed === 'slow' ? 'normal' : 'slow'), false; // 패드 X = 천천히/보통
@@ -1307,7 +1308,7 @@ export function startTutorial(game) {
       else {
         if (drill) drill.R.slow = drill.R.slow || slowPref[s.id];
         renderPanel();
-        if (s.kind === 'drill') coach.badge(`🏎️ 따라 하기 · ${cname(s.corner)}${slowOn(s) ? ' · 🐢 천천히' : ''}`);
+        if (s.kind === 'drill') coach.badge(translateText("follow_up", { v0: cname(s.corner), v1: slowOn(s) ? ` ${translateText("slow_motion_2")}` : '' }));
       }
     }
   });

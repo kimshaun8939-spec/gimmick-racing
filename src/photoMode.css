@@ -1,0 +1,125 @@
+body.photo-active > :is(.hud, #menuBtn, #touchCtl, #itemHud, #fps, #speedFx, #draftLines, #slingFlash,
+  .racing-line-notice, #flyGauge, .nr-hints, .tut-panel, #pauseMenu, #results, .pad-toast, .rw-hud) {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+body.photo-active :is(#pauseMenu, #results) { display: none !important; }
+#photoMode {
+  --gm-text: var(--rc-text, #f8f7fa);
+  --gm-dim: var(--rc-muted, #aeb1bf);
+  --gm-line: var(--rc-line, #3b3c47);
+  --gm-accent: var(--rc-red, #ff4e59);
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  color: var(--gm-text);
+  font-size: 14px;
+  pointer-events: none;
+}
+#photoMode [hidden] { display: none !important; }
+#photoMode .ph-view { position: absolute; inset: 0; touch-action: none; cursor: grab; pointer-events: auto; }
+#photoMode .ph-view:active { cursor: grabbing; }
+#photoMode .ph-hud { position: absolute; inset: 0; width: 100%; height: 100%; }
+#photoMode .ph-panel {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  width: min(340px, calc(100% - 32px));
+  max-height: calc(100% - 72px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  background: rgba(17, 18, 24, .94);
+  border: 1px solid var(--gm-line);
+  border-top: 2px solid var(--gm-accent);
+  border-radius: var(--rc-radius, 3px);
+  box-shadow: 0 8px 24px #0006;
+  pointer-events: auto;
+}
+#photoMode header, #photoMode footer, #photoMode .ph-tabs, #photoMode .ph-modes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#photoMode header, #photoMode .ph-tabs, #photoMode footer { padding: 10px 12px; }
+#photoMode header { justify-content: space-between; }
+#photoMode h2 { margin: 0; font: 400 22px var(--rc-display, "Pretendard", sans-serif); }
+#photoMode .ph-tabs { padding-top: 0; border-bottom: 1px solid var(--gm-line); }
+#photoMode .ph-tabs button, #photoMode .ph-modes button { flex: 1; }
+#photoMode .ph-settings { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 10px 12px; }
+#photoMode .ph-settings label { min-height: 36px; display: flex; align-items: center; gap: 8px; }
+#photoMode .ph-settings .ph-slider {
+  display: grid;
+  grid-template-columns: minmax(92px, 1fr) 42px minmax(80px, 1.2fr);
+}
+#photoMode output { color: var(--gm-dim); text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; }
+#photoMode input { min-width: 0; accent-color: var(--gm-accent); touch-action: pan-y; }
+#photoMode select { margin-left: auto; font: inherit; padding: 5px; color: inherit; background: #232630; border: 1px solid var(--gm-line); }
+#photoMode .ph-modes { margin-bottom: 5px; }
+#photoMode footer { justify-content: flex-end; border-top: 1px solid var(--gm-line); }
+#photoMode .gm-btn { border-radius: var(--rc-radius, 3px); min-height: 33px; padding: 5px 9px; background: #232630; color: var(--gm-text); box-shadow: none; }
+#photoMode .gm-btn:is(:hover, :focus-visible), #photoMode :is(input, select):focus-visible { outline: 2px solid #ff929a; outline-offset: 1px; }
+#photoMode .gm-btn:is(.primary, [aria-pressed="true"], :focus[aria-pressed="true"]) {
+  background: var(--gm-accent);
+  border-color: var(--gm-accent);
+  color: #15090c;
+}
+#photoMode .ph-status, #photoMode .ph-depth { margin: 0; padding: 0 12px 8px; color: var(--gm-dim); font-size: 12px; }
+#photoMode .ph-depth { padding: 5px 0; }
+#photoMode .ph-shortcuts {
+  position: absolute;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: max(12px, env(safe-area-inset-left));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100vw - 24px);
+}
+#photoMode .ph-shortcuts button { pointer-events: auto; }
+#photoMode .ph-shortcuts span { background: #101116e8; border: 1px solid #fff3; padding: 7px; font-size: 12px; }
+#photoMode .ph-touch { display: none; }
+@media (pointer: coarse) {
+  #photoMode .ph-touch { display: inline; }
+  #photoMode .ph-mouse { display: none; }
+}
+@media (max-height: 450px) {
+  #photoMode .ph-panel { top: 8px; right: 8px; width: min(305px, 47vw); max-height: calc(100% - 16px); }
+  #photoMode .ph-settings .ph-slider { grid-template-columns: minmax(70px, 1fr) 36px minmax(45px, 1fr); font-size: 12px; }
+  #photoMode header, #photoMode footer, #photoMode .ph-tabs, #photoMode .ph-settings { padding: 6px 8px; }
+  #photoMode .ph-shortcuts { bottom: 8px; left: 8px; width: calc(53vw - 22px); }
+}
+@media (max-width: 500px) and (orientation: portrait) {
+  #photoMode .ph-panel { top: auto; bottom: 55px; max-height: 55%; }
+}
+
+#results.rp #rpBar {
+  --gm-accent: var(--rc-red, #ff4e59);
+  background: rgba(17, 18, 24, .94);
+  border: 1px solid var(--rc-line, #3b3c47);
+  border-top: 2px solid var(--gm-accent);
+  border-radius: var(--rc-radius, 3px);
+  color: var(--rc-text, #f8f7fa);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(920px, calc(100vw - 32px));
+}
+#rpBar .rp-shot { color: var(--rc-muted, #aeb1bf); font-size: 12px; }
+#rpBar .rp-car, #rpBar .rp-shot { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#rpBar .rp-time { white-space: nowrap; }
+#rpBar .rp-timeline { position: relative; display: grid; order: -1; }
+#rpBar .rp-top { order: -2; }
+#rpBar .rp-timeline .rp-seek { height: 34px; margin: 0; background: transparent; accent-color: var(--gm-accent); touch-action: none; }
+#rpBar .rp-dots { position: absolute; inset: 0 8px auto; height: 8px; pointer-events: none; }
+#rpBar .rp-dot { position: absolute; transform: translateX(-50%); width: 6px; height: 6px; border-radius: 50%; background: #ffb276; }
+#rpBar .rp-clip { color: #ffb276; font-size: 12px; }
+#rpBar .rp-btns .gm-btn { min-height: 36px; padding: 5px 8px; font-size: 12px; }
+#rpBar .rp-btns [data-rp="speed"] { margin-left: 0; }
+#rpBar .rp-btns [aria-pressed="true"] { border-color: var(--gm-accent); color: #ffb2b8; }
+@media (max-height: 450px), (max-width: 740px) {
+  #rpBar .rp-btns .gm-btn { min-height: 36px; padding: 5px 7px; margin-left: 0; font-size: 12px; }
+  #rpBar .rp-btns { gap: 4px; }
+}
+
+#rpBar [hidden] { display: none !important; }

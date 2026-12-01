@@ -1,3 +1,4 @@
+import { t as translateText } from './i18n.js';
 // 튜토리얼 2 (2026-11-12): "시범 주행" + "따라 하기"
 //
 //   시범 주행: 자동 운전(레이싱 라인을 따라가는 운전사)이 플레이어 차로 코너 하나를 달리고,
@@ -8,7 +9,7 @@
 //   슬로 모션 = main.js의 game.timeScale (물리 시간만 늦춤, race.time은 물리 스텝마다 더하므로 기록 계산 그대로. 튜토리얼은 기록을 안 남김)
 import { keybinds, codeLabel } from './keybinds.js';
 import { pad } from './gamepad.js';
-import { touchWanted } from './touch.js';
+import { touchWanted, touchSteeringCue } from './touch.js';
 import { smartProfile, needOf, coachSpeed } from './brakeNeed.js';
 import { steerLatCap } from './car.js'; // steergrip: 핸들 한계 = 차 물리와 같은 식
 
@@ -17,14 +18,15 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const kmh = (v) => Math.round(Math.abs(v) * 3.6);
 
 // ------------------------------------------------------------------ 키 이름 (키보드 / 패드 / 터치)
-const TOUCH_CAP = { throttle: ['▲', '가속 버튼'], brake: ['▼', '브레이크 버튼'], left: ['◀', '왼쪽 끌기'], right: ['▶', '오른쪽 끌기'] };
-const NAME = { throttle: '가속', brake: '브레이크', left: '왼쪽', right: '오른쪽' };
+const TOUCH_CAP = { throttle: ['▲', translateText("acceleration_button")], brake: ['▼', translateText("brake_button")] };
+const NAME = { throttle: translateText("acceleration"), brake: translateText("brake"), left: translateText("left"), right: translateText("right_side") };
 const onTouch = () => !pad.usingPad() && touchWanted();
 /** 키 글자: { main, alt, name } */
 export function keyCap(id) {
+  if (onTouch() && (id === 'left' || id === 'right')) return { main: touchSteeringCue(id), alt: '', name: NAME[id] };
   if (onTouch() && TOUCH_CAP[id]) return { main: TOUCH_CAP[id][0], alt: '', name: TOUCH_CAP[id][1] };
   if (pad.usingPad()) {
-    if (id === 'left' || id === 'right') return { main: id === 'left' ? 'L◀' : 'L▶', alt: '', name: `스틱 ${NAME[id]}` };
+    if (id === 'left' || id === 'right') return { main: id === 'left' ? 'L◀' : 'L▶', alt: '', name: translateText("stick", { v0: NAME[id] }) };
     if (pad.get(id) != null) return { main: pad.label(id), alt: '', name: NAME[id] };
   }
   const ks = keybinds.keys(id);
@@ -128,8 +130,8 @@ export function cornerPlan(game, c, before = 330) {
     c, i0, dB, dA, dX, vB, vMin: c.vMin, hw, side: c.side, N, ds,
     turnKey: c.side > 0 ? 'right' : 'left',
     outKey: c.side > 0 ? 'left' : 'right',
-    outName: c.side > 0 ? '왼쪽' : '오른쪽',
-    inName: c.side > 0 ? '오른쪽' : '왼쪽',
+    outName: c.side > 0 ? translateText("left") : translateText("right_side"),
+    inName: c.side > 0 ? translateText("right_side") : translateText("left"),
     end: dX + 35,
     outLine: L.offset[c.brakeI] * c.side, // 브레이크 지점에서 레이싱 라인의 옆 위치 (+ = 안쪽)
     /** 지금 차가 시작점에서 몇 m (뒤쪽이면 음수) */
@@ -150,21 +152,21 @@ export function cornerPlan(game, c, before = 330) {
     const dl = P.dist(P.need.liftAt);
     if (dl > dB - 260 && dl < dA - 20) aB = Math.min(dl, dA - 30);
   }
-  const brakeChip = P.brakeKind === 'brake' ? '브레이크' : P.brakeKind === 'lift' ? `${keybinds.label('throttle')} 떼기` : '그대로';
+  const brakeChip = P.brakeKind === 'brake' ? translateText("brake") : P.brakeKind === 'lift' ? translateText("remove", { v0: keybinds.label('throttle') }) : translateText("like_that");
   // 순간들: [시작 m, 끝 m) · 큰 글자. 시범은 진짜 속도(1배)로 달리고,
   // 놓치면 안 되는 순간(브레이크 시작·에이펙스→가속)에만 실제 시간 약 1.4초 짧게 느려짐 (pulse)
   // (사용자 요청 2026-11-12 "전부 슬로 말고 놓치면 안 되는 부분만", 예전엔 진입 110 m 전부터 탈출까지 0.18~0.6배)
   P.moments = [
-    { id: 'straight', a: -1e9, b: Math.min(dB - 110, aB - 40), ts: 1, chip: '직선' },
-    { id: 'approach', a: dB - 110, b: aB, ts: 1, chip: '직선' },
+    { id: 'straight', a: -1e9, b: Math.min(dB - 110, aB - 40), ts: 1, chip: translateText("beeline") },
+    { id: 'approach', a: dB - 110, b: aB, ts: 1, chip: translateText("beeline") },
     { id: 'brake', a: aB, b: Math.max(bEnd, aB + 8), ts: 1, pulse: { ts: 0.3, sec: 1.4, freeze: 0.1, freezeSec: 0.45 }, chip: brakeChip },
-    { id: 'turn', a: Math.max(bEnd, aB + 8), b: dA - 10, ts: 1, chip: '핸들' },
-    { id: 'apex', a: dA - 10, b: dA + 6, ts: 1, pulse: { ts: 0.3, sec: 1.4 }, chip: '에이펙스' },
-    { id: 'gas', a: dA + 6, b: gEnd, ts: 1, chip: '가속' },
-    { id: 'out', a: gEnd, b: 1e9, ts: 1, chip: '탈출' },
+    { id: 'turn', a: Math.max(bEnd, aB + 8), b: dA - 10, ts: 1, chip: translateText("handle") },
+    { id: 'apex', a: dA - 10, b: dA + 6, ts: 1, pulse: { ts: 0.3, sec: 1.4 }, chip: translateText("apex") },
+    { id: 'gas', a: dA + 6, b: gEnd, ts: 1, chip: translateText("acceleration") },
+    { id: 'out', a: gEnd, b: 1e9, ts: 1, chip: translateText("escape") },
   ];
   P.momentAt = (m) => P.moments.find((x) => m >= x.a && m < x.b) || P.moments[0];
-  if (P.brakeKind !== 'brake') P.strip = { ids: ['straight', 'brake', 'turn', 'apex', 'gas', 'out'], names: { straight: '직선', brake: brakeChip, turn: '핸들', apex: '에이펙스', gas: '가속', out: '탈출' } };
+  if (P.brakeKind !== 'brake') P.strip = { ids: ['straight', 'brake', 'turn', 'apex', 'gas', 'out'], names: { straight: translateText("beeline"), brake: brakeChip, turn: translateText("handle"), apex: translateText("apex"), gas: translateText("acceleration"), out: translateText("escape") } };
   return P;
 }
 
@@ -182,43 +184,43 @@ export function momentText(P, id, coach = false) {
     const lift = kind === 'lift';
     if (coach)
       return {
-        straight: [`${T} 꾹 · 바깥(${P.outName})으로`, ''],
-        approach: lift ? ['곧 코너…', '브레이크는 필요 없어요'] : ['곧 코너…', '그대로 밟고 가요'],
-        brake: lift ? [`${T} 잠깐 떼기(톡)`, `${B}는 안 밟아요`] : ['그대로 꾹!', `${B} 없이`],
-        turn: [`${S} 꺾기`, lift ? `${T} 잠깐 떼기(톡)` : ''],
-        apex: ['안쪽에 붙기', `${P.inName} 연석`],
-        gas: [`${T} 꾹!`, '핸들을 풀면서'],
-        out: ['바깥으로 넓게', ''],
+        straight: [translateText("hook_outward", { v0: T, v1: P.outName }), ''],
+        approach: lift ? [translateText("corner_soon"), translateText("no_brake_required")] : [translateText("corner_soon"), translateText("just_step_on_it")],
+        brake: lift ? [translateText("take_off_for_a_moment_tok", { v0: T }), translateText("i_don_t_step_on", { v0: B })] : [translateText("hold_on_as_it_is"), translateText("without", { v0: B })],
+        turn: [translateText("breaking", { v0: S }), lift ? translateText("take_off_for_a_moment_tok", { v0: T }) : ''],
+        apex: [translateText("attaching_inside"), translateText("curb_2", { v0: P.inName })],
+        gas: [translateText("hold_on_to_2", { v0: T }), translateText("while_loosening_the_handle")],
+        out: [translateText("wide_outside"), ''],
       }[id];
     return {
-      straight: [`직선에서는 ${T} 끝까지 꾹!`, `코너 <b>바깥쪽(${P.outName})</b>에 붙어서 달려요 ${O}`],
-      approach: lift ? ['곧 코너!', `이 코너는 <b>브레이크 없이</b> ${T}만 잠깐 떼면 돼요(톡)`] : ['곧 코너!', `이 코너는 <b>브레이크 없이 그대로</b> 지나가요`],
-      brake: lift ? [`${T} 잠깐 떼기(톡) — 브레이크 없이`, '브레이크를 밟으면 오히려 느려져요'] : ['브레이크 없이 그대로!', `이 차는 ${T}를 밟은 채로 돌 수 있어요`],
-      turn: [`핸들 꺾기 ${S}`, `${P.inName}으로 부드럽게`],
-      apex: ['에이펙스 — 안쪽에 붙기', `${P.inName} 연석(빨강·흰 줄)을 스쳐요`],
-      gas: [`에이펙스를 지나면 가속 ${T}`, '핸들을 풀면서 끝까지 꾹'],
-      out: ['바깥으로 넓게!', '탈출이 빠르면 다음 직선 전체가 빨라져요'],
+      straight: [translateText("in_a_straight_line_hold_on", { v0: T }), `${translateText("corner")} <b>${translateText("outside_5", { v0: P.outName })}</b>${translateText("i_m_running_on_to", { v1: O })}`],
+      approach: lift ? [translateText("corner_soon_2"), `${translateText("this_corner_is")} <b>${translateText("without_brake")}</b> ${translateText("you_just_need_to_take_off", { v0: T })}`] : [translateText("corner_soon_2"), `${translateText("this_corner_is")} <b>${translateText("as_it_is_without_break")}</b> ${translateText("i_m_passing_by")}`],
+      brake: lift ? [translateText("take_off_for_a_moment_tock", { v0: T }), translateText("if_you_hit_the_brakes_it")] : [translateText("as_it_is_without_break_2"), translateText("this_car_can_be_turned_while", { v0: T })],
+      turn: [translateText("breaking_the_handle", { v0: S }), translateText("gently_with", { v0: P.inName })],
+      apex: [translateText("apex_sticking_inside"), translateText("swipe_the_curb_red_white_string", { v0: P.inName })],
+      gas: [translateText("accelerate_after_passing_apex", { v0: T }), translateText("hold_the_handle_until_the_end")],
+      out: [translateText("wide_outside_2"), translateText("if_the_escape_is_fast_the_2")],
     }[id];
   }
   if (coach) {
     return {
-      straight: [`${T} 꾹 · 바깥(${P.outName})으로`, ''],
-      approach: ['곧 브레이크…', '라인이 빨개지면'],
-      brake: [`지금 ${B}!`, '곧게, 세게'],
-      turn: [`${S} 꺾기`, `${B}는 서서히 떼요`],
-      apex: ['안쪽에 붙기', `${P.inName} 연석`],
-      gas: [`${T} 꾹!`, '핸들을 풀면서'],
-      out: ['바깥으로 넓게', ''],
+      straight: [translateText("hook_outward", { v0: T, v1: P.outName }), ''],
+      approach: [translateText("break_soon"), translateText("if_the_line_turns_red")],
+      brake: [translateText("now_2", { v0: B }), translateText("straight_hard")],
+      turn: [translateText("breaking", { v0: S }), translateText("the_slowly_releases", { v0: B })],
+      apex: [translateText("attaching_inside"), translateText("curb_2", { v0: P.inName })],
+      gas: [translateText("hold_on_to_2", { v0: T }), translateText("while_loosening_the_handle")],
+      out: [translateText("wide_outside"), ''],
     }[id];
   }
   return {
-    straight: [`직선에서는 ${T} 끝까지 꾹!`, `코너 <b>바깥쪽(${P.outName})</b>에 붙어서 달려요 ${O}`],
-    approach: ['곧 코너!', '라인이 <b style="color:#ff6b5e">빨강</b>으로 바뀌는 곳 = 브레이크 지점'],
-    brake: [`지금 브레이크! 코너 전 직선에서 ${B}`, '핸들은 곧게, 한 번에 세게 꾹'],
-    turn: [`핸들 꺾기 ${S}`, `브레이크를 서서히 풀면서 ${P.inName}으로`],
-    apex: ['에이펙스 — 안쪽에 붙기', `${P.inName} 연석(빨강·흰 줄)을 스쳐요`],
-    gas: [`에이펙스를 지나면 가속 ${T}`, '핸들을 풀면서 끝까지 꾹'],
-    out: ['바깥으로 넓게!', '탈출이 빠르면 다음 직선 전체가 빨라져요'],
+    straight: [translateText("in_a_straight_line_hold_on", { v0: T }), `${translateText("corner")} <b>${translateText("outside_5", { v0: P.outName })}</b>${translateText("i_m_running_on_to", { v1: O })}`],
+    approach: [translateText("corner_soon_2"), `${translateText("the_line")} <b style="color:#ff6b5e">${translateText("red")}</b>${translateText("where_it_turns_into_break_point")}`],
+    brake: [translateText("break_right_now_in_straight_lines", { v0: B }), translateText("hold_the_handle_straight_and_hard")],
+    turn: [translateText("breaking_the_handle", { v0: S }), translateText("while_slowly_loosening_the_brakes_i", { v0: P.inName })],
+    apex: [translateText("apex_sticking_inside"), translateText("swipe_the_curb_red_white_string", { v0: P.inName })],
+    gas: [translateText("accelerate_after_passing_apex", { v0: T }), translateText("hold_the_handle_until_the_end")],
+    out: [translateText("wide_outside_2"), translateText("if_the_escape_is_fast_the_2")],
   }[id];
 }
 
@@ -230,14 +232,14 @@ export function createCoachUI(root) {
     <div class="td-vig"></div>
     <div class="td-top"><span class="td-badge"></span><div class="td-strip"></div><div class="td-slow"></div></div>
     <div class="td-cap"><div class="td-t"></div><div class="td-s"></div><div class="td-go"></div></div>
-    <div class="td-pz">⏸ 멈춤 <small></small></div>
+    <div class="td-pz">${translateText("stopped")} <small></small></div>
     <div class="td-keys">
       <div class="td-key" data-k="throttle"><b></b><i></i><small></small></div>
       <div class="td-key" data-k="left"><b></b><i></i><small></small></div>
       <div class="td-key" data-k="brake"><b></b><i></i><small></small></div>
       <div class="td-key" data-k="right"><b></b><i></i><small></small></div>
     </div>
-    <div class="td-ped"><div class="td-bars"><div class="td-bar thr"><b></b><span>액셀</span></div><div class="td-bar brk"><b></b><span>브레이크</span></div></div>
+    <div class="td-ped"><div class="td-bars"><div class="td-bar thr"><b></b><span>${translateText("accel")}</span></div><div class="td-bar brk"><b></b><span>${translateText("brake")}</span></div></div>
       <div class="td-spd"><b>0</b><small>km/h</small></div><div class="td-tgt"></div></div>
     <div class="td-btns"></div>`;
   root.appendChild(el);
@@ -271,7 +273,7 @@ export function createCoachUI(root) {
     strip(cur, spec) {
       // spec (아카데미 레슨마다 다른 띠): { ids: [...], names: { id: 이름 }, alias: { 순간 id: 띠 id } }
       const ids = (spec && spec.ids) || ['straight', 'brake', 'turn', 'apex', 'gas', 'out'];
-      const names = (spec && spec.names) || { straight: '직선', brake: '브레이크', turn: '핸들', apex: '에이펙스', gas: '가속', out: '탈출' };
+      const names = (spec && spec.names) || { straight: translateText("beeline"), brake: translateText("brake"), turn: translateText("handle"), apex: translateText("apex"), gas: translateText("acceleration"), out: translateText("escape") };
       const c = (spec && spec.alias && spec.alias[cur]) || (cur === 'approach' ? 'straight' : cur);
       const ci = ids.indexOf(c);
       const h = ids.map((x, j) => `<span class="${j < ci ? 'past' : j === ci ? 'cur' : ''}">${names[x]}</span>`).join('<i>›</i>');
@@ -295,7 +297,7 @@ export function createCoachUI(root) {
     slow(ts, label) {
       const s = $('.td-slow');
       const on = !!label || ts < 0.95;
-      s.textContent = label || (on ? `🐢 슬로 모션 ${ts < 0.14 ? '· 잠깐 멈춤' : `${ts.toFixed(2).replace(/0$/, '')}×`}` : '');
+      s.textContent = label || (on ? translateText("slow_motion_4", { v0: ts < 0.14 ? translateText("pause_2") : `${ts.toFixed(2).replace(/0$/, '')}×` }) : '');
       s.classList.toggle('on', on);
       $('.td-vig').style.opacity = on ? String(clamp((1 - ts) * 0.9, 0, 0.8)) : '0';
     },
@@ -324,7 +326,7 @@ export function createCoachUI(root) {
       const t = $('.td-tgt');
       if (target != null) {
         const over = Math.abs(v) - target;
-        t.innerHTML = `목표 <b>${kmh(target)}</b>`;
+        t.innerHTML = `${translateText("goals")} <b>${kmh(target)}</b>`;
         // 가속 연습의 목표는 넘어야 하는 속도이므로 초과를 경고하지 않음.
         t.className = `td-tgt ${minimum ? (over >= 0 ? 'grn' : '') : over > 3.5 ? 'red' : over > 0.8 ? 'yel' : 'grn'}`;
       } else t.innerHTML = '';
@@ -352,14 +354,14 @@ export function createCoachUI(root) {
     demoState(o) {
       const pb = el.querySelector('.td-btns [data-t="demoPause"]');
       if (pb) {
-        const h = `${o.paused ? '▶ 계속' : '⏸ 멈춤'}${o.pauseKey ? ` <kbd>${o.pauseKey}</kbd>` : ''}`;
+        const h = `${o.paused ? translateText("continue") : translateText("stopped")}${o.pauseKey ? ` <kbd>${o.pauseKey}</kbd>` : ''}`;
         if (pb.innerHTML !== h) pb.innerHTML = h;
       }
       const sb = el.querySelector('.td-btns [data-t="demoSpeed"]');
       if (sb) {
-        const h = o.speed === 'normal' ? '🏁 보통 속도' : '🐢 천천히';
+        const h = o.speed === 'normal' ? translateText("normal_speed") : translateText("slow_motion");
         if (sb.textContent !== h) sb.textContent = h;
-        sb.title = o.speed === 'normal' ? '누르면 천천히(핵심 순간에서 멈춤)' : '누르면 보통 속도(멈추지 않음)';
+        sb.title = o.speed === 'normal' ? translateText("slowly_pressing_stop_at_the_core") : translateText("normal_speed_when_pressed_does_not");
         sb.classList.toggle('on', o.speed !== 'normal');
       }
     },
@@ -405,15 +407,15 @@ const keysOf = (c) => (c ? { throttle: c.throttle > 0.15, brake: c.brake > 0.12,
 const padA = () => esc(pad.label('climb') || 'A');
 /** '계속' 버튼 글자 (지금 조작 장치에 맞게) */
 function contLabel() {
-  if (onTouch()) return '▶ 계속 <small>터치</small>';
-  if (pad.usingPad()) return `▶ 계속 <kbd>${padA()}</kbd>`;
-  return '▶ 계속 <kbd>Enter</kbd>';
+  if (onTouch()) return `${translateText("continue")} <small>${translateText("touch")}</small>`;
+  if (pad.usingPad()) return `${translateText("continue")} <kbd>${padA()}</kbd>`;
+  return `${translateText("continue")} <kbd>Enter</kbd>`;
 }
 /** 시범 버튼 (멈춤 · 처음부터 · 속도) — 호스트(아카데미·튜토리얼)가 자기 버튼을 뒤에 붙임 */
 export function demoButtonsHtml(restartKey = 'R') {
   const pk = onTouch() ? '' : pad.usingPad() ? `<kbd>${padA()}</kbd>` : '<kbd>Space</kbd>';
   const rk = onTouch() ? '' : `<kbd>${esc(restartKey)}</kbd>`;
-  return `<button class="gm-btn small" data-t="demoPause">⏸ 멈춤 ${pk}</button><button class="gm-btn small" data-t="demoAgain">↺ 처음부터 ${rk}</button><button class="gm-btn small td-spdbtn" data-t="demoSpeed">🐢 천천히</button>`;
+  return `<button class="gm-btn small" data-t="demoPause">${translateText("stopped_2", { v0: pk })}</button><button class="gm-btn small" data-t="demoAgain">${translateText("from_the_beginning", { v1: rk })}</button><button class="gm-btn small td-spdbtn" data-t="demoSpeed">${translateText("slow_motion")}</button>`;
 }
 
 // ------------------------------------------------------------------ 시범 주행 진행
@@ -454,7 +456,7 @@ export function createDemo(game, P, ui, place, o = {}) {
   const isKey = (mo) => (mo.key != null ? !!mo.key : !!mo.pulse);
   function syncUi() {
     ui.hold(held ? { ready: heldAge >= need, label: contLabel() } : null);
-    ui.pauseMark(userPaused && !held, onTouch() ? '▶ 계속을 눌러요' : pad.usingPad() ? `${padA()}로 계속` : 'Space · P로 계속');
+    ui.pauseMark(userPaused && !held, onTouch() ? translateText("press_continue") : pad.usingPad() ? translateText("continue_with_2", { v0: padA() }) : translateText("continue_with_space_p"));
     ui.demoState({ paused: userPaused || held, speed, pauseKey: onTouch() ? '' : pad.usingPad() ? padA() : 'Space' });
   }
   function enter(mo) {
@@ -518,7 +520,7 @@ export function createDemo(game, P, ui, place, o = {}) {
       age = 0;
       endT = 0;
       ui.show('demo');
-      ui.badge(P.badge || `🎬 시범 주행 · T${P.c.num}`);
+      ui.badge(P.badge || translateText("trial_driving_t", { v0: P.c.num }));
       ui.cue(null);
       syncUi();
     },
@@ -598,7 +600,7 @@ export function createDemo(game, P, ui, place, o = {}) {
             const release = id === 'throttle' ? /떼기|가속.*떼|액셀.*떼/.test(text) : id === 'brake' && /다 떼기/.test(text);
             const tap = id === 'brake' && /톡톡|서서히/.test(text);
             const cap = onTouch() && (id === 'climb' || id === 'dive') ? (id === 'climb' ? '⬆' : '⬇') : keyCap(id).main;
-            return `<kbd class="td-sk td-sk-${id}"${release ? ' style="background:#303c52;color:#d5e0f0"' : ''}>${esc(cap)}${release ? ' 떼기' : tap ? ' 톡톡' : ''}</kbd>`;
+            return `<kbd class="td-sk td-sk-${id}"${release ? ' style="background:#303c52;color:#d5e0f0"' : ''}>${esc(cap)}${release ? ` ${translateText("take_it_off")}` : tap ? ` ${translateText("tok_tok")}` : ''}</kbd>`;
           }).join('');
           return `<li class="td-sum-${esc(x.id)}"><span class="n">${j + 1}</span><div class="tx"><b>${x.title}</b>${x.sub ? `<small>${x.sub}</small>` : ''}</div><span class="ks">${ks}</span></li>`;
         })
@@ -610,7 +612,7 @@ export function createDemo(game, P, ui, place, o = {}) {
         // 멈춘 동안: 자막·키 그림은 그대로 (깜빡임 방지 시간도 안 줄임), 읽을 시간이 지나면 '계속'이 은은하게 깜빡임
         if (held) heldAge += dt;
         keyDraw(0);
-        ui.slow(ts, held ? '⏸ 잠깐 멈춤 · 읽고 계속' : '⏸ 멈춤');
+        ui.slow(ts, held ? translateText("pause_for_a_moment_read_and") : translateText("stopped"));
         syncUi();
         return null;
       }
@@ -627,7 +629,7 @@ export function createDemo(game, P, ui, place, o = {}) {
         pending.t += dt;
         if (keyStr(lastCtl) !== pending.keys || pending.t > 0.6) {
           holdNow();
-          ui.slow(ts, '⏸ 잠깐 멈춤');
+          ui.slow(ts, translateText("pause_for_a_moment"));
           syncUi();
           return null;
         }
@@ -728,60 +730,60 @@ export function createDrill(game, P) {
       // 1) 바깥 진입: 레이싱 라인만큼 바깥이면 OK (S자 사이처럼 라인이 가운데로 지나는 곳도 있어서 라인 기준, 바깥 끝 기준 둘 중 쉬운 쪽)
       {
         const o = R.outLat, want = Math.max(P.outLine, -P.hw * 0.25);
-        const title = '바깥에서 들어가기';
-        if (o == null) rows.push({ id: 'out', ok: 'bad', title, text: '코너까지 못 갔어요' });
-        else if (o <= want + 1.5) rows.push({ id: 'out', ok: 'ok', title, text: `좋아요! 코너 전에 ${P.outName}에 붙었어요` });
-        else if (o <= want + 4) rows.push({ id: 'out', ok: 'meh', title, text: `조금 안쪽이었어요. 코너 전엔 더 ${P.outName}으로 붙어요` });
-        else rows.push({ id: 'out', ok: 'bad', title, text: `안쪽(${P.inName})에서 들어갔어요. 코너 전엔 ${P.outName}으로!` });
+        const title = translateText("go_outside");
+        if (o == null) rows.push({ id: 'out', ok: 'bad', title, text: translateText("i_couldn_t_get_to_the") });
+        else if (o <= want + 1.5) rows.push({ id: 'out', ok: 'ok', title, text: translateText("okay_i_got_stuck_on_before", { v0: P.outName }) });
+        else if (o <= want + 4) rows.push({ id: 'out', ok: 'meh', title, text: translateText("it_was_a_little_inside_before", { v0: P.outName }) });
+        else rows.push({ id: 'out', ok: 'bad', title, text: translateText("it_went_inside_before_the_corner", { v0: P.inName, v1: P.outName }) });
       }
       // 2) 브레이크 시점 (브레이크가 필요 없는 코너는 '브레이크 없이' 판정)
       if (P.brakeKind && P.brakeKind !== 'brake') {
         const lift = P.brakeKind === 'lift';
-        const title = lift ? `${keyCap('throttle').main}만 떼기 (브레이크 없이)` : '브레이크 없이 그대로';
-        if (R.offT > 0.4) rows.push({ id: 'brake', ok: 'bad', title, text: `너무 빨리 들어가서 도로 밖으로 나갔어요. ${kbd('throttle')}를 조금 더 일찍 떼요` });
-        else if (R.brakeD == null) rows.push({ id: 'brake', ok: 'ok', title, text: lift ? `좋아요! 브레이크 없이 ${kbd('throttle')}만 떼고 지나갔어요` : '좋아요! 브레이크 없이 그대로 지나갔어요' });
-        else rows.push({ id: 'brake', ok: 'meh', title, text: lift ? `여기선 브레이크가 필요 없어요 (밟으면 느려져요). ${kbd('throttle')}만 잠깐 떼면 돼요(톡)` : '여기선 브레이크가 필요 없어요 (밟으면 느려져요). 그대로 밟고 돌아요' });
+        const title = lift ? translateText("removing_only_without_brake", { v0: keyCap('throttle').main }) : translateText("as_it_is_without_break");
+        if (R.offT > 0.4) rows.push({ id: 'brake', ok: 'bad', title, text: translateText("i_went_in_too_quickly_and", { v0: kbd('throttle') }) });
+        else if (R.brakeD == null) rows.push({ id: 'brake', ok: 'ok', title, text: lift ? translateText("okay_i_just_took_off_the_2", { v0: kbd('throttle') }) : translateText("okay_i_passed_without_a_break") });
+        else rows.push({ id: 'brake', ok: 'meh', title, text: lift ? translateText("there_is_no_need_for_a", { v0: kbd('throttle') }) : translateText("there_is_no_need_for_a_2") });
       } else {
-        const title = '브레이크 시점';
+        const title = translateText("break_point");
         if (R.brakeD == null) {
-          if (R.needD == null) rows.push({ id: 'brake', ok: 'meh', title, text: '속도가 느려서 브레이크가 필요 없었어요. 직선에서 더 밟아도 돼요' });
-          else rows.push({ id: 'brake', ok: 'bad', title, text: `브레이크를 안 밟았어요. 라인이 빨개지면 ${kbd('brake')} 꾹!` });
+          if (R.needD == null) rows.push({ id: 'brake', ok: 'meh', title, text: translateText("the_speed_was_slow_so_i") });
+          else rows.push({ id: 'brake', ok: 'bad', title, text: translateText("i_didn_t_hit_the_brakes", { v0: kbd('brake') }) });
         } else {
           const ref = R.needD != null ? R.needD : P.dB; // 계획 속도를 넘은 적이 없으면 계획 브레이크 지점과 비교
           const vv = Math.max(15, (R.brakeV + (R.needV || R.brakeV)) / 2);
           const e = (R.brakeD - ref) / vv; // + = 늦음 (초)
-          if (e > 0.25) rows.push({ id: 'brake', ok: e > 0.6 ? 'bad' : 'meh', title, text: `브레이크가 ${t2(e)}초 늦었어요. 조금 더 일찍!`, err: e });
-          else if (e < -0.7) rows.push({ id: 'brake', ok: 'meh', title, text: `${t2(e)}초 일찍 밟았어요. 조금 더 참아도 돼요`, err: e });
-          else rows.push({ id: 'brake', ok: 'ok', title, text: `딱 좋아요! (${e >= 0 ? '+' : '−'}${t2(e)}초)`, err: e });
+          if (e > 0.25) rows.push({ id: 'brake', ok: e > 0.6 ? 'bad' : 'meh', title, text: translateText("the_brakes_were_late_for_a", { v0: t2(e) }), err: e });
+          else if (e < -0.7) rows.push({ id: 'brake', ok: 'meh', title, text: translateText("i_stepped_on_early_you_can", { v0: t2(e) }), err: e });
+          else rows.push({ id: 'brake', ok: 'ok', title, text: translateText("just_so_good_seconds", { v0: e >= 0 ? '+' : '−', v1: t2(e) }), err: e });
         }
         if (R.offT > 0.4) {
           const r = rows[rows.length - 1];
           r.ok = 'bad';
-          r.text = `너무 빨리 들어가서 도로 밖으로 나갔어요. ${R.brakeD == null ? '브레이크를 꾹!' : '조금 더 일찍 · 세게'}`;
+          r.text = translateText("i_went_in_too_quickly_and_2", { v0: R.brakeD == null ? translateText("hold_the_brakes") : translateText("a_little_earlier_harder") });
         }
       }
       // 3) 에이펙스
       {
-        const title = '에이펙스 (안쪽에 붙기)';
+        const title = translateText("apex_attached_inside");
         const need = P.hw - (k.apexReach ?? 1.6);
-        if (R.apex) rows.push({ id: 'apex', ok: 'ok', title, text: R.apex === 'apexPerfect' ? '완벽한 에이펙스!' : '에이펙스 성공!' });
-        else if (R.apexBest === -Infinity) rows.push({ id: 'apex', ok: 'bad', title, text: '에이펙스까지 못 갔어요' });
-        else if (R.apexBest < need) rows.push({ id: 'apex', ok: R.apexBest > need - 1.5 ? 'meh' : 'bad', title, text: `안쪽 연석까지 ${(need - R.apexBest).toFixed(1)} m 모자라요. 더 ${P.inName}으로 붙어요` });
-        else rows.push({ id: 'apex', ok: 'meh', title, text: '안쪽은 좋았는데 너무 느렸어요. 브레이크 키를 더 일찍 떼요' });
+        if (R.apex) rows.push({ id: 'apex', ok: 'ok', title, text: R.apex === 'apexPerfect' ? translateText("perfect_apex") : translateText("apex_success") });
+        else if (R.apexBest === -Infinity) rows.push({ id: 'apex', ok: 'bad', title, text: translateText("i_couldn_t_even_go_to") });
+        else if (R.apexBest < need) rows.push({ id: 'apex', ok: R.apexBest > need - 1.5 ? 'meh' : 'bad', title, text: translateText("the_inner_curb_is_not_enough", { v0: (need - R.apexBest).toFixed(1), v1: P.inName }) });
+        else rows.push({ id: 'apex', ok: 'meh', title, text: translateText("the_inside_was_good_but_it") });
       }
       // 4) 탈출 가속
       {
-        const title = '에이펙스 뒤 가속';
+        const title = translateText("acceleration_after_apex");
         const c = R.corner;
-        const dl = R.gasDelay != null ? ` (에이펙스 뒤 ${R.gasDelay.toFixed(1)}초에 ${kbd('throttle')})` : '';
-        if (c && c.goodExit) rows.push({ id: 'gas', ok: 'ok', title, text: `좋은 탈출!${dl}` });
-        else if (!c) rows.push({ id: 'gas', ok: 'bad', title, text: R.respawn ? '길을 벗어났어요' : '코너를 끝까지 못 지났어요' });
+        const dl = R.gasDelay != null ? ` ${translateText("at_after_apex", { v0: R.gasDelay.toFixed(1), v1: kbd('throttle') })}` : '';
+        if (c && c.goodExit) rows.push({ id: 'gas', ok: 'ok', title, text: translateText("good_escape_2", { v0: dl }) });
+        else if (!c) rows.push({ id: 'gas', ok: 'bad', title, text: R.respawn ? translateText("you_left_the_track") : translateText("i_couldn_t_get_past_the") });
         else {
-          let why = '잔디에 닿았어요';
-          if (c.noBrake === false) why = '에이펙스 뒤에 브레이크를 밟았어요';
-          else if (c.thrAvg != null && c.thrAvg < (ck.exitThrottle ?? 0.75)) why = `에이펙스를 지난 뒤에는 ${kbd('throttle')}를 놓지 말고 꾹 유지해요`;
-          else if (c.latErr != null && c.latErr > (ck.exitTol ?? 2.5)) why = '바깥쪽까지 넓게 나가요 (라인을 따라)';
-          else if (c.ratio != null && c.ratio < (ck.exitSpeedRatio ?? 0.8)) why = '너무 느려요. 브레이크 키를 더 일찍 떼요';
+          let why = translateText("i_touched_the_grass");
+          if (c.noBrake === false) why = translateText("i_hit_the_brakes_behind_the");
+          else if (c.thrAvg != null && c.thrAvg < (ck.exitThrottle ?? 0.75)) why = translateText("after_passing_apex_do_not_let", { v0: kbd('throttle') });
+          else if (c.latErr != null && c.latErr > (ck.exitTol ?? 2.5)) why = translateText("go_out_wide_to_the_outside");
+          else if (c.ratio != null && c.ratio < (ck.exitSpeedRatio ?? 0.8)) why = translateText("it_s_so_slow_release_the");
           rows.push({ id: 'gas', ok: c.thrAvg >= 0.6 && c.noBrake ? 'meh' : 'bad', title, text: why + dl });
         }
       }

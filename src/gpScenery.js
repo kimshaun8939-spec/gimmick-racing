@@ -19,6 +19,7 @@ import { gpVisualTrack, gpVisualScenery } from './gfxGp.js';
 import { seededRandom } from './track.js';
 import * as A from './gpAssets.js';
 import { createSky, islandUnderside, floatingRock, waterfall, createFlora } from './gpSky.js';
+import { reducedGraphics } from './gfxConfig.js';
 import { buildSpace, rocketPad, observatory, radarDish, antennaMast } from './gpSpace.js';
 
 const CAR_R = 1.3; // 차의 충돌 반지름
@@ -31,6 +32,8 @@ export function buildGrandPrixScenery(track, scene) {
   const pick = (arr) => arr[Math.floor(rand() * arr.length)];
   const W = track.width, HW = W / 2, CURB = track.curb, DECK = track.deckHalf;
   const group = new THREE.Group();
+  const compact = reducedGraphics();
+  group.userData.mobileBatch = true;
   scene.add(group);
   const animators = []; // (time, dt, car) => void
   const tmpV = new THREE.Vector3();
@@ -126,7 +129,7 @@ export function buildGrandPrixScenery(track, scene) {
   const tAtM = (m) => (((m / track.length) % 1) + 1) % 1; // 출발선에서 m 미터 → t
 
   // ---------------------------------------------------------------- 하늘, 구름 바다, 먼 섬
-  const sky = createSky(scene, { center: new THREE.Vector3(cbC.x, 0, cbC.y), radius: Math.max(660, Math.hypot(cbS.x, cbS.y) / 2 + 20), halfX: Math.max(620, cbS.x / 2), halfZ: Math.max(420, cbS.y / 2) });
+  const sky = createSky(scene, { center: new THREE.Vector3(cbC.x, 0, cbC.y), radius: Math.max(660, Math.hypot(cbS.x, cbS.y) / 2 + 20), halfX: Math.max(620, cbS.x / 2), halfZ: Math.max(420, cbS.y / 2), compact });
   animators.push((t, dt, car) => sky.update(t, dt, car ? car.pos : undefined));
 
   // ---------------------------------------------------------------- 섬 밑면 (바위가 거꾸로 매달린 모양)
@@ -156,7 +159,7 @@ export function buildGrandPrixScenery(track, scene) {
   }
 
   // ---------------------------------------------------------------- 식물 (인스턴스)
-  const flora = createFlora();
+  const flora = createFlora({ compact });
   function plant(type, x, z, s = 1, edge = 2) {
     const y = landY(x, z, edge);
     if (y === null) return false;

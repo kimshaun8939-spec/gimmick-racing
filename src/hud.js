@@ -1,5 +1,6 @@
+import { t as translateText, displayCarName, displayMessage, getLanguage, formatGridSubtitle, formatTime } from './i18n.js';
 import { keybinds } from './keybinds.js';
-import { mixState } from './audioMix.js';
+import { playUiSfx } from './uiSfx.js';
 import { touchWanted } from './touch.js';
 import { pad as gamepad, padKbd } from './gamepad.js';
 import { metaResultsHtml, playMetaCelebration } from './metaUI.js';
@@ -7,6 +8,30 @@ import { prepareRewards, rewardBandHtml, levelUpHtml, rewardDetailsHtml, mountRe
 // 화면 위 정보 표시 (랩, 시간, 속도, 미니맵, 안내 문구)
 import { academy, licenseChip } from './academyStore.js'; // 결과 화면 라이선스 배지 (드라이빙 아카데미, 2026-11-12)
 import { enterView, reducedMotion } from './viewFx.js';
+function resultNotice(html, itemRace) {
+  if (!html) return html;
+  const rivals = /^(봇과|온라인 상대와) 함께 달린 기록은 내 기록·고스트(·온라인 순위표)?에 안 남아요$/.exec(html);
+  if (itemRace && rivals) return translateText('power_up_race_records_do_not');
+  if (getLanguage() === 'ko') return html;
+  if (rivals) return translateText(rivals[2] ? 'no_rival_records_online' : 'no_rival_records');
+  const fixedNotices = {
+    '🌐 온라인 순위표에 올리는 중…': 'online_sending',
+    '🌐 홈 오른쪽 위 👤에서 이름과 비밀번호 4자리를 정하면 온라인 순위표에 올라가요': 'online_pin_needed',
+    '🌐 온라인 순위표에 못 올렸어요 (인터넷 확인)': 'online_upload_error',
+    '🧪 새 운전 감각(시험)': 'new_driving_trial',
+  };
+  if (Object.hasOwn(fixedNotices, html)) return translateText(fixedNotices[html]);
+  return html
+    .replace(/^🌐 온라인 순위표에 올렸어요 · 이 맵 /, () => translateText('online_posted'))
+    .replace(/^🌐 순정 기록을 올렸어요/, () => translateText('online_posted_stock'))
+    .replace(/^🌐 온라인 내 최고 /, () => translateText('online_personal_best'))
+    .replace(/ · 내 최고 /g, ' · Personal Best ')
+    .replace(/(?:\(이 맵 |이 맵 )(?=<b>)/g, m => m.startsWith('(') ? '(Track ' : 'Track ')
+    .replace(/ · 순정만 /g, ' · Stock ')
+    .replace(/ · 🔧 조립 기록/g, ' · 🔧 Custom Build')
+    .replace(/<b>(\d+)위<\/b>\s*\/\s*(\d+)명/g, '<b>#$1</b> / $2 drivers');
+}
+
 const $ = (id) => document.getElementById(id);
 // 표시 값이 같으면 DOM을 다시 만들지 않음. 다른 코드가 바꾼 값도 실제 DOM으로 확인.
 const writeText = (node, value) => { value = String(value); if (node.textContent !== value) node.textContent = value; };
@@ -27,23 +52,18 @@ const writeStyle = (node, key, value) => {
 };
 
 
-export function fmtTime(sec) {
-  if (!isFinite(sec)) return '--:--.---';
-  const m = Math.floor(sec / 60);
-  const s = sec - m * 60;
-  return `${m}:${s.toFixed(3).padStart(6, '0')}`;
-}
+export const fmtTime = formatTime;
 
 /** 결과표 순위 줄들 (rows = raceSystem.results) */
 function standRows(rows) {
   const esc = (x) => String(x ?? '').replace(/</g, '&lt;');
   const lead = rows[0].total;
   return (
-    '<tr class="hd"><td>순위</td><td>이름</td><td>최고 랩</td><td>기록</td></tr>' +
+    `<tr class="hd"><td>${translateText("ranking")}</td><td>${translateText("name")}</td><td>${translateText("best_lap_3")}</td><td>${translateText("record")}</td></tr>` +
     rows
       .map((r, i) => {
         const time = i === 0 ? fmtTime(r.total) : `+${(r.total - lead).toFixed(3)}`;
-        return `<tr class="${r.isPlayer ? 'me' : ''}"><td>${r.pos}</td><td class="nm"><i style="background:${esc(r.color)}"></i>${esc(r.name)}<small>${esc(r.carName || '')}</small></td><td>${r.bestLap ? fmtTime(r.bestLap) : '-'}</td><td>${r.projected ? `<span class="proj" title="아직 달리는 중: 예상 기록">≈${time}</span>` : time}</td></tr>`;
+        return `<tr class="${r.isPlayer ? 'me' : ''}"><td>${r.pos}</td><td class="nm"><i style="background:${esc(r.color)}"></i>${esc(r.name)}<small>${esc(displayCarName(r.carName || ''))}</small></td><td>${r.bestLap ? fmtTime(r.bestLap) : '-'}</td><td>${r.projected ? `<span class="proj" title="${translateText("still_running_prospect_record")}">≈${time}</span>` : time}</td></tr>`;
       })
       .join('')
   );
@@ -55,18 +75,18 @@ function cornerHtml(c) {
   if (!c || !c.rows || !c.rows.length) return '';
   const esc = (x) => String(x ?? '').replace(/</g, '&lt;');
   const sgn = (d) => (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(2);
-  const refName = c.refKind === 'bot' ? '가장 빠른 봇' : c.refKind === 'me' ? '내 예전 최고' : '';
+  const refName = c.refKind === 'bot' ? translateText("the_fastest_bot") : c.refKind === 'me' ? translateText("my_old_best") : '';
   const top = c.top.length
-    ? c.top.slice(0, 2).map((r) => `<div class="ct"><b>T${esc(r.num)}</b>${r.delta != null && r.delta > 0 ? `<span class="lost">${sgn(r.delta)}초</span>` : ''}<span class="tip">${esc(r.tip.text)}</span></div>`).join('')
-      : '<div class="ct ok">모든 코너 깔끔해요!</div>';
+    ? c.top.slice(0, 2).map((r) => `<div class="ct"><b>T${esc(r.num)}</b>${r.delta != null && r.delta > 0 ? `<span class="lost">${translateText("seconds", { v0: sgn(r.delta) })}</span>` : ''}<span class="tip">${esc(r.tip.text)}</span></div>`).join('')
+      : `<div class="ct ok">${translateText("all_corners_are_neat")}</div>`;
   const chips = c.rows
     .map((r) => {
       const cls = r.delta == null ? '' : r.delta > 0.05 ? ' slow' : r.delta < -0.02 ? ' fast' : '';
       return `<span class="cc${cls}" title="${esc(r.tip.text)}">T${esc(r.num)}${r.delta != null ? ` ${sgn(r.delta)}` : ''}</span>`;
     })
     .join('');
-  return `<section class="cana res-corners" id="resultCorners" aria-labelledby="resultCornersTitle" hidden><div class="corner-head"><div class="hd" id="resultCornersTitle">코너 분석${refName ? ` <small>기준: ${refName}${c.lost > 0.05 ? ` · 합계 ${c.lost.toFixed(2)}초 느림` : ''}</small>` : ''}</div><button class="gm-btn sub corner-close" data-res="corners-close">닫기</button></div>
-    <div class="ctop">${top}</div><details class="res-detail"><summary>코너별 기록 자세히</summary><div class="cchips">${chips}</div></details></section>`;
+  return `<section class="cana res-corners" id="resultCorners" aria-labelledby="resultCornersTitle" hidden><div class="corner-head"><div class="hd" id="resultCornersTitle">${translateText("corner_analysis", { v0: refName ? ` <small>${translateText("criteria", { v0: refName, v1: c.lost > 0.05 ? ` ${translateText("total_seconds_are_slow", { v0: c.lost.toFixed(2) })}` : '' })}</small>` : '' })}</div><button class="gm-btn sub corner-close" data-res="corners-close">${translateText("close")}</button></div>
+    <div class="ctop">${top}</div><details class="res-detail"><summary>${translateText("detailed_records_for_each_corner")}</summary><div class="cchips">${chips}</div></details></section>`;
 }
 
 function podiumHtml(rows, cls = '') {
@@ -86,10 +106,10 @@ function champHtml(c) {
   const dots = c.maps
     .map((m, i) => `<span class="${i < c.no ? 'done' : ''}${i === c.no - 1 ? ' now' : ''}">${esc(m)}</span>`)
     .join('');
-  return `<div class="champ"><div class="ct">🏆 시즌 ${c.final ? '최종 순위' : `${c.no}/${c.total} 경기 뒤 순위`}</div><div class="cmaps">${dots}</div>
-    <table class="cst"><tr class="hd"><td>순위</td><td>이름</td><td>이번 경기</td><td>합계</td></tr>${c.table
+  return `<div class="champ"><div class="ct">${translateText("season", { v0: c.final ? translateText("final_ranking") : translateText("after_match_ranking", { v0: c.no, v1: c.total }) })}</div><div class="cmaps">${dots}</div>
+    <table class="cst"><tr class="hd"><td>${translateText("ranking")}</td><td>${translateText("name")}</td><td>${translateText("this_match")}</td><td>${translateText("sum")}</td></tr>${c.table
       .map((r) => `<tr class="${r.isPlayer ? 'me' : ''}"><td>${r.pos}</td><td class="nm"><i style="background:${esc(r.color)}"></i>${esc(r.name)}${r.wins ? ` <small>🏆×${r.wins}</small>` : ''}</td><td class="gain">${r.gained ? '+' + r.gained : '-'}</td><td><b>${r.points}</b></td></tr>`)
-      .join('')}</table><p class="res-rule">1~8위: 25·18·15·12·10·8·6·4점 · 합계가 높으면 우승해요.<br>동점이면 우승 횟수 → 가장 높은 순위로 비교해요. 진행은 이 브라우저에 자동 저장돼요.</p></div>`;
+      .join('')}</table><p class="res-rule">${translateText("1st_to_8th_place_25_18")}<br>${translateText("if_you_tie_the_score_you")}</p></div>`;
 }
 /** 꽃가루 (우승·시즌 우승) */
 function confetti(box, n = 70) {
@@ -111,11 +131,12 @@ function confetti(box, n = 70) {
 }
 
 // 믹서의 효과음 버스를 사용하므로 음소거·전체/효과음 크기가 실시간으로 적용됨.
-let recordAudio, recordNotes = [];
+let stopRecordCue, stopLevelCue;
 const reducedResultsMotion = reducedMotion;
 function stopRecordSound() {
-  for (const note of recordNotes) { try { note.stop(); } catch {} }
-  recordNotes = [];
+  stopRecordCue?.();
+  stopLevelCue?.();
+  stopRecordCue = stopLevelCue = undefined;
 }
 function recordCelebration(box, full) {
   stopRecordSound();
@@ -127,29 +148,10 @@ function recordCelebration(box, full) {
     box.appendChild(particles);
     setTimeout(() => particles.remove(), 2500);
   }
-  if (mixState().muted || !navigator.userActivation?.hasBeenActive) return;
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    recordAudio ||= new AC();
-    const ctx = recordAudio;
-    // 같은 오디오를 재사용해 다시 할 때 컨텍스트가 늘지 않게 함.
-    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-    const t = ctx.currentTime + .03;
-    (full ? [523.25, 659.25, 783.99, 1046.5] : [659.25, 783.99]).forEach((hz, i) => {
-      const note = ctx.createOscillator(), gain = ctx.createGain();
-      note.type = 'sine'; note.frequency.value = hz;
-      gain.gain.setValueAtTime(0, t + i * .11);
-      gain.gain.linearRampToValueAtTime(full ? .09 : .045, t + i * .11 + .015);
-      gain.gain.exponentialRampToValueAtTime(.0001, t + i * .11 + .38);
-      note.connect(gain); gain.connect(ctx.destination);
-      note.onended = () => { note.disconnect(); gain.disconnect(); recordNotes = recordNotes.filter(n => n !== note); };
-      recordNotes.push(note); note.start(t + i * .11); note.stop(t + i * .11 + .4);
-    });
-  } catch { /* 오디오를 쓸 수 없는 기기에서는 시각 효과만 */ }
+  stopRecordCue = playUiSfx(full ? 'record' : 'lap', 30);
 }
 
-export function createHud(track) {
+export function createHud(track, mobile = false) {
   const route = new URLSearchParams(location.search);
   let firstReady = false, firstComplete = false;
   try { firstReady = localStorage.getItem('gimmick.firstRun') === 'ready'; firstComplete = !!localStorage.getItem('gimmick.firstComplete'); } catch {}
@@ -157,7 +159,7 @@ export function createHud(track) {
   const rookieHint = rookie ? document.createElement('div') : null;
   if (rookieHint) { rookieHint.className = 'nr-hints'; rookieHint.hidden = true; rookieHint.setAttribute('aria-live', 'polite'); document.body.appendChild(rookieHint); }
   let rookieText = '';
-  const rookieKey = (id) => gamepad.usingPad() && gamepad.get(id) != null ? gamepad.html(id) : touchWanted() ? ({ throttle: '▲ 가속', brake: '▼ 브레이크', respawn: '↺ 복귀' })[id] : keybinds.html(id, 1);
+  const rookieKey = (id) => gamepad.usingPad() && gamepad.get(id) != null ? gamepad.html(id) : touchWanted() ? ({ throttle: translateText("throttle"), brake: translateText("brake_2"), respawn: translateText("reset") })[id] : keybinds.html(id, 1);
   function firstHints(s) {
     if (!rookieHint) return;
     if (firstComplete) { rookieHint.hidden = true; return; }
@@ -165,9 +167,9 @@ export function createHud(track) {
     const show = active && (s.countdown || s.time < 24) && toastTimer <= 0 && bigTimer <= 0 && bannerTimer <= 0 && !document.querySelector('.mt-notice:not(.out)');
     rookieHint.hidden = !show;
     if (!show) return;
-    const text = s.countdown ? '<b>불이 모두 꺼지면 출발!</b>지금은 가속에서 손을 떼고 기다려요.'
-      : s.time < 10 ? '<b>가속과 조향을 천천히 익혀요</b>' + rookieKey('throttle') + ' 가속 · 핸들은 짧게 톡톡'
-      : '<b>도로의 색이 브레이크 타이밍이에요</b>🟢 가속 · 🟡 가속 놓기 · 🔴 ' + rookieKey('brake') + ' 브레이크';
+    const text = s.countdown ? `<b>${translateText("when_all_the_lights_go_out")}</b>${translateText("now_let_s_get_out_of")}`
+      : s.time < 10 ? `<b>${translateText("learn_to_accelerate_and_steer_slowly")}</b>` + rookieKey('throttle') + ` ${translateText("acceleration_the_handle_is_briefly_tapped")}`
+      : `<b>${translateText("the_color_of_the_road_is")}</b>${translateText("acceleration_acceleration")} ` + rookieKey('brake') + ` ${translateText("brake")}`;
     if (text !== rookieText) { rookieHint.innerHTML = text; rookieText = text; }
   }
 
@@ -190,6 +192,7 @@ export function createHud(track) {
   el.lapSum = $('lapSum');
   const secBoxes = [...el.sectorRow.children].map((div) => ({ div, span: div.querySelector('span') }));
   let secOn = false, ghostOn = false, raceOn = false, lastPos = 0, lapSumTimer = 0;
+  let racePositionHtml, raceGapsHtml, towerHtml;
   // 2라운드: 배너(남은 바퀴·최고 랩), 순위 변화, 슬립스트림, 출발 그리드 소개
   el.banner = $('banner');
   el.posFlash = $('posFlash');
@@ -224,8 +227,14 @@ export function createHud(track) {
   trackLayer.height=Math.ceil((maxZ-minZ+40)*cacheScale);
   drawTrackLayer(trackLayer.getContext('2d'));
   paintingCache=false;
-  function drawMinimap(pos,yaw,others) {
+  let lastMapDraw = -Infinity;
+  function drawMinimap(pos,yaw,readOthers) {
     if(document.body.classList.contains('noMinimap')) return;
+    if (mobile) {
+      const now = performance.now();
+      if (now >= lastMapDraw && now - lastMapDraw < 1000 / 30 - 1) return;
+      lastMapDraw = now;
+    }
     centerX=pos.x+Math.sin(yaw)*65;
     centerZ=pos.z+Math.cos(yaw)*65;
     g.clearRect(0,0,mm.width,mm.height);
@@ -233,7 +242,7 @@ export function createHud(track) {
     const sourceX=(maxX+20-centerX)*cacheScale-sourceWidth/2;
     const sourceY=(maxZ+20-centerZ)*cacheScale-sourceHeight/2;
     g.drawImage(trackLayer,sourceX,sourceY,sourceWidth,sourceHeight,0,0,mm.width,mm.height);
-    drawCars(pos,yaw,others);
+    drawCars(pos,yaw,readOthers());
   }
   function drawTrackLayer(g) {
     g.lineJoin = 'round';
@@ -305,21 +314,22 @@ export function createHud(track) {
 
   return {
     update(s) {
+      const compactSectors = s.sectors && innerHeight <= 380 && innerWidth > innerHeight && touchWanted();
       firstHints(s);
       const usePad = gamepad.usingPad();
-      const menuLabel = '☰ 메뉴 · ' + (usePad ? gamepad.label('menu') : keybinds.label('menu'));
+      const menuLabel = `${translateText("menu")} ` + (usePad ? gamepad.label('menu') : keybinds.label('menu'));
       const menuButton = document.getElementById('menuBtn');
       if (menuButton && menuButton.dataset.label !== menuLabel) {
         menuButton.dataset.label = menuLabel;
         menuButton.replaceChildren();
         const icon = document.createElement('span'); icon.textContent = '☰'; icon.setAttribute('aria-hidden','true');
         const key = document.createElement('kbd'); key.textContent = usePad ? gamepad.label('menu') : keybinds.label('menu');
-        menuButton.append(icon, document.createTextNode(' 메뉴 '), key);
+        menuButton.append(icon, document.createTextNode(` ${translateText("menu_2")} `), key);
       }
       writeText(el.lap, s.label || `LAP ${s.lap}/${s.laps}`);
       writeText(el.time, fmtTime(s.time));
       // 내 최고 기록 = 완주 시간 (여러 바퀴면 합). 아직 없으면 이번 레이스 최고 랩
-      const bestTxt = s.record ? `최고 기록 ${fmtTime(s.record)}${s.recordNote ? ` · ${s.recordNote}` : ''}` : `최고 랩 ${fmtTime(s.best)}`;
+      const bestTxt = s.record ? translateText("best_time", { v0: fmtTime(s.record), v1: s.recordNote ? ` · ${s.recordNote}` : '' }) : translateText("best_lap_2", { v0: fmtTime(s.best) });
       if (bestTxt !== el.best._t) { el.best.textContent = el.best._t = bestTxt; el.best.title = bestTxt; }
       writeText(el.speed, Math.round(spd(s.speed)));
       // 속도감: 200 km/h 넘으면 숫자가 따뜻하게 빛나고, 부스터 중에는 초록빛
@@ -341,14 +351,14 @@ export function createHud(track) {
       writeText(el.gear, s.gear < 1 ? 'R' : String(s.gear));
       writeClass(el.gear, 'shifting', s.shifting);
       const gearKey = id => usePad ? gamepad.label(id) : keybinds.label(id);
-      writeText(el.gearMode, s.manual ? `수동 · ${gearKey('shiftUp')}↑ ${gearKey('shiftDown')}↓` : `자동 · ${gearKey('gearbox')}`);
+      writeText(el.gearMode, s.manual ? translateText("manual_3", { v0: gearKey('shiftUp'), v1: gearKey('shiftDown') }) : translateText("auto", { v0: gearKey('gearbox') }));
       // 주행 모드 표시, 가라앉는 중 경고
       for (const name in el.modes) writeClass(el.modes[name], 'on', (s.mode || 'normal') === name);
       writeStyle(el.sinkWarn, 'opacity', s.sink > 0 ? Math.min(1, 0.4 + s.sink).toFixed(2) : 0);
       // 타이어 상태: 가장 심한 것 하나만
-      const tire = s.wheelspin > 0.3 ? ['휠스핀', '#ff9a2e'] : s.sliding > 0.25 ? ['미끄러짐!', '#ff4b3a'] : s.understeer > 0.6 ? ['언더스티어', '#ffcf3f'] : ['', ''];
-      writeText(el.tireState, tire[0]);
-      writeStyle(el.tireState, 'color', tire[1]);
+      const tire = s.wheelspin > 0.3 ? 'wheel_spin' : s.sliding > 0.25 ? 'slip' : s.understeer > 0.6 ? 'understeer' : '';
+      writeText(el.tireState, tire && translateText(tire));
+      writeStyle(el.tireState, 'color', tire === 'wheel_spin' ? '#ff9a2e' : tire === 'slip' ? '#ff4b3a' : tire ? '#ffcf3f' : '');
       if (shiftPerfectTimer > 0) {
         shiftPerfectTimer -= 1 / 60;
         if (shiftPerfectTimer <= 0) el.shiftPerfect.style.opacity = 0;
@@ -366,7 +376,7 @@ export function createHud(track) {
         toastTimer -= 1 / 60;
         if (toastTimer <= 0) el.toast.style.opacity = 0;
       }
-      const warn = s.wrongWay ? '역주행 중!' : '';
+      const warn = s.wrongWay ? translateText("on_the_reverse") : '';
       if (warn !== persistentToast) {
         persistentToast = warn;
         if (warn) {
@@ -380,7 +390,7 @@ export function createHud(track) {
       writeClass(document.body, 'hud-message', !!persistentToast || toastTimer > 0 || bannerTimer > 0 || bigTimer > 0 || courseWarning);
       const drivingView = window.game?.camViews?.effective || 'chase';
       if (document.body.dataset.drivingView !== drivingView) document.body.dataset.drivingView = drivingView;
-      drawMinimap(s.carPos, s.carYaw, s.others);
+      drawMinimap(s.carPos, s.carYaw, s.readOthers);
       // 슬립스트림·견인 칩(#draftBox·#towBox)과 바람 줄(#draftLines)은 2026-11-12부터 src/slipFx.js가 그림 (raceSystem.update)
       if (bannerTimer > 0) {
         bannerTimer -= 1 / 60;
@@ -393,8 +403,7 @@ export function createHud(track) {
         if (on)
           s.sectors.forEach((c, i) => {
             const box = secBoxes[i];
-            const compact = touchWanted() && innerHeight <= 380 && innerWidth > innerHeight;
-            const txt = c.time == null ? '-' : c.time.toFixed(c.color === 'live' || compact ? 1 : 3);
+            const txt = c.time == null ? '-' : c.time.toFixed(c.color === 'live' || compactSectors ? 1 : 3);
             if (box._t !== txt) box.span.textContent = box._t = txt;
             if (box._c !== c.color) {
               box.div.className = 'sec ' + c.color + (c.color !== 'live' && c.color !== 'none' ? ' flash' : '');
@@ -407,7 +416,7 @@ export function createHud(track) {
       const gOn = gd != null && isFinite(gd);
       if (gOn !== ghostOn) el.ghostDelta.classList.toggle('on', (ghostOn = gOn));
       if (gOn) {
-        const txt = `<small>👻 ${s.ghostLabel || '고스트'}</small>${gd < 0 ? '−' : '+'}${Math.abs(gd).toFixed(2)}`;
+        const txt = `<small>👻 ${s.ghostLabel || translateText("ghost")}</small>${gd < 0 ? '−' : '+'}${Math.abs(gd).toFixed(2)}`;
         if (txt !== el.ghostDelta._t) {
           el.ghostDelta.innerHTML = el.ghostDelta._t = txt;
           el.ghostDelta.style.color = gd < 0 ? '#7dff6a' : '#ff8a7e';
@@ -427,8 +436,8 @@ export function createHud(track) {
           return (padLabel || keybinds.label(id)) + suffix;
         };
         writeText(el.flightInfo, s.flying
-          ? `✈️ 높이 ${Math.max(0, s.altitude).toFixed(0)}m${s.speed / 3.6 < s.cfg.modes.fly.minSpeed ? ` · ⚠️ 실속! ${flightLabel('dive', '⬇ 하강 버튼으로', '로')} 기수를 내려요` : ''}`
-          : s.speed / 3.6 >= s.cfg.modes.fly.takeoffSpeed ? `🛫 ${flightLabel('climb', '⬆ 상승 버튼을', '를')} 누르면 이륙!` : `이륙 속도 ${spd(s.cfg.modes.fly.takeoffSpeed * 3.6).toFixed(0)} ${unitName()}까지 가속`);
+          ? translateText("height_m", { v0: Math.max(0, s.altitude).toFixed(0), v1: s.speed / 3.6 < s.cfg.modes.fly.minSpeed ? ` ${translateText("realistic_get_down_the_rider", { v0: flightLabel('dive', translateText("with_the_descent_button"), translateText("in")) })}` : '' })
+          : s.speed / 3.6 >= s.cfg.modes.fly.takeoffSpeed ? translateText("take_off_by_pressing", { v0: flightLabel('climb', translateText("click_the_rise_button"), '를') }) : translateText("acceleration_to_take_off_speed", { v0: spd(s.cfg.modes.fly.takeoffSpeed * 3.6).toFixed(0), v1: unitName() }));
       } else writeStyle(el.flightInfo, 'display', 'none');
     },
     /**
@@ -439,7 +448,8 @@ export function createHud(track) {
       const on = !!info;
       if (on !== raceOn) el.raceBox.classList.toggle('on', (raceOn = on));
       if (!on) return;
-      el.racePos.innerHTML = `P${info.pos}<small>/${info.total}</small>`;
+      const position = `P${info.pos}<small>/${info.total}</small>`;
+      if (position !== racePositionHtml) el.racePos.innerHTML = racePositionHtml = position;
       if (lastPos && info.pos !== lastPos) {
         el.racePos.classList.remove('up', 'down');
         void el.racePos.offsetWidth;
@@ -454,15 +464,17 @@ export function createHud(track) {
         }
       }
       lastPos = info.pos;
-      const g = (x) => (!x ? '' : x.laps ? `${x.laps}랩` : `${Math.max(0, x.sec).toFixed(1)}초`);
-      el.raceGaps.innerHTML =
-        (info.ahead ? `<div class="a">▲ ${escH(info.ahead.name)}${info.ahead.gap ? ` ${g(info.ahead.gap)} 앞` : ''}</div>` : '<div class="a">🏁 선두!</div>') +
-        (info.behind ? `<div class="b">▼ ${escH(info.behind.name)}${info.behind.gap ? ` ${g(info.behind.gap)} 뒤` : ''}</div>` : '');
+      const g = (x) => (!x ? '' : x.laps ? translateText("wrap", { v0: x.laps }) : translateText("seconds", { v0: Math.max(0, x.sec).toFixed(1) }));
+      const gaps =
+        (info.ahead ? `<div class="a">▲ ${escH(info.ahead.name)}${info.ahead.gap ? ` ${translateText("in_front_of", { v0: g(info.ahead.gap) })}` : ''}</div>` : `<div class="a">${translateText("leading")}</div>`) +
+        (info.behind ? `<div class="b">▼ ${escH(info.behind.name)}${info.behind.gap ? ` ${translateText("after", { v0: g(info.behind.gap) })}` : ''}</div>` : '');
       // 순위가 막 바뀐 순간 계산 쪽에서 '+-0.025' 같은 값이 와도 이중 부호를 보이지 않게 해요.
       const towerGap = x => /^\+[-−]\d+(?:\.\d+)?$/.test(String(x)) ? '+0.000' : x;
-      el.tower.innerHTML = info.tower
+      const tower = info.tower
         .map((r) => `<div class="tw${r.isPlayer ? ' me' : ''}${r.finished ? ' done' : ''}"><b>${r.pos}</b><i style="background:${escH(r.color)}"></i><span>${escH(r.name)}${r.remote ? ' 🌐' : ''}</span><em>${escH(towerGap(r.gap))}</em></div>`)
         .join('');
+      if (gaps !== raceGapsHtml) el.raceGaps.innerHTML = raceGapsHtml = gaps;
+      if (tower !== towerHtml) el.tower.innerHTML = towerHtml = tower;
     },
     /** 화면 위 띠 알림: 남은 바퀴·마지막 바퀴·최고 랩 (kind = 'final' | 'laps' | 'fastest' | 'champ') */
     banner(text, sub = '', kind = 'laps', seconds = 2.4) {
@@ -488,11 +500,11 @@ export function createHud(track) {
       const key = info.title + '|' + (c ? c.pos + c.name : '');
       if (key === introKey) return;
       introKey = key;
-      el.intro.innerHTML = `<div class="it"><b>${escH(info.title)}</b><span>${escH(info.sub || '')}</span></div>${
+      el.intro.innerHTML = `<div class="it"><b>${escH(info.title)}</b><span>${escH(formatGridSubtitle(info.sub || ""))}</span></div>${
         c
-          ? `<div class="ic${c.isPlayer ? ' me' : ''}" style="--c:${escH(c.color)}"><em>P${c.pos}</em><div><b>${escH(c.name)}${c.isPlayer ? ' (나)' : ''}</b><small>${escH(c.carName || '')}</small></div></div>`
+          ? `<div class="ic${c.isPlayer ? ' me' : ''}" style="--c:${escH(c.color)}"><em>P${c.pos}</em><div><b>${escH(c.name)}${c.isPlayer ? ` ${translateText("you_2")}` : ''}</b><small>${escH(displayCarName(c.carName || ''))}</small></div></div>`
           : ''
-      }<div class="ih">${escH(info.hint || '')}</div>`;
+      }<div class="ih">${escH(displayMessage(info.hint || ""))}</div>`;
       el.intro.classList.add('on');
     },
     /** 바퀴 끝 요약: LAP 2 1:05.123 + 구간 색 칸 */
@@ -560,7 +572,7 @@ export function createHud(track) {
     },
     /** 결과 화면의 온라인 순위표 한 줄 (html, 빈 문자열이면 숨김) */
     setOnline(html) {
-      if (route.get('mode') === 'item') html = html?.replace(/^(봇과|온라인 상대와) 함께 달린 기록은 /, '파워업 레이스 기록은 ');
+      html = resultNotice(html, route.get('mode') === 'item');
       const o = el.results.querySelector('[data-online]');
       if (o) {
         o.innerHTML = html || '';
@@ -578,85 +590,85 @@ export function createHud(track) {
       if (rookie && !firstComplete) {
         firstComplete = true;
         try { localStorage.setItem('gimmick.firstComplete', '1'); localStorage.setItem('gimmick.firstRun', 'done'); } catch {}
-        firstNext = '<div class="nr-next"><b>첫 완주, 해냈어요!</b></div>';
+        firstNext = `<div class="nr-next"><b>${translateText("the_first_completion_i_did_it")}</b></div>`;
       }
-      const nextBtn = (o) => '<button class="gm-btn primary next" data-res="next">' + escH(o.nextLabel || '다음 경기') + '</button>';
+      const nextBtn = (o) => '<button class="gm-btn primary next" data-res="next">' + escH(o.nextLabel || translateText("next_match")) + '</button>';
       const total = lapTimes.reduce((a, b) => a + b, 0);
       const esc = (x) => String(x ?? '').replace(/</g, '&lt;');
       const badges = [];
       const canCompare = !route.has('room') && route.get('mode') !== 'item' && !(info.standings?.length > 1);
-      const modeName = route.has('room') ? (route.get('mode') === 'item' ? '온라인 파워업 레이스' : '온라인 레이스') : info.champ ? '시즌' : route.get('mode') === 'item' ? '파워업 레이스' : route.get('mode') === 'time' ? '타임 어택' : info.standings?.length > 1 ? '봇 레이스' : '혼자 달리기';
+      const modeName = route.has('room') ? (route.get('mode') === 'item' ? translateText("online_power_up_race") : translateText("online_race")) : info.weekend ? translateText("race_weekend") : info.champ ? translateText("season_2") : route.get('mode') === 'item' ? translateText("power_up_race") : route.get('mode') === 'time' ? translateText("time_trial") : info.standings?.length > 1 ? translateText("race_vs_ai") : translateText("running_alone");
       // 최고 기록 = 완주 시간 (여러 바퀴면 모든 바퀴 합)으로 판단 (사용자 요청 2026-11-10)
       const diff = info.prevRace ? total - info.prevRace : 0;
-      const diffTxt = `${diff >= 0 ? '+' : '−'}${Math.abs(diff).toFixed(3)}초`;
-      if (canCompare && info.newRace) badges.push('<span class="badge record-chip">🏆 새 최고 기록!</span>');
+      const diffTxt = translateText("s_2", { v0: diff >= 0 ? '+' : '−', v1: Math.abs(diff).toFixed(3) });
+      if (canCompare && info.newRace) badges.push(`<span class="badge record-chip">${translateText("new_best_record")}</span>`);
       // 부품 조립 (부품 조립 1차 ⑤): 같은 맵 기록이면 조립과 상관없이 비교, 비교 기록의 조립이 이번과 다르면 그 조립(또는 '순정')을 같이 적음
       const bld = info.build && !info.build.stock ? info.build : null;
-      const prevB = info.prevBuild && info.build && info.prevBuild.sig !== info.build.sig ? ` · ${info.prevBuild.stock ? '순정' : '🔧 ' + esc(info.prevBuild.label || info.prevBuild.short)}` : '';
+      const prevB = info.prevBuild && info.build && info.prevBuild.sig !== info.build.sig ? ` · ${info.prevBuild.stock ? translateText("stock") : '🔧 ' + esc(info.prevBuild.label || info.prevBuild.short)}` : '';
       const pn = (info.prevNote ? ` · ${esc(info.prevNote)}` : '') + prevB; // 다른 차로 낸 기록이면 그 차 이름
-      if (canCompare && info.newRace && info.prevRace) badges.push(`<span class="badge gray">이전 ${fmtTime(info.prevRace)}${pn} → <strong class="record-delta">${diffTxt}</strong></span>`);
-      if (canCompare && !info.newRace && info.prevRace) badges.push(`<span class="badge gray">최고 기록 ${fmtTime(info.prevRace)}${pn} (${diffTxt})</span>`);
-      if (canCompare && info.carRecord) badges.push('<span class="badge">🏎️ 이 차 최고 기록!</span>');
-      if (canCompare && info.newLap && lapTimes.length > 1) badges.push('<span class="badge gray">⚡ 최고 랩 갱신</span>');
-      else if (canCompare && info.newLap && !info.newRace) badges.push('<span class="badge">⚡ 새 최고 랩!</span>');
-      if (info.assist) badges.push('<span class="badge gray" title="브레이크·조향 도움을 켜거나 견인(뒤처지면 끌어당겨 줌)을 받고 달린 기록">🛟 도움 켬</span>');
+      if (canCompare && info.newRace && info.prevRace) badges.push(`<span class="badge gray">${translateText("previous_2", { v0: fmtTime(info.prevRace), v1: pn })} <strong class="record-delta">${diffTxt}</strong></span>`);
+      if (canCompare && !info.newRace && info.prevRace) badges.push(`<span class="badge gray">${translateText("best_record_2", { v0: fmtTime(info.prevRace), v1: pn, v2: diffTxt })}</span>`);
+      if (canCompare && info.carRecord) badges.push(`<span class="badge">${translateText("this_car_s_best_record")}</span>`);
+      if (canCompare && info.newLap && lapTimes.length > 1) badges.push(`<span class="badge gray">${translateText("the_best_lap_update")}</span>`);
+      else if (canCompare && info.newLap && !info.newRace) badges.push(`<span class="badge">${translateText("new_super_rap")}</span>`);
+      if (info.assist) badges.push(`<span class="badge gray" title="${translateText("records_running_after_turning_on_break")}">${translateText("help_on")}</span>`);
       // 레이스(봇·온라인): 순위 결과표, 구간 기록표
       const SC = { purple: '#c98bff', green: '#5cff8a', yellow: '#ffd23a' };
-      const standHtml = info.standings && info.standings.length > 1 ? `<table class="stand">${standRows(info.standings)}</table>${info.standings.some(r => r.projected) ? '<p class="res-rule res-projected">≈는 아직 달리는 차의 예상 기록이에요.</p>' : ''}` : '';
+      const standHtml = info.standings && info.standings.length > 1 ? `<table class="stand">${standRows(info.standings)}</table>${info.standings.some(r => r.projected) ? `<p class="res-rule res-projected">${translateText("is_the_expected_record_for_a")}</p>` : ''}` : '';
       // 랩·섹터를 한 표로 묶고 긴 경주만 펼쳐 보기.
       const hasSectors = !!info.sectorLaps?.length;
       const lapRow = (t, i) => '<tr class="' + (t === best ? 'best' : '') + '"><td>L' + (i + 1) + (t === best ? ' ★' : '') + '</td><td>' + fmtTime(t) + '</td>' + (hasSectors ? [0,1,2].map(k => { const sp = info.sectorLaps[i]?.[k]; return '<td style="color:' + (SC[sp?.color] || '#bccbdf') + '">' + (sp ? sp.time.toFixed(3) : '—') + '</td>'; }).join('') : '') + '</tr>';
-      const tableHead = '<tr class="hd"><td>랩</td><td>시간</td>' + (hasSectors ? '<td>S1</td><td>S2</td><td>S3</td>' : '') + '</tr>';
-      const lapHtml = '<table class="laps res-times">' + tableHead + lapTimes.slice(0,4).map(lapRow).join('') + '</table>' + (lapTimes.length > 4 ? '<details class="res-detail"><summary>전체 ' + lapTimes.length + '바퀴 보기</summary><table class="res-times">' + tableHead + lapTimes.slice(4).map((t,i) => lapRow(t,i+4)).join('') + '</table></details>' : '') + (info.theoretical ? '<div class="res-theory">이론상 최고 랩 <b>' + fmtTime(info.theoretical) + '</b></div>' : '');
+      const tableHead = `<tr class="hd"><td>${translateText("lab")}</td><td>${translateText("time")}</td>` + (hasSectors ? '<td>S1</td><td>S2</td><td>S3</td>' : '') + '</tr>';
+      const lapHtml = '<table class="laps res-times">' + tableHead + lapTimes.slice(0,4).map(lapRow).join('') + '</table>' + (lapTimes.length > 4 ? `<details class="res-detail"><summary>${translateText("whole")} ` + lapTimes.length + `${translateText("view_wheels")}</summary><table class="res-times">` + tableHead + lapTimes.slice(4).map((t,i) => lapRow(t,i+4)).join('') + '</table></details>' : '') + (info.theoretical ? `<div class="res-theory">${translateText("theoretically_the_best_rap_2")} <b>` + fmtTime(info.theoretical) + '</b></div>' : '');
       const ch = info.champ;
       // 순위는 아래 순위표와 같은 standings에서 (온라인: 먼저 들어온 상대가 늦게 알려져도 표·제목·시상대가 같게)
       const myRow = info.standings && info.standings.find((r) => r.isPlayer);
       if (myRow && myRow.pos) info.position = myRow.pos;
       el.results._pos = info.position;
       el.results._seasonFinal = !!(ch && ch.final);
-      let title = info.position ? (info.position === 1 ? '우승!' : `${info.position}위`) : '완주!';
-      if (ch && ch.final) title = ch.table[0] && ch.table[0].isPlayer ? '시즌 챔피언!' : `시즌 ${(ch.table.find((r) => r.isPlayer) || {}).pos || '-'}위`;
+      let title = info.position ? (info.position === 1 ? translateText("win") : translateText("above", { v0: info.position })) : translateText("completion");
+      if (ch && ch.final) title = ch.table[0] && ch.table[0].isPlayer ? translateText("season_champion") : translateText("season_3", { v0: (ch.table.find((r) => r.isPlayer) || {}).pos || '-' });
       // 시상대: 시즌이 끝났으면 시즌 순위, 아니면 이번 경기 순위
       const podRows = ch && ch.final
-        ? ch.table.slice(0, 3).map((r) => ({ ...r, sub: `${r.points}점` }))
+        ? ch.table.slice(0, 3).map((r) => ({ ...r, sub: translateText("point", { v0: r.points }) }))
         : info.standings && info.standings.length > 2
           ? info.standings.slice(0, 3)
           : null;
       const champMe = ch?.table.find(r => r.isPlayer);
       // 시즌 점수 합계는 접지 않고 따로 보이는 칸으로 (사용자 요청 2026-11-17: 그 라운드까지 모두의 점수 합)
       const champBlock = '';
-      const seasonPanel = ch ? '<section class="res-panel res-season"><h3>🏆 시즌 순위<small>' + (ch.final ? '최종' : ch.no + '/' + ch.total + '경기 뒤') + ' · 나 ' + (champMe?.pos || '—') + '위 ' + (champMe?.points || 0) + '점</small></h3>' + champHtml(ch) + '</section>' : '';
+      const seasonPanel = ch ? `<section class="res-panel res-season"><h3>${translateText("season_rankings")}<small>` + (ch.final ? translateText("final") : ch.no + '/' + ch.total + translateText("after_the_game")) + ` ${translateText("me")} ` + (champMe?.pos || '—') + `${translateText("top")} ` + (champMe?.points || 0) + `${translateText("point_2")}</small></h3>` + champHtml(ch) + '</section>' : '';
       // 보상 띠 (rewards1): 완주 시간 아래 XP·코인·다음 보상, 레벨이 오르면 스크롤 맨 위에 레벨 업 카드. 못 만들면 예전 칸 그대로
       let rw = null;
-      try { rw = info.meta ? prepareRewards(info.meta, { carId: route.get('car') || 'f1', room: route.has('room') }) : null; } catch (err) { console.warn('보상 띠', err); }
+      try { rw = info.meta ? prepareRewards(info.meta, { carId: route.get('car') || 'f1', room: route.has('room') }) : null; } catch (err) { console.warn(translateText("reward_band"), err); }
       el.results.innerHTML = `<div class="res res-dashboard${standHtml || ch ? ' wide has-rivals' : ''}${ch && ch.final ? ' final' : ''}${info.newRace ? ' new-record' : info.newLap ? ' new-lap' : ''}">
         <div class="res-head">
-        <div class="res-identity"><div class="res-title"><span class="flag">${info.position === 1 || (ch && ch.final) ? '🏆' : '🏁'}</span><h2>${title}</h2></div><div class="who">${esc(info.map || '')}${info.car ? ' · ' + esc(info.car) : ''} · ${modeName}${bld ? ` <span class="res-build" title="부품 조립: ${esc(bld.summary).replace(/"/g, '&quot;')}" style="display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;margin-left:4px;padding:0 8px;border-radius:999px;font-size:.86em;line-height:1.6;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16)">🔧 ${esc(bld.label || bld.short)}</span>` : ''}${academy.top() ? licenseChip(academy.top(), 20) : ''}</div></div>
-        <div class="res-clock"><small>완주 시간</small><div class="total">${fmtTime(total)}</div></div>
+        <div class="res-identity"><div class="res-title"><span class="flag">${info.position === 1 || (ch && ch.final) ? '🏆' : '🏁'}</span><h2>${title}</h2></div><div class="who">${esc(info.map || '')}${info.car ? ' · ' + esc(displayCarName(info.car)) : ''} · ${modeName}${bld ? ` <span class="res-build" title="${translateText("parts_assembly_2", { v0: esc(bld.summary).replace(/"/g, '&quot;') })}" style="display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;margin-left:4px;padding:0 8px;border-radius:999px;font-size:.86em;line-height:1.6;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16)">🔧 ${esc(bld.label || bld.short)}</span>` : ''}${academy.top() ? licenseChip(academy.top(), 20) : ''}</div></div>
+        <div class="res-clock"><small>${translateText("finish_time")}</small><div class="total">${fmtTime(total)}</div></div>
         <div class="badges">${badges.join('')}</div>
-        <div class="online" data-online>${route.get('mode') === 'item' ? '파워업 레이스 기록은 내 기록·고스트·온라인 순위표에 안 남아요' : ''}</div>
+        <div class="online" data-online>${route.get('mode') === 'item' ? translateText("power_up_race_records_do_not") : ''}</div>
         </div>
         <div class="res-scroll">
         ${rw ? levelUpHtml(rw) : ''}
         <div class="res-grid">
           ${seasonPanel}
-          <section class="res-panel res-records"><h3>주행 기록 <small>${lapTimes.length} LAP</small></h3>${lapHtml}${firstNext}</section>
-          ${info.meta ? '<section class="res-panel res-rewards"><h3>' + (rw ? '업적 · 목표' : '경험치 · 보상') + '</h3>' + (rw ? rewardDetailsHtml(info.meta) : metaResultsHtml(info.meta)) + '</section>' : ''}
-          ${standHtml || ch ? '<section class="res-panel res-rank"><h3>레이스 결과' + (info.position ? '<small>' + info.position + '위 / ' + (info.standings?.length || '') + '</small>' : '') + '</h3>' + (podRows ? podiumHtml(podRows, ch?.final ? 'season' : '') : '') + standHtml + champBlock + '</section>' : ''}
+          <section class="res-panel res-records"><h3>${translateText("lap_times")} <small>${lapTimes.length} LAP</small></h3>${info.weekend ? `<p class="rw-result">${translateText("preliminary_grid_feet_top_rap", { v0: info.weekend.skipped ? translateText("skip") : info.weekend.qualifyingPosition ? info.weekend.qualifyingPosition + translateText("top") : translateText("no_valid_record"), v1: info.weekend.gridPosition, v2: info.weekend.stops, v3: fmtTime(best) })}</p>` : ''}${lapHtml}${firstNext}</section>
+          ${info.meta ? '<section class="res-panel res-rewards"><h3>' + (rw ? translateText("achievements_and_goals") : translateText("experience_points_and_rewards")) + '</h3>' + (rw ? rewardDetailsHtml(info.meta) : metaResultsHtml(info.meta)) + '</section>' : ''}
+          ${standHtml || ch ? `<section class="res-panel res-rank"><h3>${translateText("race_results")}` + (info.position ? '<small>' + info.position + `${translateText("above_2")} ` + (info.standings?.length || '') + '</small>' : '') + '</h3>' + (podRows ? podiumHtml(podRows, ch?.final ? 'season' : '') : '') + standHtml + champBlock + '</section>' : ''}
           ${cornerHtml(info.corners)}
         </div>
         </div>
         ${rw ? '<div class="rc-result-rewards">' + rewardBandHtml(rw) + '</div>' : ''}
         <div class="btns">
           <div class="ra-main">
-            ${info.noRestart ? '' : '<button class="gm-btn primary" data-res="restart">다시 하기 <kbd>Enter</kbd></button>'}
+            ${info.noRestart ? '' : `<button class="gm-btn primary" data-res="restart">${translateText("race_again")} <kbd>Enter</kbd></button>`}
             ${ch && (info.hasNext || ch.final) ? nextBtn(info) : ''}
           </div>
           <div class="ra-sub">
-            ${info.replay ? '<button class="gm-btn sub" data-res="replay"><span class="ic">▶</span>리플레이</button>' : ''}
-            ${info.corners?.rows?.length ? '<button class="gm-btn sub corner-toggle" data-res="corners" aria-controls="resultCorners" aria-expanded="false">코너 분석</button>' : ''}
-            <button class="gm-btn sub" data-res="car">${route.has('room') ? '방 나가기' : '차·맵 바꾸기'}</button>
-            <button class="gm-btn sub" data-res="home">홈으로</button>
+            ${info.replay ? `<button class="gm-btn sub" data-res="replay" title="${translateText("tv_broadcast_highlight_photo_mode")}"><span class="ic">▶</span>${translateText("replay_3")}</button>` : ''}
+            ${info.corners?.rows?.length ? `<button class="gm-btn sub corner-toggle" data-res="corners" aria-controls="resultCorners" aria-expanded="false">${translateText("corner_analysis_2")}</button>` : ''}
+            <button class="gm-btn sub" data-res="car">${route.has('room') ? translateText("leaving_the_room") : translateText("changing_the_car_and_map")}</button>
+            <button class="gm-btn sub" data-res="home">${translateText("home_4")}</button>
           </div>
         </div></div>`;
       if (gamepad.connected()) {
@@ -690,7 +702,9 @@ export function createHud(track) {
         if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(key) && (!active?.closest('details') || active.tagName === 'BUTTON')) {
           ev.preventDefault(); ev.stopImmediatePropagation();
           const i = buttons.indexOf(active), back = key === 'ArrowLeft' || key === 'ArrowUp';
-          buttons[Math.max(0, Math.min(buttons.length - 1, i < 0 ? 0 : i + (back ? -1 : 1)))]?.focus();
+          const next = buttons[Math.max(0, Math.min(buttons.length - 1, i < 0 ? 0 : i + (back ? -1 : 1)))];
+          if (next && next !== active) playUiSfx('move');
+          next?.focus();
         } else if (key === 'Enter' && active?.matches('#results button:not([data-res="restart"])')) {
           ev.preventDefault(); ev.stopImmediatePropagation();
           if (!ev.repeat) active.click();
@@ -699,6 +713,7 @@ export function createHud(track) {
       el.results.querySelectorAll('[data-res]').forEach((b) =>
         b.addEventListener('click', (ev) => {
           ev.preventDefault();
+          playUiSfx(b.dataset.res === 'corners-close' ? 'back' : 'select');
           if (b.dataset.res === 'corners' || b.dataset.res === 'corners-close') {
             setCorners(b.dataset.res === 'corners' && cornerPanel.hidden);
             return;
@@ -714,7 +729,7 @@ export function createHud(track) {
       else sections.forEach((section, index) =>
         enterView(section, 'up', { duration: 228, distance: 12, delay: Math.min(index * 20, 120) })
       );
-      if (rw) try { mountRewards(el.results, rw); } catch (err) { console.warn('보상 띠', err); }
+      if (rw) try { mountRewards(el.results, rw); } catch (err) { console.warn(translateText("reward_band"), err); }
       // 완주 보상은 결과 표에서 합계를 보여 줌. 별도의 XP·업적 알림은 겹치지 않게 정리.
       document.getElementById('xpPill')?.remove();
       window.dispatchEvent(new CustomEvent('gimmick:resultsOpen'));
@@ -723,6 +738,7 @@ export function createHud(track) {
       }
       if (info.newRace || info.newLap) recordCelebration(el.results.querySelector('.res'), !!info.newRace);
       else if (!reducedResultsMotion() && (!info.meta?.celebration || info.meta.celebration.id === 'stock') && (info.position === 1 || (ch?.final && ch.table[0]?.isPlayer))) confetti(el.results.querySelector('.res'), ch?.final ? 60 : 36);
+      if (rw?.levelUp) stopLevelCue = playUiSfx('level', info.newRace || info.newLap ? 530 : 70);
       // 결과 화면 위에 남은 안내 글자는 지움
       el.toast.style.opacity = 0;
       toastTimer = 0;
@@ -736,20 +752,20 @@ export function createHud(track) {
         const projected = rows.some(r => r.projected);
         let note = el.results.querySelector('.res-projected');
         if (projected && !note) {
-          t.insertAdjacentHTML('afterend', '<p class="res-rule res-projected">≈는 아직 달리는 차의 예상 기록이에요.</p>');
+          t.insertAdjacentHTML('afterend', `<p class="res-rule res-projected">${translateText("is_the_expected_record_for_a")}</p>`);
           note = el.results.querySelector('.res-projected');
         }
         if (note) note.hidden = !projected;
       }
       const positionNote = el.results.querySelector('.res-rank h3 > small');
       const playerRow = rows?.find(r => r.isPlayer);
-      if (positionNote && playerRow) positionNote.textContent = playerRow.pos + '위 / ' + rows.length;
+      if (positionNote && playerRow) positionNote.textContent = playerRow.pos + `${translateText("above_2")} ` + rows.length;
       // 내 순위가 바뀌었으면(온라인 상대의 완주가 늦게 도착) 제목·깃발·시상대도 같이 고침. 시즌 끝 화면은 시즌 순위라 그대로
       const me = rows && rows.find((r) => r.isPlayer);
       if (!me || !me.pos || me.pos === el.results._pos || el.results._seasonFinal) return;
       el.results._pos = me.pos;
       const h = el.results.querySelector('.res h2'), f = el.results.querySelector('.res .flag');
-      if (h) h.textContent = me.pos === 1 ? '우승!' : `${me.pos}위`;
+      if (h) h.textContent = me.pos === 1 ? translateText("win") : translateText("above", { v0: me.pos });
       if (f) f.textContent = me.pos === 1 ? '🏆' : '🏁';
       const pd = el.results.querySelector('.res .podium');
       if (pd && rows.length > 2) pd.outerHTML = podiumHtml(rows.slice(0, 3));

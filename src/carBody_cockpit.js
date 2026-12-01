@@ -8,6 +8,12 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
 const { clamp, lerp } = THREE.MathUtils;
 const FIT = {
+  longtail: { kind: 'canopy', eye: [.13, .14], fov: -6, half: .66, cowl: [-.44, 1.19], roof: [.235, .40], noseRoom: .22, dash: '#31282c' },
+  trident: { kind: 'canopy', eye: [.12, .13], fov: -5, half: .54, cowl: [-.47, 1.05], roof: [.21, .36], noseRoom: .27, dash: '#26393a', electric: true },
+  crossback: { kind: 'cabin', eye: [.15, .13], fov: -4, half: .75, cowl: [-.52, 1.15], roof: [.24, .59], noseRoom: .27, dash: '#252f3d', cutFloor: true },
+  targa: { kind: 'cabin', eye: [.115, .14], fov: -5, half: .69, cowl: [-.46, .96], roof: [.19, .38], noseRoom: .24, dash: '#3b3145', analog: true },
+  trail: { kind: 'cabin', eye: [.135, .10], fov: -2, half: .69, cowl: [-.54, .82], roof: [.245, .56], noseRoom: .33, dash: '#3b3b31', analog: true, cutFloor: true },
+  notch: { kind: 'cabin', eye: [.125, .11], fov: -3, half: .69, cowl: [-.51, 1.02], roof: [.24, .44], noseRoom: .29, dash: '#49382d', analog: true },
   f1:       { kind: 'formula', eye: [.10, .20], fov: -7, rim: .335, dash: '#20252b', halo: { width: 1, length: 1, nose: .94, stalk: .83, stalkOffset: .008 } },
   proto:    { kind: 'formula', eye: [.12, .23], fov: -6, rim: .355, dash: '#262a30', halo: { width: 1.08, length: 1.04, nose: 1.02, stalk: .72 } },
   rocket:   { kind: 'formula', eye: [.10, .19], fov: -6, rim: .350, dash: '#25252e', halo: { width: .92, length: 1.08, nose: 1.08, stalk: .55 } },
@@ -105,7 +111,7 @@ function buildCabin(bin, m, fit, look, eye) {
   const roadster = kind === 'roadster';
   const tall = ['truck', 'van'].includes(look.style);
   const rally = look.style === 'rally';
-  const electric = look.style === 'ev';
+  const electric = look.style === 'ev' || fit.electric;
   const [dashY, dashZ] = fit.cowl;
   const lipY = tall ? -.405 : -.371;
   const dashTop = [[center-h,lipY,.65],[center+h,lipY,.65],
@@ -378,7 +384,7 @@ export function buildCockpit({ body, A, look }) {
   wheelKit.flush(false);
 
   const dial = createCockpitInstruments(fit.analog ? 'analog' : 'digital', '#' + accent.getHexString());
-  const electric = look.style === 'ev';
+  const electric = look.style === 'ev' || fit.electric;
   const size = onWheel ? (formula ? .245 : .150) : electric ? .49 : fit.analog ? .37 : .35;
   const height = size * (electric ? .27 : formula ? .40 : .45);
   const screen = add(new THREE.PlaneGeometry(size,height), dial.material, 0, 0, 0, onWheel ? rimPivot : interior);

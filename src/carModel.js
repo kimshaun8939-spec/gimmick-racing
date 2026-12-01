@@ -58,6 +58,12 @@ import { buildTruck } from './carBody_truck.js';
 import { buildEV } from './carBody_ev.js';
 import { buildWedge } from './carBody_wedge.js';
 import { buildVan } from './carBody_van.js';
+import { buildLongtail } from './carBody_longtail.js';
+import { buildTrident } from './carBody_trident.js';
+import { buildCrossback } from './carBody_crossback.js';
+import { buildTarga } from './carBody_targa.js';
+import { buildTrail } from './carBody_trail.js';
+import { buildNotch } from './carBody_notch.js';
 import { applyCostume, dressCar } from './carCostumes.js';
 import { buildRacingBoat } from './carBody_boat.js';
 import { buildAccelKit, accelIdentity } from './carBody_accel.js';
@@ -175,6 +181,12 @@ function glowTexture() {
 
 /** 차 종류별 기본 색 (cars.json의 look에 적힌 값이 있으면 그것이 우선) */
 export const LOOK_DEFAULTS = {
+  longtail: {"style":"longtail","body":"#731b38","accent":"#d1b889","trim":"#d3a570","rim":"#29282e","wall":null,"helmet":"#d1b889","number":"31","numberBg":"#d1b889","numberFg":"#731b38"},
+  trident: {"style":"trident","body":"#466569","accent":"#e1e6d6","trim":"#56c2b3","rim":"#17282a","wall":null,"helmet":"#e1e6d6","number":"37","numberBg":"#e1e6d6","numberFg":"#466569"},
+  crossback: {"style":"crossback","body":"#305d88","accent":"#e0d9ca","trim":"#bd482b","rim":"#2f333b","wall":null,"helmet":"#e0d9ca","number":"43","numberBg":"#e0d9ca","numberFg":"#305d88"},
+  targa: {"style":"targa","body":"#695883","accent":"#e9d7aa","trim":"#cea468","rim":"#403f45","wall":null,"helmet":"#e9d7aa","number":"49","numberBg":"#e9d7aa","numberFg":"#695883"},
+  trail: {"style":"trail","body":"#52624a","accent":"#ddd5b7","trim":"#b47442","rim":"#39403b","wall":null,"helmet":"#ddd5b7","number":"55","numberBg":"#ddd5b7","numberFg":"#52624a","tire":"knobby"},
+  notch: {"style":"notch","body":"#bd9b70","accent":"#ded3ba","trim":"#5a412c","rim":"#66615b","wall":null,"helmet":"#ded3ba","number":"61","numberBg":"#ded3ba","numberFg":"#bd9b70"},
   f1: { style: 'f1', body: '#e8463a', accent: '#f3f4f6', trim: '#16181d', rim: '#2a2d33', wall: '#ffd23a', helmet: '#ffd23a', number: '7', numberBg: '#f3f4f6', numberFg: '#14161b' },
   gt: { style: 'gt', body: '#1d3a8a', accent: '#f4f5f7', trim: '#c9a227', rim: '#c9a227', wall: null, helmet: '#f4f5f7', number: '23', numberBg: '#f4f5f7', numberFg: '#1d3a8a' },
   rally: { style: 'rally', body: '#f5c518', accent: '#18191c', trim: '#1fb85a', rim: '#f1f1f1', wall: null, helmet: '#1fb85a', number: '5', numberBg: '#ffffff', numberFg: '#18191c' },
@@ -334,7 +346,7 @@ export function T3(add, mat, a, b, r = 0.02) {
 // ------------------------------------------------------------------ 큐브 밴 (2026-11-10 차고 추가): 네모난 꼬마 밴. 큰 창문, 다른 색 지붕, 지붕 짐칸, 동그란 눈 헤드라이트
 // buildVan → carBody_van.js
 
-const BUILDERS = { f1: buildF1, gt: buildGT, rally: buildRally, proto: buildProto, rocket: buildRocket, buggy: buildBuggy, hatch: buildHatch, muscle: buildMuscle, hyper: buildHyper, kart: buildKart, roadster: buildRoadster, truck: buildTruck, ev: buildEV, wedge: buildWedge, van: buildVan };
+const BUILDERS = { f1: buildF1, gt: buildGT, rally: buildRally, proto: buildProto, rocket: buildRocket, buggy: buildBuggy, hatch: buildHatch, muscle: buildMuscle, hyper: buildHyper, kart: buildKart, roadster: buildRoadster, truck: buildTruck, ev: buildEV, wedge: buildWedge, van: buildVan, longtail: buildLongtail, trident: buildTrident, crossback: buildCrossback, targa: buildTarga, trail: buildTrail, notch: buildNotch };
 
 /** 울퉁불퉁한 오프로드 타이어 돌기 (타이어 둘레에 엇갈린 블록) */
 function knobGeometry(r, wd) {

@@ -1,32 +1,43 @@
 // Shared opt-in photo surfaces. No scene/physics mutations; URLs are relative to this module.
 import * as THREE from 'three';
 import { settings } from './settings.js';
+import { reducedGraphics } from './gfxConfig.js';
+import { reduceTextureSize } from './lodTexture.js';
 const cache = new Map(), pending = [];
+const roadwayAssets = new Set(['asphalt_track', 'concrete_floor']);
 export const pbrStats = { loaded: 0, errors: [], textures: [] };
+const compactTexture = asset => reducedGraphics() && !roadwayAssets.has(asset);
 function texture(asset, kind) {
   const key = asset + '/' + kind;
   if (cache.has(key)) return cache.get(key);
   let done;
   pending.push(new Promise(resolve => { done = resolve; }));
+  const compact = compactTexture(asset);
   const t = new THREE.TextureLoader().load(new URL('./art/tex/' + key + '.webp', import.meta.url).href,
-    tex => { pbrStats.loaded++; pbrStats.textures.push({key, width:tex.image.width,height:tex.image.height}); done(); },
+    tex => {
+      if (compact) reduceTextureSize(tex, kind === 'diff' ? 512 : 256);
+      pbrStats.loaded++;
+      pbrStats.textures.push({ key, width: tex.image.width, height: tex.image.height });
+      done();
+    },
     undefined, () => { pbrStats.errors.push(key); done(); });
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = kind === 'diff' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = compact ? 2 : 4;
   cache.set(key, t);
   return t;
 }
 export const pbrReady = () => Promise.all(pending);
 export function preloadPbr(assets) {
-  for(const asset of assets){texture(asset,'diff');texture(asset,'arm');if(settings.get('quality')!=='medium')texture(asset,'nor_gl');}
+  const normals = settings.get('quality') !== 'medium';
+  for(const asset of assets){texture(asset,'diff');texture(asset,'arm');if(normals&&!compactTexture(asset))texture(asset,'nor_gl');}
   return pbrReady();
 }
 
 /** Photo PBR with metre-scale mapping. clone preserves shaders through staticBatch. */
 export function photoMaterial(asset, options = {}) {
   const { scale = 4, snow = false, road = false, ice = false, paint = null, ...props } = options;
-  const medium = settings.get('quality') === 'medium';
+  const medium = settings.get('quality') === 'medium' || compactTexture(asset);
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0,
     envMapIntensity: .12, ...props, map:texture(asset,'diff'),
     normalMap: medium ? null : texture(asset,'nor_gl'),

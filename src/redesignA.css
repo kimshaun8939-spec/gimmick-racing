@@ -693,3 +693,30 @@ body:not(:has(#home [data-view="car"].on)) :is(.cm-bubble,.cm-tip) .gm-btn.prima
 #pauseMenu.pm-detail .pm-side .pm-welcome { display: none; }
 #pauseMenu .pm-side .pm-welcome .laps { display: flex; gap: 4px; flex-wrap: wrap; }
 #pauseMenu .pm-side .pm-welcome .laps > span { padding: 3px 6px; background: var(--rc-raised); border-radius: var(--rc-radius); }
+:lang(en) #home .hm-menu .hm-list .hx-tile .t { min-width: 0; }
+:lang(en) #home .hm-menu .hm-list .hx-tile .t > b {
+  white-space: normal;
+  line-height: 1.15;
+}
+:lang(en) #home .h-map .mission-medal > span { white-space: nowrap; }
+:lang(en) #home .h-modes .h-modecard small { line-height: 1.15; }
+
+@media (max-height: 480px) and (min-width: 600px) {
+  :lang(en) #home#home .mp-list .h-mapgrid { grid-auto-rows: minmax(76px, auto); }
+  :lang(en) #home#home .mp-list .h-map { min-height: 76px; }
+}
+
+@media (max-width: 650px) {
+  :lang(en) #home .hr-mchip .tx b {
+    white-space: normal;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+  :lang(en) #home .hm-tutorial > span { min-width: 0; }
+  :lang(en) #home .hm-tutorial > span:last-child { flex: none; }
+  :lang(en) #results .res-dashboard .res-title h2 {
+    font-size: clamp(22px, 7vw, 32px);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

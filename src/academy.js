@@ -1,3 +1,4 @@
+import { t as translateText } from './i18n.js';
 // 드라이빙 아카데미 (2026-11-12): 레슨 하나씩 "설명(그림) → 시범 주행 → 따라 하기 → 성적표(동·은·금)" + 라이선스 시험 C → B → A → S
 //   주소: ?map=..&car=..&academy=<레슨 id>  ·  시험 ?academy=exam&lic=C&task=0
 //   (main.js가 이 파일의 startAcademy(game)을 부름. 아직 연결 전이면 academyStore.js가 주소를 보고 스스로 불러옴)
@@ -9,7 +10,7 @@ import { keybinds, actionsFor, codeLabel } from './keybinds.js';
 import { pad, padKbd } from './gamepad.js';
 import { settings, uiSound } from './settings.js';
 import { raceUrl, homeUrl, setLast } from './gameData.js';
-import { touch, touchWanted } from './touch.js';
+import { touch, touchWanted, touchSteeringCue } from './touch.js';
 import { createCoachUI, createDemo, momentText, demoButtonsHtml } from './tutorialDemo.js';
 import { coachSpeed } from './brakeNeed.js';
 import { LESSON_TEXT, EXAM_TEXT } from './academyText.js';
@@ -25,10 +26,10 @@ import { paintOf } from './unlocks.js';
 
 const EX_KEY = 'gimmick.academy.exam';
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const TOUCH_LBL = { throttle: '▲ 가속', brake: '▼ 브레이크', climb: '⬆ 상승', dive: '⬇ 하강', respawn: '↺ 복귀', left: '◀', right: '▶' };
+const TOUCH_LBL = { throttle: translateText("throttle"), brake: translateText("brake_2"), climb: translateText("climb"), dive: translateText("descend"), respawn: translateText("reset"), left: '◀', right: '▶' };
 const onTouch = () => !pad.usingPad() && touchWanted();
 const DRIVE_IDS = new Set(['throttle', 'brake', 'left', 'right']);
-const K = (id) => (onTouch() && TOUCH_LBL[id] ? `<kbd>${TOUCH_LBL[id]}</kbd>` : pad.usingPad() && pad.get(id) != null ? pad.html(id) : keybinds.html(id, DRIVE_IDS.has(id) ? 2 : 1));
+const K = (id) => (onTouch() && TOUCH_LBL[id] ? `<kbd>${id === 'left' || id === 'right' ? touchSteeringCue(id) : TOUCH_LBL[id]}</kbd>` : pad.usingPad() && pad.get(id) != null ? pad.html(id) : keybinds.html(id, DRIVE_IDS.has(id) ? 2 : 1));
 const MEDAL_CLS = ['none', 'bronze', 'silver', 'gold'];
 const ENV_KEYS = ['mode', 'bots', 'drs', 'tow'];
 
@@ -124,11 +125,11 @@ export function startAcademy(game) {
     afterTeleport(t);
   }
 
-  const ctx = { game, car, track, race, line, N, ds, W, M, fwd, placeRolling, kbd: kbdTd, K, cname: (c) => (c && c.num ? `T${c.num}` : '코너') };
+  const ctx = { game, car, track, race, line, N, ds, W, M, fwd, placeRolling, kbd: kbdTd, K, cname: (c) => (c && c.num ? `T${c.num}` : translateText("corner")) };
   try {
     ctx.spots = pickSpots(ctx);
   } catch (e) {
-    console.warn('아카데미 연습 자리 찾기 실패', e);
+    console.warn(translateText("the_academy_practice_failed_to_find"), e);
     ctx.spots = {};
   }
 
@@ -156,7 +157,7 @@ export function startAcademy(game) {
   root.className = 'acad';
   root.innerHTML = `
     <div class="tut-card-wrap"><div class="tut-card ac-card">
-      <div class="tut-top"><span class="tut-chip"></span><div class="ac-crumb"></div><button class="tut-x" data-t="home" title="아카데미로">✕</button></div>
+      <div class="tut-top"><span class="tut-chip"></span><div class="ac-crumb"></div><button class="tut-x" data-t="home" title="${translateText("to_the_academy")}">✕</button></div>
       <div class="tut-hero"><div class="tut-ic"></div><h2></h2></div>
       <div class="tut-body"></div>
       <div class="tut-btns"></div>
@@ -166,7 +167,7 @@ export function startAcademy(game) {
       <div class="tut-pb"></div>
       <div class="tut-goals"></div>
       <div class="tut-hint"></div>
-      <div class="tut-pbtns"><button class="gm-btn small" data-t="retry">↺ 다시 <span class="k"></span></button><button class="gm-btn small" data-t="demo">▶ 시범</button><button class="gm-btn small" data-t="slow">🐢 천천히</button><button class="gm-btn small" data-t="card">? 설명</button><button class="gm-btn small" data-t="home">🎓 나가기</button></div>
+      <div class="tut-pbtns"><button class="gm-btn small" data-t="retry">${translateText("retry")} <span class="k"></span></button><button class="gm-btn small" data-t="demo">${translateText("demo")}</button><button class="gm-btn small" data-t="slow">${translateText("slow_motion")}</button><button class="gm-btn small" data-t="card">${translateText("briefing")}</button><button class="gm-btn small" data-t="home">${translateText("exit")}</button></div>
     </div>
     <div class="tut-burst"><div class="ok">✓</div><div class="tx"></div><div class="sub"></div></div>`;
   document.body.appendChild(root);
@@ -218,7 +219,7 @@ export function startAcademy(game) {
       P = spot ? L.plan(ctx, spot) : null;
       if (P && target != null) P.target = target;
     } catch (e) {
-      console.warn('아카데미 레슨 준비 실패', id, e);
+      console.warn(translateText("academy_preparation_failed"), id, e);
       P = null;
     }
   }
@@ -243,22 +244,22 @@ export function startAcademy(game) {
   function crumb() {
     if (exam) {
       const m = lic();
-      return `<span class="ac-exam">${licenseBadge(m.id, { size: 22 })} ${esc(m.name)} 시험</span>` + m.tasks.map((t, j) => {
+      return `<span class="ac-exam">${translateText("exam", { v0: licenseBadge(m.id, { size: 22 }), v1: esc(m.name) })}</span>` + m.tasks.map((t, j) => {
         const r = exam.results[j];
         const cls = j === exam.i ? 'cur' : r ? (r.medal >= m.need ? 'ok' : 'bad') : '';
         return `<i class="${cls}" title="${esc(lessonMeta(t).name)}">${r ? MEDALS[r.medal] || '✗' : j + 1}</i>`;
       }).join('');
     }
     const best = academy.medalOf(lessonId);
-    return `<span class="ac-best">내 최고 ${best ? `${MEDALS[best]} ${MEDAL_NAMES[best]}` : '— 아직 없음'}</span>`;
+    return `<span class="ac-best">${translateText("my_best", { v0: best ? `${MEDALS[best]} ${MEDAL_NAMES[best]}` : translateText("no_record_yet_2") })}</span>`;
   }
   function chipText() {
     if (exam) {
       const m = lic();
-      return `🎓 ${esc(m.name)} · 과제 ${exam.i + 1}/${m.tasks.length}`;
+      return translateText("task", { v0: esc(m.name), v1: exam.i + 1, v2: m.tasks.length });
     }
     const j = LESSONS.findIndex((x) => x.id === lessonId);
-    return `🎓 드라이빙 아카데미 · 레슨 ${j + 1}/${LESSONS.length}`;
+    return translateText("driving_academy_lesson", { v0: j + 1, v1: LESSONS.length });
   }
   function open(focusSel) {
     cardWrap.classList.remove('on');
@@ -280,7 +281,7 @@ export function startAcademy(game) {
     $('.tut-card').classList.toggle('ac-short-frame', !!text);
     if (text) {
       const rule = examText ? '\n\n' + examText.title + '\n' + examText.more : '';
-      const badge = exam ? MEDAL_NAMES[lic().need] + ' 이상 · 기회 ' + Math.max(1, 2 - exam.tries) + '번' : '';
+      const badge = exam ? MEDAL_NAMES[lic().need] + ` ${translateText("ideal_opportunity")} ` + Math.max(1, 2 - exam.tries) + translateText("attempts") : '';
       $('.tut-card .tut-body').innerHTML = shortCard({
         ...text, title: text.title + (label() ? ' · ' + label() : ''), badge,
         tip: examText ? examText.tip : text.tip, more: text.more + rule,
@@ -288,24 +289,24 @@ export function startAcademy(game) {
       });
     } else {
       const goals = (L.goals || []).map((g) => `<span>${esc(g)}</span>`).join('');
-      const ex = exam ? `<div class="ac-examnote">${licenseBadge(exam.lic, { size: 26 })}<span>합격 기준: 이 과제 <b>${MEDALS[lic().need]} ${MEDAL_NAMES[lic().need]}</b> 이상 · 기회 <b>${Math.max(1, 2 - exam.tries)}번</b> 남음 (좋은 쪽 기록)</span></div>` : '';
+      const ex = exam ? `<div class="ac-examnote">${licenseBadge(exam.lic, { size: 26 })}<span>${translateText("criteria_for_acceptance_this_assignment")} <b>${MEDALS[lic().need]} ${MEDAL_NAMES[lic().need]}</b> ${translateText("ideal_opportunity")} <b>${translateText("number", { v3: Math.max(1, 2 - exam.tries) })}</b> ${translateText("remaining_record_on_the_good_side")}</span></div>` : '';
       $('.tut-card .tut-body').innerHTML = `
         ${ex}
         <div class="ac-intro"><div class="ac-art">${academyArt(meta.art)}</div><div class="ac-txt">${L.intro(ctx, spot, target)}</div></div>
-        <div class="ac-goalrow"><b>성적표 항목</b>${goals}<em>✓ 모두 = 🥇 · 75% = 🥈 · 50% = 🥉</em></div>`;
+        <div class="ac-goalrow"><b>${translateText("scorecard_criteria")}</b>${goals}<em>${translateText("all_75_50")}</em></div>`;
     }
     $('.tut-card .tut-body').insertAdjacentHTML('beforeend', medalRules());
     const demoOk = L.demo !== false;
     $('.tut-card .tut-btns').innerHTML =
-      btn('home', exam ? '‹ 시험 그만두기' : '‹ 아카데미') + '<span class="sp"></span>' +
-      (demoOk ? btn('go', '바로 달리기') + btn('demo', `▶ 시범 보기 ${enterK}`, 'primary') : btn('go', `${L.standing ? '출발 준비' : '시작'} ${enterK}`, 'primary'));
+      btn('home', exam ? translateText("leave_test") : translateText("academy_3")) + '<span class="sp"></span>' +
+      (demoOk ? btn('go', translateText("just_run")) + btn('demo', translateText("watch_demo", { v0: enterK }), 'primary') : btn('go', `${L.standing ? translateText("ready_to_start") : translateText("start_3")} ${enterK}`, 'primary'));
     open('.tut-card .primary');
   }
   function showBlocked() {
-    frame(chipText(), '🚧', meta ? meta.name : '레슨');
+    frame(chipText(), '🚧', meta ? meta.name : translateText("lesson_2"));
     const where = meta && meta.map !== mapId;
-    $('.tut-card .tut-body').innerHTML = `<p>${where ? '이 레슨은 다른 맵에서 해요. 아래 버튼을 누르면 그 맵으로 가요.' : '이 맵에서는 이 레슨에 맞는 연습 자리를 찾지 못했어요.'}</p>`;
-    $('.tut-card .tut-btns').innerHTML = btn('home', '‹ 아카데미') + '<span class="sp"></span>' + (where ? btn('goMap', `그 맵으로 ${enterK}`, 'primary') : '');
+    $('.tut-card .tut-body').innerHTML = `<p>${where ? translateText("this_lesson_is_done_on_other") : translateText("i_couldn_t_find_a_place")}</p>`;
+    $('.tut-card .tut-btns').innerHTML = btn('home', translateText("academy_3")) + '<span class="sp"></span>' + (where ? btn('goMap', translateText("with_that_map", { v0: enterK }), 'primary') : '');
     open('.tut-card .tut-btns button:last-child');
   }
 
@@ -323,11 +324,11 @@ export function startAcademy(game) {
       demo = createDemo(game, P, coach, place);
       demo.start();
     } catch (e) {
-      console.warn('시범 주행 오류', e);
+      console.warn(translateText("trial_driving_error"), e);
       return startLive();
     }
     // 시범 조작 (2026-11-15): ⏸ 멈춤/▶ 계속(Space·P) · ↺ 처음부터(R) · 🐢 천천히/보통 + 직접 해 보기 · 설명
-    coach.buttons(`${demoButtonsHtml(keybinds.main('respawn'))}<button class="gm-btn small" data-t="demoSkip">직접 해 보기 ›</button><button class="gm-btn small" data-t="card">‹ 설명·나가기</button>`);
+    coach.buttons(`${demoButtonsHtml(keybinds.main('respawn'))}<button class="gm-btn small" data-t="demoSkip">${translateText("try_it_2")}</button><button class="gm-btn small" data-t="card">${translateText("explanation_exit")}</button>`);
   }
   function demoDone(skipped) {
     const sum = !skipped && demo && demo.summaryHtml ? demo.summaryHtml() : '';
@@ -338,8 +339,8 @@ export function startAcademy(game) {
     phase = 'between';
     waitT = 1.5;
     burst.querySelector('.ok').textContent = '🎬';
-    burst.querySelector('.tx').textContent = '시범 끝!';
-    burst.querySelector('.sub').textContent = '이번엔 직접 해 봐요';
+    burst.querySelector('.tx').textContent = translateText("demo_complete");
+    burst.querySelector('.sub').textContent = translateText("try_it_yourself_this_time");
     burst.classList.remove('on');
     void burst.offsetWidth;
     burst.classList.add('on');
@@ -348,10 +349,10 @@ export function startAcademy(game) {
 
   /** 요점 카드: 시범이 끝나면 방금 자막들을 순서대로 모아서 → [다시 보기] / [따라 하기 ›] (2026-11-15) */
   function showDemoSummary(sum) {
-    frame(chipText(), '🎬', `시범 요점 · ${meta.name}`);
+    frame(chipText(), '🎬', translateText("demonstration_point", { v0: meta.name }));
     $('.tut-card').classList.add('ac-sumcard');
-    $('.tut-card .tut-body').innerHTML = `<p class="td-sum-lead">방금 시범에서 본 순서예요. 이대로 따라 해 봐요!</p>${sum}`;
-    $('.tut-card .tut-btns').innerHTML = btn('card', '‹ 설명') + '<span class="sp"></span>' + btn('demoAgain', '↺ 다시 보기') + btn('go', `따라 하기 › ${enterK}`, 'primary');
+    $('.tut-card .tut-body').innerHTML = `<p class="td-sum-lead">${translateText("this_is_the_order_i_just")}</p>${sum}`;
+    $('.tut-card .tut-btns').innerHTML = btn('card', translateText("briefing_2")) + '<span class="sp"></span>' + btn('demoAgain', translateText("replay")) + btn('go', translateText("follow", { v0: enterK }), 'primary');
     open('.tut-card .primary');
     chime(true);
   }
@@ -388,7 +389,7 @@ export function startAcademy(game) {
         if (L.place) L.place(ctx, P);
         else placeRolling(P.i0, L.factor || 0.95);
       } catch (e) {
-        console.warn('아카데미 자리 옮기기 실패', e);
+        console.warn(translateText("failed_to_move_to_academy"), e);
       }
     }
     seen.length = 0;
@@ -397,7 +398,7 @@ export function startAcademy(game) {
     panel.classList.add('on');
     coach.buttons('');
     coach.show('follow');
-    coach.badge(`🏎️ ${exam ? '시험' : '따라 하기'} · ${esc(meta.name)}${slow ? ' · 🐢 천천히' : ''}`);
+    coach.badge(`🏎️ ${exam ? translateText("test_2") : translateText("try_it")} · ${esc(meta.name)}${slow ? ` ${translateText("slow_motion_2")}` : ''}`);
     coach.caption('', '');
     coach.clearStrip();
     coach.slow(1);
@@ -407,17 +408,17 @@ export function startAcademy(game) {
     const tl = document.getElementById('topLeft');
     const r = tl && tl.getBoundingClientRect();
     if (r && r.height && innerWidth > 720) panel.style.top = `${Math.round(Math.min(innerHeight * 0.45, r.bottom + 14))}px`;
-    $('.tut-panel .tut-chip').textContent = exam ? `${lic().id} 시험 ${exam.i + 1}/${lic().tasks.length}` : '아카데미';
+    $('.tut-panel .tut-chip').textContent = exam ? translateText("test_3", { v0: lic().id, v1: exam.i + 1, v2: lic().tasks.length }) : translateText("academy");
     $('.tut-panel .tut-pt').textContent = `${meta.icon} ${meta.name}`;
     $('.tut-panel .tut-pb').innerHTML = L.task ? L.task(ctx, P) : '';
     $('.tut-panel [data-t="retry"] .k').innerHTML = K('restart');
     $('.tut-panel [data-t="demo"]').style.display = L.demo !== false ? '' : 'none';
     const sb = $('.tut-panel [data-t="slow"]');
     sb.style.display = !exam && isCorner() ? '' : 'none';
-    sb.textContent = slow ? '🐢 천천히 켬' : '🐢 천천히';
+    sb.textContent = slow ? translateText("slow_motion_on") : translateText("slow_motion");
     sb.classList.toggle('primary', slow);
     renderGoals();
-    setHint(slow ? '🐢 천천히는 메달이 🥈까지예요' : '');
+    setHint(slow ? translateText("slow_motion_is_capped_at_silver") : '');
   }
   function renderGoals() {
     let prog = [];
@@ -429,7 +430,7 @@ export function startAcademy(game) {
   function lapInfo() {
     const t = race.phase === 'racing' ? race.time - (race.lapStart || 0) : 0;
     const over = P.target != null && t > P.target;
-    return `<div class="ac-lapclock ${over ? 'over' : ''}"><span>지금</span><b>${fmt(t)}</b><span>목표</span><b>${fmt(P.target)}</b></div>`;
+    return `<div class="ac-lapclock ${over ? 'over' : ''}"><span>${translateText("current")}</span><b>${fmt(t)}</b><span>${translateText("goals")}</span><b>${fmt(P.target)}</b></div>`;
   }
   function setHint(t, bad) {
     const h = $('.tut-panel .tut-hint');
@@ -445,8 +446,8 @@ export function startAcademy(game) {
     try {
       res = judge.result();
     } catch (e) {
-      console.warn('아카데미 판정 오류', e);
-      res = { rows: [{ id: 'x', ok: 'bad', title: '판정', text: '판정 중 문제가 생겼어요. 다시 해 주세요' }], respawn: false };
+      console.warn(translateText("academy_judgment_error"), e);
+      res = { rows: [{ id: 'x', ok: 'bad', title: translateText("judgment"), text: translateText("there_was_a_problem_during_the") }], respawn: false };
     }
     stopAuto();
     cleanupLesson();
@@ -470,23 +471,23 @@ export function startAcademy(game) {
       }
     }
     const ok = res.rows.filter((r) => r.ok === 'ok').length;
-    const head = stopReason === 'stuck' ? '차가 멈췄어요' : stopReason === 'off' ? '길을 벗어났어요' : res.respawn ? '복귀해서 연습이 끝났어요' : medal === 3 ? '완벽해요! 금메달!' : medal === 2 ? '은메달! 거의 다 왔어요' : medal === 1 ? '동메달! 감 잡았어요' : '괜찮아요, 한 번 더!';
-    frame(`${chipText()} · 성적표`, MEDALS[medal] || '🏁', head);
+    const head = stopReason === 'stuck' ? translateText("you_stopped") : stopReason === 'off' ? translateText("you_left_the_track") : res.respawn ? translateText("resetting_ended_the_practice") : medal === 3 ? translateText("perfect_gold") : medal === 2 ? translateText("silver_almost_there") : medal === 1 ? translateText("bronze_you_re_getting_the_hang") : translateText("okay_one_more_time");
+    frame(translateText("scorecard", { v0: chipText() }), MEDALS[medal] || '🏁', head);
     $('.tut-card').classList.add('tdr', 'ac-rep');
     const worst = res.rows.find((r) => r.ok === 'bad') || res.rows.find((r) => r.ok === 'meh');
-    const tip = stopReason === 'stuck' ? `가속 ${K('throttle')}을 눌러 다음 코너까지 달려요. 시범을 다시 보고 같은 자리에서 도전해요.` : stopReason === 'off' ? `코너 전에 가속을 떼고 속도를 줄여요. 초록 라인을 따라 도로로 돌아와요.` : worst ? `다음엔 이것만: ${retryTip(worst)}` : '이 느낌 그대로 레이스에서도!';
+    const tip = stopReason === 'stuck' ? translateText("press_to_accelerate_into_the_next", { v0: K('throttle') }) : stopReason === 'off' ? translateText("release_the_acceleration_before_the_corner") : worst ? translateText("next_time_only_this", { v0: retryTip(worst) }) : translateText("just_like_this_feeling_even_in");
     let footer = '';
     if (exam) {
       const m = lic();
       const best = exam.results[exam.i];
       const okT = best.medal >= m.need;
-      footer = `<div class="ac-examres ${okT ? 'ok' : 'bad'}">${okT ? `✓ 이 과제 합격 (기록 ${MEDALS[best.medal]} ${MEDAL_NAMES[best.medal]})` : `✗ 합격하려면 ${MEDALS[m.need]} ${MEDAL_NAMES[m.need]} 이상${exam.tries < 2 ? ` · 기회 ${2 - exam.tries}번 더` : ' · 기회를 다 썼어요'}`}</div>`;
+      footer = `<div class="ac-examres ${okT ? 'ok' : 'bad'}">${okT ? translateText("pass_this_project_record", { v0: MEDALS[best.medal], v1: MEDAL_NAMES[best.medal] }) : translateText("to_pass_or_higher", { v0: MEDALS[m.need], v1: MEDAL_NAMES[m.need], v2: exam.tries < 2 ? ` ${translateText("attempts_left", { v0: 2 - exam.tries })}` : ` ${translateText("no_attempts_left")}` })}</div>`;
     } else if (saved) {
-      footer = `<div class="ac-save">${saved.improved ? `🎉 새 메달! <b>${MEDALS[saved.best]} ${MEDAL_NAMES[saved.best]}</b>${saved.xp ? ` · <span class="xp">+${saved.xp} XP</span>` : ''}` : `내 최고 ${saved.best ? `${MEDALS[saved.best]} ${MEDAL_NAMES[saved.best]}` : '—'}`}${slow ? ' · 🐢 천천히로 달렸어요 (🥈까지)' : ''}</div>`;
+      footer = `<div class="ac-save">${saved.improved ? `${translateText("new_medal")} <b>${MEDALS[saved.best]} ${MEDAL_NAMES[saved.best]}</b>${saved.xp ? ` · <span class="xp">+${saved.xp} XP</span>` : ''}` : translateText("my_best", { v0: saved.best ? `${MEDALS[saved.best]} ${MEDAL_NAMES[saved.best]}` : '—' })}${slow ? ` ${translateText("i_ran_slowly")}` : ''}</div>`;
     }
     if (!exam) footer += rewardSummary(rewardBefore);
     $('.tut-card .tut-body').innerHTML = `
-      <div class="ac-medal ${MEDAL_CLS[medal]}"><div class="disc"><span>${medal ? MEDALS[medal] : '🏁'}</span></div><div class="lbl">${MEDAL_NAMES[medal]}<small>${Math.round(pts * 100)}점 · ✓ ${ok}/${res.rows.length}</small>${medalRules(true)}</div></div>
+      <div class="ac-medal ${MEDAL_CLS[medal]}"><div class="disc"><span>${medal ? MEDALS[medal] : '🏁'}</span></div><div class="lbl">${MEDAL_NAMES[medal]}<small>${translateText("point_3", { v3: Math.round(pts * 100), v4: ok, v5: res.rows.length })}</small>${medalRules(true)}</div></div>
       <div class="tdr-rows">${res.rows.map((r) => `<div class="tdr-row ${r.ok}"><span class="ic">${r.ok === 'ok' ? '✓' : r.ok === 'meh' ? '△' : '✗'}</span><b>${esc(r.title)}</b><span>${r.text}</span></div>`).join('')}</div>
       <div class="tdr-tip">💡 ${tip}</div>
       ${footer}`;
@@ -496,19 +497,19 @@ export function startAcademy(game) {
     open('.tut-card .tut-btns .primary');
   }
   function medalRules(compact = false) {
-    if (compact) return '<span class="ac-medal-limits">🥉 50 · 🥈 75 · 🥇 100점</span>';
-    return '<p class="ac-score-rule">🥉 50점 · 🥈 75점 · 🥇 100점<small>✓ 한 항목 만점 · △ 절반 · ✗ 0점 · 평균으로 계산해요.<br>복귀·도로 이탈·멈춤으로 끝나면 메달 없음' + (slow ? ' · 🐢 천천히는 은메달까지' : '') + '</small></p>';
+    if (compact) return `<span class="ac-medal-limits">${translateText("50_75_100_points")}</span>`;
+    return `<p class="ac-score-rule">${translateText("50_points_75_points_100_points")}<small>${translateText("perfect_score_for_one_item_it")}<br>${translateText("no_medals_when_returning_leaving_the")}` + (slow ? ` ${translateText("until_the_silver_medal")}` : '') + '</small></p>';
   }
   function retryTip(r) {
     const hints = {
-      'brake:hard': '빨간 라인이 시작되면 브레이크를 짧게 꾹 누르고, 목표 속도가 되면 놓아요.',
-      'kerb:kin': '코너를 계속 돌아 안쪽 빨강·흰 연석까지 붙어요. 잔디까지 넘지는 마세요.',
-      'kerb:apex': '초록 라인을 따라 코너 안쪽까지 달린 뒤 다시 가속해요.',
-      'drs:pass': 'DRS 직선에서는 가속을 계속 눌러요. 앞차 바로 뒤를 따라가다가 가까워지면 옆으로 나와요.',
-      'slip:pass': '앞차 바로 뒤에서 가속을 유지하고, 거의 닿기 전에 옆으로 나와 추월해요.',
-      'fly:zone': '마지막 고리를 지나면 상승을 놓고, 착륙장을 향해 하강을 눌러요. 하늘길 옆으로 멀리 벗어나지 마세요.',
-      'fly:land': '마지막 고리 뒤에서는 상승을 놓고 착륙장 위에서 하강을 눌러요.',
-      'boat:time': '가속은 계속 누르고, 굽은 물길 앞에서 미리 조금씩 꺾어요.',
+      'brake:hard': translateText("when_the_red_line_starts_press"),
+      'kerb:kin': translateText("continue_to_go_around_the_corner"),
+      'kerb:apex': translateText("it_runs_along_the_green_line"),
+      'drs:pass': translateText("continue_to_press_acceleration_in_the"),
+      'slip:pass': translateText("keep_the_acceleration_right_behind_the"),
+      'fly:zone': translateText("after_passing_the_last_ring_place"),
+      'fly:land': translateText("behind_the_last_ring_place_the"),
+      'boat:time': translateText("keep_pressing_the_acceleration_and_bend"),
     };
     return hints[lessonId + ':' + r.id] || r.text;
   }
@@ -517,7 +518,7 @@ export function startAcademy(game) {
     const w = pitMeta.wallet(), b = before.wallet || {}, got = {};
     for (const k of ['pit', 'up', 'custom']) got[k] = Math.max(0, (w[k] || 0) - (b[k] || 0));
     const xp = Math.max(0,profile.get().xp-before.xp), chips = rewardChipsHtml(got, { size: 15 });
-    return xp || chips ? '<div class="ac-save">이번 보상 합계 · <b>+'+xp+' XP</b>'+(chips?' · <span style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap;vertical-align:middle">'+chips+'</span>':'')+'<small style="display:block;margin-top:4px">레슨·업적·목표 보상 포함 · XP는 레벨, ⬡ 차·부품 · ◆ 강화 · ✿ 꾸미기에 써요</small></div>' : '';
+    return xp || chips ? `<div class="ac-save">${translateText("total_of_this_reward")} <b>+`+xp+' XP</b>'+(chips?' · <span style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap;vertical-align:middle">'+chips+'</span>':'')+`<small style="display:block;margin-top:4px">${translateText("lessons_achievements_and_target_rewards_are")}</small></div>` : '';
   }
   function quietRewards() {
     document.getElementById('xpPill')?.remove();
@@ -529,18 +530,18 @@ export function startAcademy(game) {
       const best = exam.results[exam.i];
       const passed = best && best.medal >= m.need;
       const last = exam.i >= m.tasks.length - 1;
-      if (passed) return btn('quitExam', '시험 그만두기') + '<span class="sp"></span>' + (exam.tries < 2 && medal < 3 ? btn('again', '↺ 한 번 더 (좋은 쪽 기록)') : '') + btn('nextTask', `${last ? '결과 보기' : '다음 과제'} › ${enterK}`, 'primary');
-      if (exam.tries < 2) return btn('quitExam', '시험 그만두기') + '<span class="sp"></span>' + (L.demo !== false ? btn('demo', '▶ 시범 보기') : '') + btn('again', `↺ 두 번째 기회 ${enterK}`, 'primary');
-      return btn('quitExam', '시험 그만두기') + '<span class="sp"></span>' + btn('nextTask', `${last ? '결과 보기' : '다음 과제'} › ${enterK}`, 'primary');
+      if (passed) return btn('quitExam', translateText("leave_test_2")) + '<span class="sp"></span>' + (exam.tries < 2 && medal < 3 ? btn('again', translateText("retry_keep_best")) : '') + btn('nextTask', `${last ? translateText("view_the_results") : translateText("next_task")} › ${enterK}`, 'primary');
+      if (exam.tries < 2) return btn('quitExam', translateText("leave_test_2")) + '<span class="sp"></span>' + (L.demo !== false ? btn('demo', translateText("watch_demo_2")) : '') + btn('again', translateText("second_chance", { v0: enterK }), 'primary');
+      return btn('quitExam', translateText("leave_test_2")) + '<span class="sp"></span>' + btn('nextTask', `${last ? translateText("view_the_results") : translateText("next_task")} › ${enterK}`, 'primary');
     }
     const nx = nextLesson();
     const good = medal >= 2;
     return (
-      btn('home', '🎓 아카데미') + '<span class="sp"></span>' +
-      (L.demo !== false ? btn('demo', '▶ 시범 다시') : '') +
-      (isCorner() ? btn('slowTog', slow ? '🏁 진짜 속도로' : '🐢 천천히') : '') +
-      btn('again', `↺ 다시${good ? '' : ` ${enterK}`}`, good ? '' : 'primary') +
-      (nx ? btn('nextLesson', `다음 레슨 ›${good ? ` ${enterK}` : ''}`, good ? 'primary' : '') : '')
+      btn('home', translateText("academy_4")) + '<span class="sp"></span>' +
+      (L.demo !== false ? btn('demo', translateText("demonstration_again")) : '') +
+      (isCorner() ? btn('slowTog', slow ? translateText("at_real_speed") : translateText("slow_motion")) : '') +
+      btn('again', translateText("again", { v0: good ? '' : ` ${enterK}` }), good ? '' : 'primary') +
+      (nx ? btn('nextLesson', translateText("next_lesson", { v0: good ? ` ${enterK}` : '' }), good ? 'primary' : '') : '')
     );
   }
   function nextLesson() {
@@ -568,12 +569,12 @@ export function startAcademy(game) {
         .catch(() => {});
     }
     writeExam(null);
-    frame(`🎓 ${esc(m.name)} 시험 결과`, pass ? '🎉' : '📋', pass ? `${m.name} 합격!` : '아쉽게 불합격');
+    frame(translateText("test_results", { v0: esc(m.name) }), pass ? '🎉' : '📋', pass ? translateText("passed", { v0: m.name }) : translateText("unfortunately_it_was_rejected"));
     $('.tut-card').classList.add('ac-final');
     const rows = res
       .map((r, j) => {
         const lm = lessonMeta(m.tasks[j]);
-        return `<div class="tdr-row ${r.medal >= m.need ? 'ok' : 'bad'}"><span class="ic">${r.medal >= m.need ? '✓' : '✗'}</span><b>${lm.icon} ${esc(lm.name)}</b><span>${r.medal ? `${MEDALS[r.medal]} ${MEDAL_NAMES[r.medal]}` : '메달 없음'} · ${Math.round(r.pts * 100)}점</span></div>`;
+        return `<div class="tdr-row ${r.medal >= m.need ? 'ok' : 'bad'}"><span class="ic">${r.medal >= m.need ? '✓' : '✗'}</span><b>${lm.icon} ${esc(lm.name)}</b><span>${translateText("point_4", { v4: r.medal ? `${MEDALS[r.medal]} ${MEDAL_NAMES[r.medal]}` : translateText("no_medals"), v5: Math.round(r.pts * 100) })}</span></div>`;
       })
       .join('');
     const paint = paintOf(m.paint);
@@ -581,13 +582,13 @@ export function startAcademy(game) {
     $('.tut-card .tut-body').innerHTML = pass
       ? `<div class="ac-licwin"><div class="ac-licbig">${licenseBadge(m.id, { size: 132 })}<i class="shine"></i></div>
           <div class="ac-lictx"><b>${esc(m.name)} · ${esc(m.sub)}</b><span>${esc(m.desc)}</span>
-          <ul class="ac-rew">${grant ? `<li>🏅 배지: 홈 · 결과 화면 · 온라인 순위표에 보여요</li><li>🎨 새 차 색 <b style="color:${paint.body || '#fff'}">${esc(paint.name)}</b> (차 고르기 → 색)</li><li class="xp">+${grant.xp} XP</li>` : '<li>이미 가진 라이선스예요. 다시 합격!</li>'}</ul></div></div>
+          <ul class="ac-rew">${grant ? `<li>${translateText("badge_home_result_screen_show_on")}</li><li>${translateText("new_car_color")} <b style="color:${paint.body || '#fff'}">${esc(paint.name)}</b> ${translateText("choose_tea_color")}</li><li class="xp">+${grant.xp} XP</li>` : `<li>${translateText("it_s_a_license_you_already")}</li>`}</ul></div></div>
          <div class="tdr-rows">${rows}</div>`
-      : `<p>모든 과제에서 <b>${MEDALS[m.need]} ${MEDAL_NAMES[m.need]}</b> 이상이면 합격이에요. 레슨에서 먼저 연습하고 다시 도전해요!</p><div class="tdr-rows">${rows}</div>`;
+      : `<p>${translateText("in_all_assignments")} <b>${MEDALS[m.need]} ${MEDAL_NAMES[m.need]}</b> ${translateText("if_it_s_more_than_that")}</p><div class="tdr-rows">${rows}</div>`;
     if (pass) $('.tut-card .tut-body').insertAdjacentHTML('beforeend', rewardSummary(rewardBefore));
     $('.tut-card .tut-btns').innerHTML =
-      btn('home', '🎓 아카데미로') + '<span class="sp"></span>' +
-      (pass ? (nextLic ? btn('nextExam', `${esc(nextLic.name)} 시험 ›`) : '') + (grant ? btn('paint', '🎨 색 바꾸러 가기') : '') : btn('examAgain', `↺ 시험 다시 ${enterK}`, 'primary'));
+      btn('home', translateText("to_the_academy_2")) + '<span class="sp"></span>' +
+      (pass ? (nextLic ? btn('nextExam', translateText("test_4", { v0: esc(nextLic.name) })) : '') + (grant ? btn('paint', translateText("go_to_change_color")) : '') : btn('examAgain', translateText("test_again", { v0: enterK }), 'primary'));
     if (pass) $('.tut-card .tut-btns .gm-btn:last-child').classList.add('primary');
     chime(pass);
     quietRewards();
@@ -653,7 +654,7 @@ export function startAcademy(game) {
       try {
         r = demo ? demo.update(dt) : 'done';
       } catch (e) {
-        console.warn('시범 주행 오류', e);
+        console.warn(translateText("trial_driving_error"), e);
         r = 'done';
       }
       seen.length = 0;
@@ -706,12 +707,12 @@ export function startAcademy(game) {
         coach.slow(ts);
       }
     } else if (L.standing) {
-      coach.caption(race.phase === 'countdown' ? '불이 꺼지면 출발!' : '', '', 'straight');
+      coach.caption(race.phase === 'countdown' ? translateText("start_when_the_lights_go_out") : '', '', 'straight');
     }
     try {
       if (!r) r = judge.step(dt, seen);
     } catch (e) {
-      console.warn('아카데미 판정 오류', e);
+      console.warn(translateText("academy_judgment_error"), e);
     }
     seen.length = 0;
     if (r === 'out') {
@@ -805,14 +806,14 @@ export function startAcademy(game) {
     }
     if (acts.includes('map')) {
       e.stopImmediatePropagation();
-      setHint('아카데미 중에는 맵을 바꿀 수 없어요');
+      setHint(translateText("you_can_t_change_the_map"));
     }
   }
   window.addEventListener('keydown', onKey, true);
   pad.setActionFilter((id) => {
     if (ended || cardLike()) return true;
     if (id === 'restart') return phase === 'demo' ? startDemo() : retry(), false;
-    if (id === 'map') return setHint('아카데미 중에는 맵을 바꿀 수 없어요'), false;
+    if (id === 'map') return setHint(translateText("you_can_t_change_the_map")), false;
     if (phase === 'demo' && demo && id === 'climb') return uiSound('select'), demo.toggle(), false; // 패드 A = 멈춤/계속
     if (phase === 'demo' && demo && id === 'respawn') return uiSound('back'), startDemo(), false; // 패드 Y = 처음부터
     if (phase === 'demo' && demo && id === 'booster') return uiSound('move'), demoSpeedToggle(), false; // 패드 X = 천천히/보통

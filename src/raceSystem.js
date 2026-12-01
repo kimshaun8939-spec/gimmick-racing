@@ -1,3 +1,4 @@
+import { getLanguage, t } from './i18n.js';
 // 레이스 진행 (봇 레이스 ?mode=race, 온라인 레이스): 출발 그리드, 봇 운전, 차끼리 충돌, 순위·간격, 결과표
 //
 //   main.js가 부르는 것
@@ -19,6 +20,10 @@ import { createDrs } from './drs.js';
 
 const RESTITUTION = 0.25;
 const SIDE_SCRUB = 0.0003; // 옆으로 비빌 때 닿은 스텝마다 두 차가 잃는 앞 속도 비율 (100스텝 ≈ 0.8초 = 3%)
+const ENGLISH_BOT_NAMES = {
+  레오: 'Leo', 미나: 'Mina', 카이: 'Kai', 루나: 'Luna', 준호: 'Junho',
+  사라: 'Sara', 토르: 'Thor', 하나: 'Hana', 제트: 'Jet', 노바: 'Nova',
+};
 
 // 출발선 뒤 8 m 간격으로 두 줄을 엇갈리게 놓아요.
 function gridSlot(track, k) {
@@ -143,7 +148,7 @@ export async function createRaceSystem(o) {
 
   // --- 플레이어 ---
   const me = timing({
-    id: 'me', name: o.playerName || '나', carName: o.carName || '', color: o.color || '#e8463a', isPlayer: true,
+    id: 'me', name: o.playerName || t("you"), carName: o.carName || '', color: o.color || '#e8463a', isPlayer: true,
     view: car, progress: 0, lap: 1, finished: false, finishTime: null, bestLap: null, lapTimes: [], speed: 0, lateral: 0, position: 0,
   });
 
@@ -157,6 +162,7 @@ export async function createRaceSystem(o) {
     } catch {}
     const picks = pickBotCars(roster, carId, nBots, seed);
     const names = BOT_NAMES.slice().sort(() => rand() - 0.5);
+    const english = getLanguage() === 'en';
     const cfgs = await Promise.all(picks.map((p) => o.loadCarConfig(p.id)));
     picks.forEach((p, i) => {
       const cfg = cfgs[i]; // cars.json tune 그대로, 사람과 같은 Car 물리
@@ -166,8 +172,9 @@ export async function createRaceSystem(o) {
       const prof = profileFor(line, cfg);
       bc._lineProfile = prof; // 복귀할 때 굴러가는 속도 계산용
       const driver = createBotDriver(bc, track, prof, level, seed + i * 101, botOpts);
+      const name = names[i % names.length];
       const h = opponents.add(
-        { id: `bot${i + 1}`, name: names[i % names.length], look: p.look, carName: cfg.carName || p.name },
+        { id: `bot${i + 1}`, name: english ? ENGLISH_BOT_NAMES[name] ?? name : name, look: p.look, carName: cfg.carName || p.name },
         { car: bc, driver, cfg, lastT: 0, lapsDone: 0, lapStart: 0, slowT: 0, offT: 0, wrongT: 0, chkT: 0, chkProg: 0, grace: 0, respawns: 0 },
       );
       bots.push(timing(h.entry));
@@ -191,6 +198,8 @@ export async function createRaceSystem(o) {
     gridBumpers[index] = remoteBumpers[index] = bumper;
     gridPaint(gridBumpers);
   }
+  let weekendGrid = null;
+  const weekend = o.weekend;
   let mySlot = null; // 온라인: 호스트가 정해 주는 칸
   let gridTotal = null;
   let humanSlots = 0; // 온라인: 앞쪽 칸 0..humans-1은 사람 자리 → 봇은 그 뒤부터
@@ -198,14 +207,14 @@ export async function createRaceSystem(o) {
   function placeGrid() {
     stats.byCar = {};
     const total = gridTotal || 1 + bots.length;
-    const pIdx = mySlot != null ? mySlot : bots.length ? Math.min(total - 1, Math.ceil(total * 0.6) - 1) : 0;
+    const pIdx = weekendGrid ? weekendGrid.indexOf('me') : mySlot != null ? mySlot : bots.length ? Math.min(total - 1, Math.ceil(total * 0.6) - 1) : 0;
     const p = slot(pIdx);
     car.placeAt(p.t, p.lat);
     me.gridIndex = pIdx;
     gridBumpers = remoteBumpers.slice();
     gridBumpers[pIdx] = o.gridPlayerFront;
     let k = humanSlots;
-    for (const b of bots) {
+    for (const b of weekendGrid ? bots.slice().sort((a, b) => weekendGrid.indexOf(a.id) - weekendGrid.indexOf(b.id)) : bots) {
       while (k === pIdx || k < humanSlots) k++;
       b.gridIndex = k;
       gridBumpers[k] = b.model.normalBounds.front;
@@ -335,7 +344,12 @@ export async function createRaceSystem(o) {
   const contactRadii = new WeakMap();
   function contactRadius(c) {
     const h = hitboxFor(c);
-    return Math.hypot(Math.max(h.front,h.back),h.half,Math.max(Math.abs(h.bottom),Math.abs(h.bottom+h.height)));
+    let radius = contactRadii.get(h);
+    if (radius === undefined) {
+      radius = Math.hypot(Math.max(h.front, h.back), h.half, Math.max(Math.abs(h.bottom), Math.abs(h.bottom + h.height)));
+      contactRadii.set(h, radius);
+    }
+    return radius;
   }
   /** a, b = Car (또는 b = 움직이지 않는 상대 모습) */
   function collide(a, b, bStatic) {
@@ -908,7 +922,13 @@ export async function createRaceSystem(o) {
           addOther(e.id, near(b, e), e.lateral, e.speed, human, e.view.fwd, hitboxFor(e.view), e.view.pos, !!e.finished);
         }
         const c = b.driver.controls({ since: time, dt, me: { progM: 0, lat: b.lateral }, others, finished: b.finished });
-        bc.update(dt, c);
+        b.__ssCtl = c; // F8 장면 기록에는 피트 보정 전의 봇 조작을 남긴다.
+        if (weekend) {
+          weekend.strategy(b, bots.indexOf(b), b.lap);
+          const controls = weekend.trafficInput(bc, c, dt, time, true);
+          if (controls) bc.update(dt, controls);
+          weekend.afterDrive(bc, dt);
+        } else bc.update(dt, c);
       }
       scenery.collideCar(bc);
       if (bc.events.length) {
@@ -922,7 +942,8 @@ export async function createRaceSystem(o) {
       }
       if (racing) {
         trackBot(b, time);
-        checkStuck(b, dt, time);
+        if (!bc.pit || bc.pit.phase === "road" && !bc.pit.queued) checkStuck(b, dt, time);
+        else b.chkT = b.slowT = b.offT = b.wrongT = 0;
       } else b.lateral = bc.trackInfo ? bc.trackInfo.lateral : 0;
     }
     // 차끼리 충돌 (플레이어 + 봇), 온라인 상대는 움직이지 않는 벽처럼 (내 차만 밀림)
@@ -1134,7 +1155,7 @@ export async function createRaceSystem(o) {
     // 아직 기록 지점이 없으면 거리 ÷ 속도로 어림
     return { sec: ((a.progress - b.progress) * L) / Math.max(10, b.speed || 10) };
   }
-  const gapText = (g) => (!g ? '' : g.laps ? `+${g.laps}랩` : `+${g.sec.toFixed(g.sec < 10 ? 3 : 1)}`);
+  const gapText = (g) => (!g ? '' : g.laps ? t("laps_3", { v0: g.laps }) : `+${g.sec.toFixed(g.sec < 10 ? 3 : 1)}`);
 
   /** HUD용: 내 순위, 앞·뒤 차와의 간격, 순위표 */
   function hudInfo(time) {
@@ -1143,7 +1164,7 @@ export async function createRaceSystem(o) {
     const ahead = i > 0 ? list[i - 1] : null, behind = i < list.length - 1 ? list[i + 1] : null;
     const tower = list.map((e, k) => ({
       pos: k + 1, name: e.name, color: e.color, isPlayer: e === me, finished: e.finished, remote: e.remote,
-      gap: k === 0 ? (e.finished ? '완주' : `LAP ${Math.min(laps, Math.max(1, e.lap || 1))}`) : time > 0.5 ? gapText(gapBetween(list[0], e, time)) : '',
+      gap: k === 0 ? (e.finished ? t("completion_2") : `LAP ${Math.min(laps, Math.max(1, e.lap || 1))}`) : time > 0.5 ? gapText(gapBetween(list[0], e, time)) : '',
     }));
     return {
       pos: i + 1, total: list.length,
@@ -1201,14 +1222,14 @@ export async function createRaceSystem(o) {
       all, local: () => [me, ...bots],
     });
   } catch (err) {
-    console.warn('DRS 만들기 실패', err);
+    console.warn(t("failed_to_create_drs"), err);
   }
   let slipFx = null;
   try {
     slipFx = createSlipFx({ getScene: findScene, draftCfg: DC, sling: SLING });
     if (bots.length) slipFx.prepare(); // 공기 줄기 메시를 미리 장면에 넣어 둠 (불러오는 화면에서 셰이더를 미리 만듦)
   } catch (err) {
-    console.warn('슬립스트림 연출 만들기 실패', err);
+    console.warn(t("failed_to_create_slipstream_production"), err);
   }
 
   /** 화면 */
@@ -1231,13 +1252,26 @@ export async function createRaceSystem(o) {
     bots, me, M, stats, respawnLog, notices, botCornerBest, get fastest() {
       return fastest;
     },
-    active: () => bots.length > 0 || opponents.entries.length > 0, hasGrid: () => bots.length > 0 || gridTotal != null,
+    active: () => bots.length > 0 || opponents.entries.length > 0, hasGrid: () => bots.length > 0 || gridTotal != null || !!weekendGrid,
     placeGrid, gridSlot: slot, alignRemoteGridFront, get playerGridIndex() { return me.gridIndex; }, step, update, standings, hudInfo, results, playerFinished, playerLap, dots, gapText, fmtTime,
     /** 온라인: 내 그리드 칸 (0 = 맨 앞)과 전체 수 */
     setGrid(index, total, humans = 0) {
       mySlot = index;
       gridTotal = Math.max(total || 0, (humans || 0) + bots.length, index + 1);
       humanSlots = humans || 0;
+    },
+    setWeekendGrid(order) {
+      weekendGrid = order?.map(row => row.id) || null;
+    },
+    qualifyingJobs() {
+      return bots.map((b, i) => {
+        const vehicle = new Car(b.cfg, botTrack);
+        vehicle.manual = false;
+        const profile = profileFor(line, b.cfg);
+        vehicle._lineProfile = profile;
+        return { id: b.id, name: b.name, car: vehicle, random: rng((seed + i * 101) ^ 0x763b41e1),
+          driver: createBotDriver(vehicle, track, profile, level, seed + i * 101, botOpts) };
+      });
     },
     level: levelName,
     seed, // 장면 저장(F8)·재현용

@@ -1,3 +1,4 @@
+import { t as translateText } from './i18n.js';
 ﻿import * as T from 'three';
 import {createCarModel} from './carModel.js';
 import {PART_VIEW,swapPart,partPoseReady} from './carParts3d.js';
@@ -10,7 +11,7 @@ let pending;
 export function prepareGarageSwap(context){pending=context;}
 const ease=x=>{x=T.MathUtils.clamp(x,0,1);return x*x*(3-2*x);};
 const fake=mode=>({pos:new T.Vector3(),up:new T.Vector3(0,1,0),fwd:new T.Vector3(0,0,1),vel:new T.Vector3(),mode,sink:0,forwardSpeed:0,thr:0,grounded:true,surface:mode==='boat'?'water':'road',steerVisual:0,load:0,form:null,flying:false,boostTime:0,brk:0});
-const partName=(id,slot)=>partOf(id)?.name||'순정 '+(slotOf(slot)?.name||'부품');
+const partName=(id,slot)=>partOf(id)?.name||translateText("garagelift_label_0")+(slotOf(slot)?.name||translateText("garagelift_label_1"));
 export function createGarageLift(table){
  const sfx=createPitSfx();let state=null;
  function apply(s){if(s.applied)return;s.hood?.dispose();s.out?.restore();s.applied=true;s.apply();}
@@ -117,11 +118,11 @@ export function createGarageLift(table){
    s.scan.visible=false; // 확인은 작업등·집게·볼트 동작으로 보여 준다.
    s.scan.traverse(o=>{if(!o.isLineSegments)return;const count=o.geometry.attributes.position.count,trace=ease((p-.82)/.14);o.geometry.setDrawRange(0,Math.floor(count*trace/2)*2);o.material.color.setHex(0xe0fff5);o.material.opacity=1-trace*.6;});
    if(p>=.975)apply(s);
-   const phase=s.reduced?(s.applied?'✓ 장착 완료':'교체 위치'):p<.16?(s.hood&&!s.hood.exposed?'① 덮개 열기':'로봇 접근'):p<.22?'② 볼트 풀기':p<.51?'③ 기존 부품 거치':p<.77?'④ 새 부품 내려 넣기':p<.85?'⑤ 볼트 조이기':p<.97?(s.hood&&!s.hood.exposed?'⑥ 덮개 닫기':'팔 복귀'):'✓ 장착 완료';
+   const phase=s.reduced?(s.applied?translateText("garagelift_label_2"):translateText("garagelift_label_3")):p<.16?(s.hood&&!s.hood.exposed?translateText("garagelift_label_4"):translateText("garagelift_label_5")):p<.22?translateText("garagelift_label_6"):p<.51?translateText("garagelift_label_7"):p<.77?translateText("garagelift_label_8"):p<.85?translateText("garagelift_label_9"):p<.97?(s.hood&&!s.hood.exposed?translateText("garagelift_label_10"):translateText("garagelift_label_11")):translateText("garagelift_label_2");
    if(s.label.dataset.phase===phase){if(p>=1)finish();return;}s.label.dataset.phase=phase;
-   s.label.replaceChildren();const title=document.createElement('b');title.textContent='🔧 '+(slotOf(s.slot)?.name||'부품')+' 교체 · '+phase;s.label.append(title);
-   const keep=s.slot==='gearbox'?' · 차체 일체형, 그대로':' · 그대로 둠';
-   for(const [cls,text]of [['pu-swap-old',(s.integrated?'기존  ':'빼기  ')+partName(s.before[s.slot],s.slot)+(s.integrated?keep:'')+(s.out.motors?' · 순정 선외기 2개':'')],['pu-swap-new',s.toStock?(s.applied?'완료  ':'되돌리기  ')+partName(s.after[s.slot],s.slot)+' · 추가 부품 없음':(s.applied?'장착!  ':'넣기  ')+partName(s.after[s.slot],s.slot)+(s.incoming.motors?' · 순정 선외기 2개 다시':'')]]){const line=document.createElement('span');line.className=cls;line.textContent=text;s.label.append(line);}
+   s.label.replaceChildren();const title=document.createElement('b');title.textContent='🔧 '+(slotOf(s.slot)?.name||translateText("garagelift_label_1"))+translateText("garagelift_label_12")+phase;s.label.append(title);
+   const keep=s.slot==='gearbox'?translateText("garagelift_label_13"):translateText("garagelift_label_14");
+   for(const [cls,text]of [['pu-swap-old',(s.integrated?translateText("garagelift_label_15"):translateText("garagelift_label_16"))+partName(s.before[s.slot],s.slot)+(s.integrated?keep:'')+(s.out.motors?translateText("garagelift_label_17"):'')],['pu-swap-new',s.toStock?(s.applied?translateText("garagelift_label_18"):translateText("garagelift_label_19"))+partName(s.after[s.slot],s.slot)+' · 추가 부품 없음':(s.applied?'장착!  ':'넣기  ')+partName(s.after[s.slot],s.slot)+(s.incoming.motors?' · 순정 선외기 2개 다시':'')]]){const line=document.createElement('span');line.className=cls;line.textContent=text;s.label.append(line);}
    if(p>=1)finish();
   }
  };

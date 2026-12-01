@@ -1,3 +1,5 @@
+import { audioLevel, createAudioBus } from './audioMix.js';
+
 // 화산 지대 소리 (volcanoEvents.js가 씀). 파일 없이 Web Audio로 모두 합성
 //   - 늘 깔리는 소리: 깊은 화산 울림 / 용암 보글보글·타닥 (용암 가까울수록 크게) / 높은 낭떠러지 바람 소리
 //   - 한 번 나는 소리: 분화 쾅 (거리만큼 늦게) / 천둥 / 화산탄 휘익-쾅 / 바위 부서짐 / 간헐천 / 용암 첨벙
@@ -90,9 +92,9 @@ export function createVolcanoAudio() {
   }
 
   function init() {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC || ctx) return;
-    ctx = new AC();
+    if (ctx || !audioLevel('fx')) return;
+    ctx = createAudioBus('fx');
+    if (!ctx) return;
     out = gainNode(A.volume);
     out.connect(ctx.destination);
     makeBuffers();
@@ -110,9 +112,9 @@ export function createVolcanoAudio() {
     // 2) 용암: 보글보글 + 타닥
     bed.lava = gainNode(0);
     loop(bubbleBuf, 1).connect(filter('lowpass', 900, 0.8)).connect(bed.lava);
-    const cr = gainNode(0.5);
+    const cr = gainNode(0.28);
     loop(crackleBuf, 1).connect(filter('highpass', 1400, 0.6)).connect(cr).connect(bed.lava);
-    const hiss = gainNode(0.08);
+    const hiss = gainNode(0.045);
     loop(noiseBuf, 1).connect(filter('bandpass', 3200, 0.5)).connect(hiss).connect(bed.lava);
     bed.lava.connect(out);
     // 3) 바람 울부짖음: 소음 → 좁은 띠 통과 2개 (주파수가 천천히 흔들림)
@@ -129,21 +131,22 @@ export function createVolcanoAudio() {
   }
   const wake = () => {
     if (!ctx) init();
-    else if (ctx.state === 'suspended') ctx.resume();
+    else if (ctx.state === 'suspended') ctx.resume().catch(() => {});
   };
   window.addEventListener('keydown', wake);
-  window.addEventListener('pointerdown', wake);
-  const ok = () => ctx && (ctx.state === 'running' || A.force);
+  window.addEventListener('pointerup', wake);
+  const ok = () => ctx && (A.force || (ctx.state === 'running' && audioLevel('fx') > 0));
 
   // ------------------------------------------------------------ 늘 깔리는 소리 크기 (매 화면, 부드럽게)
   let windPh = 0;
   /** levels: { rumble 0~1, lava 0~1, wind 0~1 }, dt: 초 */
   A.bed = (lv, dt) => {
+    if (!ctx) init();
     if (!ctx) return;
     const t = ctx.currentTime;
     bed.rumble.gain.setTargetAtTime(0.16 * lv.rumble, t, 0.25);
-    bed.lava.gain.setTargetAtTime(0.4 * lv.lava, t, 0.3);
-    bed.wind.gain.setTargetAtTime(0.22 * lv.wind, t, 0.4);
+    bed.lava.gain.setTargetAtTime(0.31 * lv.lava, t, 0.3);
+    bed.wind.gain.setTargetAtTime(0.17 * lv.wind, t, 0.4);
     windPh += dt;
     // 바람: 휘이잉 하고 높낮이가 오르내림
     const f = 420 + Math.sin(windPh * 0.37) * 140 + Math.sin(windPh * 1.13) * 70 + lv.wind * 180;

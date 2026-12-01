@@ -11,6 +11,7 @@
 //   주소에 ?batch=0 이면 끔 (비교·문제 찾기용), ?batchdebug 면 풀 때 콘솔에 이유
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { reducedGraphics } from './gfxConfig.js';
 
 const CELL = 120; // 묶음 칸 크기 (m): 너무 크면 화면 밖 것도 같이 그려짐(컬링 손해), 너무 작으면 묶는 효과가 적음
 const BASE_OBR = THREE.Object3D.prototype.onBeforeRender;
@@ -219,6 +220,7 @@ function snap(o) {
  */
 export function batchStatic(roots, opts = {}) {
   const t0 = performance.now();
+  const compact = reducedGraphics();
   const minCount = opts.minCount || 2;
   const batches = []; // { merged, root, items: [{ o, parent, index }], chain: Set(조상 그룹), undone }
   const watch = new Map(); // 지켜볼 물체 → { s: snap, batches: Set }
@@ -229,10 +231,13 @@ export function batchStatic(roots, opts = {}) {
   };
   let before = 0, after = 0;
   const sigCache = new Map(); // 재질 → 생김새 열쇠
+  const bakedSignatures = new Map();
+  const pbrSignatures = new Map();
   const bakeInfo = new Map(); // 메시 → { bake, names }
   const bakedMats = new Map(); // 색 뺀 열쇠 → 꼭짓점 색을 쓰는 공용 재질
   const matUse = new Map(); // 원래 재질 → { sig, batches: Set } (값이 바뀌면 풂)
   for (const root of roots) {
+    const sceneryPbr = compact && root.userData.mobileBatch === true;
     root.updateMatrixWorld(true);
     _inv.copy(root.matrixWorld).invert();
     // 1) 후보 모으기 (열쇠: 재질·속성·그림자·보이기·차원 표시·칸)
@@ -250,14 +255,25 @@ export function batchStatic(roots, opts = {}) {
       if (!geo.boundingSphere) geo.computeBoundingSphere();
       if (o.matrixWorld.determinant() < 0) return; // 뒤집힌 메시 (합치면 면이 뒤집힘)
       _v.copy(geo.boundingSphere.center).applyMatrix4(o.matrixWorld);
-      const cs = opts.cellFor ? opts.cellFor(_v) : CELL; // 코스에서 먼 것(하늘 섬 등)은 큰 칸
+      const normalCell = opts.cellFor ? opts.cellFor(_v) : CELL; // 코스에서 먼 것(하늘 섬 등)은 큰 칸
+      const cs = sceneryPbr && normalCell <= CELL ? 160 : normalCell;
       const cell = `${cs}:${Math.floor(_v.x / cs)},${Math.floor(_v.z / cs)}`;
       let sig = sigCache.get(o.material);
       if (sig === undefined) sigCache.set(o.material, (sig = matSig(o.material)));
-      const bake = canBake(o.material, geo);
+      const pbr = sceneryPbr && pbrBakeable(o.material, geo);
+      const bake = !pbr && canBake(o.material, geo);
       const names = keepNames(o.material, geo, bake);
-      bakeInfo.set(o, { bake, names });
-      const key = [bake ? 'bake:' + matSig(o.material, true) : sig, attrKeyNames(geo, names), o.castShadow ? 1 : 0, o.receiveShadow ? 1 : 0, o.renderOrder, o.frustumCulled ? 1 : 0, vis ? 1 : 0, world, o.layers.mask, cell].join('|');
+      let materialKey = sig;
+      if (pbr || bake) {
+        const cache = pbr ? pbrSignatures : bakedSignatures;
+        materialKey = cache.get(o.material);
+        if (materialKey === undefined) {
+          materialKey = pbr ? 'pbr:' + pbrSig(o.material) : 'bake:' + matSig(o.material, true);
+          cache.set(o.material, materialKey);
+        }
+      }
+      bakeInfo.set(o, { bake, pbr, names, materialKey });
+      const key = [materialKey, attrKeyNames(geo, names), o.castShadow ? 1 : 0, o.receiveShadow ? 1 : 0, o.renderOrder, o.frustumCulled ? 1 : 0, vis ? 1 : 0, world, o.layers.mask, cell].join('|');
       let list = groups.get(key);
       if (!list) groups.set(key, (list = []));
       list.push(o);
@@ -267,9 +283,10 @@ export function batchStatic(roots, opts = {}) {
       if (list.length < minCount) continue;
       const geos = [];
       const rel = new THREE.Matrix4();
-      const bake = bakeInfo.get(list[0]).bake;
+      const { bake, pbr, materialKey } = bakeInfo.get(list[0]);
       for (const o of list) {
-        const g = bakeGeo(o, bakeInfo.get(o).names, bake);
+        const { names } = bakeInfo.get(o);
+        const g = pbr ? pbrGeo(o, names) : bakeGeo(o, names, bake);
         rel.multiplyMatrices(_inv, o.matrixWorld); // 뿌리 기준 위치로 굽기
         g.applyMatrix4(rel);
         geos.push(g);
@@ -286,8 +303,9 @@ export function batchStatic(roots, opts = {}) {
       geo.computeBoundingBox();
       const f = list[0];
       let mat = f.material;
-      if (bake) {
-        const mk = matSig(f.material, true);
+      if (pbr) mat = pbrMaterial(f.material, materialKey);
+      else if (bake) {
+        const mk = materialKey;
         mat = bakedMats.get(mk);
         if (!mat) {
           mat = f.material.clone();
@@ -405,7 +423,7 @@ export function batchStatic(roots, opts = {}) {
   };
   // 4) 맵 전체에 퍼진 큰 InstancedMesh(나무·바위·구름 등)를 칸별로 나눔
   //   한 덩어리면 화면 밖·그림자 밖 것까지 매번 모두 그림 (그랑프리 출발선에서 약 110만 삼각형) → 칸으로 나누면 보이는 칸만
-  const splits = opts.splitInstances === false ? [] : splitInstanced(roots, stats);
+  const splits = opts.splitInstances === false ? [] : splitInstanced(roots, stats, compact);
   const _upd2 = update;
   let scur = 0;
   update = function () {
@@ -442,7 +460,7 @@ const _sc = typeof location !== 'undefined' && /[?&]splitcell=(\d+)/.exec(locati
 if (_sc) SPLIT_CELL = +_sc[1];
 const _mi = new THREE.Matrix4();
 const _p = new THREE.Vector3();
-function splitInstanced(roots, stats) {
+function splitInstanced(roots, stats, compact) {
   const out = [];
   stats.split = 0;
   stats.chunks = 0;
@@ -455,17 +473,19 @@ function splitInstanced(roots, stats) {
       if (o.userData && (o.userData.noBatch || o.userData.dynamic)) return;
       if (!o.boundingSphere) o.computeBoundingSphere();
       const ws = o.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis();
-      if (ws < SPLIT_CELL * 1.2) return; // 이미 작으면 그대로
-      list.push(o);
+      const triangles = (o.geometry.index?.count ?? o.geometry.attributes.position?.count ?? 0) / 3;
+      const cell = compact && !_sc && triangles * o.count >= 36000 && triangles >= 40 ? 260 : SPLIT_CELL;
+      if (ws < cell * 1.2) return; // 이미 작으면 그대로
+      list.push({ o, cell });
     });
   }
-  for (const o of list) {
+  for (const { o, cell } of list) {
     // 인스턴스마다 월드 위치 → 칸
     const cells = new Map();
     for (let i = 0; i < o.count; i++) {
       o.getMatrixAt(i, _mi);
       _p.setFromMatrixPosition(_mi).applyMatrix4(o.matrixWorld);
-      const key = `${Math.floor(_p.x / SPLIT_CELL)},${Math.floor(_p.z / SPLIT_CELL)}`;
+      const key = `${Math.floor(_p.x / cell)},${Math.floor(_p.z / cell)}`;
       let c = cells.get(key);
       if (!c) cells.set(key, (c = []));
       c.push(i);

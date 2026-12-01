@@ -1,3 +1,4 @@
+import { t as translateText } from './i18n.js';
 // Mirage Canyon: predictable wind, a readable storm route and advance information.
 import * as THREE from 'three';
 import {canvasTexture} from './foundryTrack.js';
@@ -21,16 +22,16 @@ export function buildMirageProps(track,scene){
  function apply(car,dt,player){const n=car?.trackInfo;if(!n||!car.grounded||Math.abs(n.lateral)>n.sample.hw+2)return;
  for(const w of winds){if(n.t<w.t0||n.t>w.t1)continue;const e=smooth((n.t-w.t0)*track.length/22)*smooth((w.t1-n.t)*track.length/22),k=w.accel*e*gust(clock);
  car.vel.addScaledVector(w.type==='tail'?n.sample.tan:n.sample.right,k*dt*w.dir);car.setVelocityOnSurface(car.vel);effects[player?w.type==='tail'?'tail':'cross':'bots']+=dt;}}
- const notices=winds.map(w=>({...w,kind:'wind',title:w.type==='cross'?'바람의 협곡 →':'순풍 능선 ↑',hint:w.type==='cross'?'오른쪽으로 밀려요 · 왼쪽 조향으로 중심 유지':'순풍으로 속도를 얻고 · 다음 코너 전에 제동'}));
+ const notices=winds.map(w=>({...w,kind:'wind',title:w.type==='cross'?translateText("mirageprops_label_0"):translateText("mirageprops_label_1"),hint:w.type==='cross'?translateText("mirageprops_label_2"):translateText("mirageprops_label_3")}));
  // All information is useful even with the optional racing line switched off.
- for(const zone of track.data.storms||[])notices.push({...zone,kind:'storm',title:'모래폭풍 · 청록 항로',hint:'청록 안내등과 바닥 선을 따라가요 · 길은 계속 이어져요'});
- if(track.data.wallRide)notices.push({...track.data.wallRide,id:'wall',kind:'bank',title:'협곡 벽타기 ↷',hint:'기울어진 도로를 따라 부드럽게 · 청록 선 안쪽 유지'});
+ for(const zone of track.data.storms||[])notices.push({...zone,kind:'storm',title:translateText("mirageprops_label_4"),hint:translateText("mirageprops_label_5")});
+ if(track.data.wallRide)notices.push({...track.data.wallRide,id:'wall',kind:'bank',title:translateText("mirageprops_label_6"),hint:translateText("mirageprops_label_7")});
  function showNotice(car){const t=car?.trackInfo?.t;if(t==null){toast.style.opacity='0';return;}
  let active=notices.find(w=>t>=w.t0&&t<=w.t1),ahead=null,dist=Infinity;
  if(!active)for(const w of notices){const d=((w.t0-t+1)%1)*track.length;if(d<dist&&d<180){dist=d;ahead=w;}}
  const w=active||ahead;if(!w){toast.style.opacity='0';lastCue='';return;}
  if(lastCue!==w.id){lastCue=w.id;chime(w.kind);}
- title.textContent=(active?'':Math.ceil(dist/10)*10+' m 앞 · ')+w.title;hint.textContent=w.hint;toast.style.opacity='1';}
+ title.textContent=(active?'':Math.ceil(dist/10)*10+translateText("mirageprops_label_8"))+w.title;hint.textContent=w.hint;toast.style.opacity='1';}
  function update(dt,car){clock+=dt;apply(car,dt,true);for(const b of window.game?.raceSys?.bots||[])if(b.car!==car)apply(b.car,dt,false);showNotice(car);
  let vol=0;const t=car?.trackInfo?.t;if(t!=null){for(const w of winds)if(t>w.t0&&t<w.t1)vol=.045*gust(clock);vol=Math.max(vol,stormState(track,t,clock).strength*.065);}
  if(noiseGain&&clock>nextAudio){nextAudio=clock+.1;noiseGain.gain.setTargetAtTime(mixState().muted||window.game?.paused?0:vol,ctx.currentTime,.2);}}

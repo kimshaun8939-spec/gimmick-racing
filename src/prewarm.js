@@ -2,11 +2,13 @@
 // extra: 나중에 생기는 효과의 본보기를 잠깐 추가할 수 있음. ?prewarm=0이면 main에서 생략.
 import * as THREE from 'three';
 import { levelWarmObjects } from './carParts3d.js';
+import { reducedGraphics } from './gfxConfig.js';
 
 export async function prewarm(renderer, scene, camera, extra = [], options = {}) {
   const t0 = performance.now(), added = [], shown = [], culled = [], lightOff = [], shadowLights = [];
   const environment = scene.environment;
   const shadowStates = new Map();
+  const uploadOnce = options.singleUpload || reducedGraphics();
   // 움직여 묶음이 풀릴 때의 원래 재질도 셰이더만 준비. 원본 메시/물리용 행렬은 건드리지 않음.
   const compileOnly = [], seen = new Set();
   for (const o of options.originals || []) {
@@ -67,7 +69,7 @@ export async function prewarm(renderer, scene, camera, extra = [], options = {})
         if (!await compile()) break warming;
         // All variants use the same models and textures. Only the first draw
         // needs to upload them, including the depth pass for the shadow map.
-        if (!options.singleUpload || variants === 0) {
+        if (!uploadOnce || variants === 0) {
           const start = performance.now();
           renderer.render(scene, camera);
           renderMs += performance.now() - start;

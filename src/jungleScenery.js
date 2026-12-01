@@ -12,6 +12,7 @@
 //   어디나        : 큰 열대 나무·야자·대나무·고사리·덤불·꽃 (인스턴스), 반딧불, 안개, 햇살 줄기
 // 큰 물체는 충돌체(원, 높이 범위)가 있어 차가 통과하지 못합니다 (gpScenery.js와 같은 방식).
 import * as THREE from 'three';
+import { reducedGraphics } from './gfxConfig.js';
 import { gfxEnabled } from './gfxConfig.js';
 import { junglePlants, jungleRanges, mossStone } from './gfxJungle.js';
 import * as A from './gpAssets.js';
@@ -440,8 +441,13 @@ export function buildJungleScenery(track, scene) {
    * 카메라가 15 m 넘게 움직일 때만 다시 나눔 (행렬 복사만 하므로 가벼움)
    */
   const lodSets = [];
+  const compactPlants = reducedGraphics();
   function instancedLOD(hiGeo, loGeo, mat, items, { near = 170, far = 2000, shadow = false, name = '' } = {}) {
     if (!items.length) return;
+    if (compactPlants) {
+      near *= .64;
+      far = Math.min(far, 1120);
+    }
     const n = items.length;
     const mats = new Float32Array(n * 16), cols = items.some((it) => it.color) ? new Float32Array(n * 3) : null;
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), col = new THREE.Color(), v = new THREE.Vector3(), sc = new THREE.Vector3();

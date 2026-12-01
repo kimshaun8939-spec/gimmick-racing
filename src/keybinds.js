@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // 조작키 배치 + 내 설정: gimmick.keyPreset에 배치, gimmick.keys에 커스텀 저장 (예전에 저장된 '드리프트' 키는 2026-11-15부터 읽을 때 무시)
 //   - input.js가 이 표를 보고 키를 행동으로 바꿈 (게임 코드는 행동만 봄)
 //   - 예전 코드가 input.wasPressed('KeyR')처럼 "기본 키 이름"으로 물어봐도, 그 키의 행동(복귀)으로 바꿔서 답함 (LEGACY)
@@ -11,22 +12,22 @@ const PRESET_STORE = 'gimmick.keyPreset';
 
 /** 행동 목록: id, 묶음, 이름, 설명, 기본 키 [기본, 보조], ctx(언제 쓰는지), lock(바꿀 수 없는 칸 번호) */
 export const ACTIONS = [
-  { group: '운전', id: 'throttle', label: '가속', desc: '꾹 누르면 페달이 서서히 끝까지', def: ['KeyW', 'ArrowUp'] },
-  { group: '운전', id: 'brake', label: '브레이크 · 후진', desc: '서 있을 때 누르면 뒤로', def: ['KeyS', 'ArrowDown'] },
-  { group: '운전', id: 'left', label: '왼쪽으로', desc: '비행 중엔 왼쪽으로 기울여 선회', def: ['KeyA', 'ArrowLeft'] },
-  { group: '운전', id: 'right', label: '오른쪽으로', desc: '비행 중엔 오른쪽으로 기울여 선회', def: ['KeyD', 'ArrowRight'] },
-  { group: '운전', id: 'booster', label: '아이템 사용', desc: '파워업 레이스에서 가진 아이템 쓰기', def: ['KeyE', null] },
-  { group: '비행', id: 'climb', label: '이륙 · 상승', desc: '활주로에서 약 94 km/h를 넘으면 이륙', def: ['Space', null], ctx: 'fly' },
-  { group: '비행', id: 'dive', label: '하강', desc: '기수를 아래로', def: ['ShiftLeft', null], ctx: 'fly' },
-  { group: '변속', id: 'gearbox', label: '자동 ↔ 수동 변속', desc: '', def: ['KeyT', null] },
-  { group: '변속', id: 'shiftUp', label: '기어 올림 (수동)', desc: '', def: ['KeyX', null] },
-  { group: '변속', id: 'shiftDown', label: '기어 내림 (수동)', desc: '', def: ['KeyZ', null] },
-  { group: '레이스', id: 'respawn', label: '도로로 복귀', desc: '길을 벗어났거나 뒤집혔을 때', def: ['KeyR', null] },
-  { group: '레이스', id: 'restart', label: '다시 하기', desc: '결과 화면에서만', def: ['Enter', null] },
-  { group: '레이스', id: 'menu', label: '메뉴 · 일시정지', desc: 'Esc는 항상 메뉴 (보조 키만 바꿀 수 있어요)', def: ['Escape', null], lock: [0] },
-  { group: '도움 · 화면', id: 'camView', label: '시점 바꾸기', desc: '기본 → 가까운 추격 → 먼 추격 → 보닛 → 운전석', def: ['KeyV', null] },
-  { group: '도움 · 화면', id: 'racingLine', label: '레이싱 라인 켜기/끄기', desc: '', def: ['KeyL', null] },
-  { group: '도움 · 화면', id: 'sound', label: '소리 끄기/켜기', desc: '', def: ['KeyN', null] },
+  { group: t("driving_2"), id: 'throttle', label: t("acceleration"), desc: t("press_and_hold_the_pedal_slowly"), def: ['KeyW', 'ArrowUp'] },
+  { group: t("driving_2"), id: 'brake', label: t("break_reverse"), desc: t("press_while_standing"), def: ['KeyS', 'ArrowDown'] },
+  { group: t("driving_2"), id: 'left', label: t("to_the_left"), desc: t("turn_left_during_flight_and_turn"), def: ['KeyA', 'ArrowLeft'] },
+  { group: t("driving_2"), id: 'right', label: t("to_the_right"), desc: t("tilt_to_the_right_during_flight"), def: ['KeyD', 'ArrowRight'] },
+  { group: t("driving_2"), id: 'booster', label: t("use_of_items"), desc: t("write_items_in_power_up_races"), def: ['KeyE', null] },
+  { group: t("flight_2"), id: 'climb', label: t("takeoff_rise"), desc: t("take_off_at_about_94_km"), def: ['Space', null], ctx: 'fly' },
+  { group: t("flight_2"), id: 'dive', label: t("descent_2"), desc: t("the_rider_down"), def: ['ShiftLeft', null], ctx: 'fly' },
+  { group: t("shifting"), id: 'gearbox', label: t("auto_manual_shifting"), desc: '', def: ['KeyT', null] },
+  { group: t("shifting"), id: 'shiftUp', label: t("gear_raising_manual"), desc: '', def: ['KeyX', null] },
+  { group: t("shifting"), id: 'shiftDown', label: t("gear_off_manual"), desc: '', def: ['KeyZ', null] },
+  { group: t("race"), id: 'respawn', label: t("return_to_the_road"), desc: t("when_you_get_off_the_road"), def: ['KeyR', null] },
+  { group: t("race"), id: 'restart', label: t("race_again"), desc: t("only_on_the_resulting_screen"), def: ['Enter', null] },
+  { group: t("race"), id: 'menu', label: t("menu_pause"), desc: t("esc_is_always_on_the_menu"), def: ['Escape', null], lock: [0] },
+  { group: t("help_screen_2"), id: 'camView', label: t("change_the_point_of_view"), desc: t("basic_near_chase_far_chase_bonnet_2"), def: ['KeyV', null] },
+  { group: t("help_screen_2"), id: 'racingLine', label: t("turning_on_off_the_racing_line"), desc: '', def: ['KeyL', null] },
+  { group: t("help_screen_2"), id: 'sound', label: t("turning_off_on_the_sound"), desc: '', def: ['KeyN', null] },
 ];
 const BY_ID = Object.fromEntries(ACTIONS.map((a) => [a.id, a]));
 
@@ -49,19 +50,19 @@ const defaults = () => Object.fromEntries(ACTIONS.map((a) => [a.id, [...a.def]])
 
 // 고정 배치는 커스텀 저장값을 덮어쓰지 않음. 땅/비행 전용 키 공유만 허용.
 export const PRESETS = [
-  { id: 'wasd', name: 'WASD 기본', desc: '익숙한 WASD · 방향키로도 운전해요', overrides: {} },
-  { id: 'split', name: '양손 나누기', desc: '왼손으로 조향 · 오른손 두 손가락으로 가속과 브레이크', overrides: {
+  { id: 'wasd', name: t("wasd_default"), desc: t("i_drive_with_the_familiar_wasd"), overrides: {} },
+  { id: 'split', name: t("share_your_hands"), desc: t("steering_with_left_hand_acceleration_and"), overrides: {
     throttle: ['KeyK', 'KeyW'], brake: ['KeyL', 'KeyS'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
     racingLine: ['KeyG', null],
   } },
-  { id: 'split2', name: '양손 반대', desc: '오른손 방향키로 조향 · 왼손 D 가속, S 브레이크', overrides: {
+  { id: 'split2', name: t("opposite_of_both_hands"), desc: t("steering_with_the_right_hand_arrow"), overrides: {
     throttle: ['KeyD', null], brake: ['KeyS', null], left: ['ArrowLeft', null], right: ['ArrowRight', null],
   } },
-  { id: 'arrows', name: '방향키', desc: '방향키로 운전 · 비행은 Space 상승, Ctrl 또는 / 하강', overrides: {
+  { id: 'arrows', name: t("arrow_keys"), desc: t("driving_and_flying_with_the_arrow"), overrides: {
     throttle: ['ArrowUp', null], brake: ['ArrowDown', null], left: ['ArrowLeft', null], right: ['ArrowRight', null],
     climb: ['Space', null], dive: ['ControlRight', 'Slash'],
   } },
-  { id: 'custom', name: '내 설정', desc: '직접 바꾼 키를 따로 기억해요' },
+  { id: 'custom', name: t("my_settings"), desc: t("remember_the_key_you_changed_directly") },
 ];
 const copyBinds = (b) => Object.fromEntries(ACTIONS.map(a => [a.id, [...b[a.id]]]));
 const presetBinds = (id) => ({ ...defaults(), ...Object.fromEntries(Object.entries(PRESETS.find(p => p.id === id)?.overrides || {}).map(([a, ks]) => [a, [...ks]])) });
@@ -84,7 +85,7 @@ export function presetConflicts(id) {
   return bindingConflicts(id === 'custom' ? customBinds : presetBinds(id));
 }
 for (const p of PRESETS.filter(p => p.id !== 'custom')) {
-  if (presetConflicts(p.id).length) throw new Error('조작키 배치가 겹쳐요: ' + p.id);
+  if (presetConflicts(p.id).length) throw new Error(`${t("the_placement_of_the_control_keys")} ` + p.id);
 }
 
 function load() {
@@ -182,17 +183,17 @@ export function codeLabel(code) {
   const m = /^Key([A-Z])$/.exec(code) || /^Digit(\d)$/.exec(code);
   if (m) return m[1];
   const np = /^Numpad(\d)$/.exec(code);
-  if (np) return `숫자판 ${np[1]}`;
+  if (np) return t("the_number_plate", { v0: np[1] });
   const f = /^F(\d+)$/.exec(code);
   if (f) return code;
   return (
     {
-      ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: 'Space', Enter: 'Enter', NumpadEnter: '숫자판 Enter', Escape: 'Esc',
-      ShiftLeft: 'Shift', ShiftRight: '오른쪽 Shift', ControlLeft: 'Ctrl', ControlRight: '오른쪽 Ctrl', AltLeft: 'Alt', AltRight: '오른쪽 Alt',
+      ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: 'Space', Enter: 'Enter', NumpadEnter: t("enter"), Escape: 'Esc',
+      ShiftLeft: 'Shift', ShiftRight: t("right_shift"), ControlLeft: 'Ctrl', ControlRight: t("right_ctrl"), AltLeft: 'Alt', AltRight: t("right_alt"),
       Backspace: '⌫ Backspace', Delete: 'Delete', Insert: 'Insert', Home: 'Home', End: 'End', PageUp: 'PgUp', PageDown: 'PgDn', CapsLock: 'Caps Lock',
       Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'",
-      Comma: ',', Period: '.', Slash: '/', NumpadAdd: '숫자판 +', NumpadSubtract: '숫자판 -', NumpadMultiply: '숫자판 *', NumpadDivide: '숫자판 /',
-      NumpadDecimal: '숫자판 .', Lang1: '한/영', Lang2: '한자', IntlBackslash: '\\', IntlRo: 'Ro', IntlYen: '¥',
+      Comma: ',', Period: '.', Slash: '/', NumpadAdd: t("number_board"), NumpadSubtract: t("number_board_2"), NumpadMultiply: t("number_plate"), NumpadDivide: t("number_board_3"),
+      NumpadDecimal: t("number_plate_2"), Lang1: t("korean_english"), Lang2: t("chinese_character"), IntlBackslash: '\\', IntlRo: 'Ro', IntlYen: '¥',
     }[code] || code
   );
 }
@@ -287,7 +288,7 @@ export const keybinds = {
   /** <kbd> 글자 (조작법 화면용). 키가 없으면 '없음' */
   html(id, max = 3) {
     const ks = this.keys(id).slice(0, max);
-    return ks.length ? ks.map((k) => `<kbd>${escHtml(codeLabel(k))}</kbd>`).join('') : '<kbd class="none">없음</kbd>';
+    return ks.length ? ks.map((k) => `<kbd>${escHtml(codeLabel(k))}</kbd>`).join('') : `<kbd class="none">${t("none")}</kbd>`;
   },
   /** 첫 번째 키 이름 (안내 글자용, 예: "R") */
   main(id) {
@@ -315,9 +316,9 @@ export function captureKey(title, sub = '') {
     wrap.innerHTML = `<div class="box" role="dialog" aria-modal="true">
       <div class="kb-wave"><i></i><i></i><i></i></div>
       <h3></h3><p class="sub"></p>
-      <div class="kb-press">⌨️ 쓰고 싶은 키를 누르세요</div>
-      <p class="hint"><kbd>Esc</kbd> 취소 · <kbd>Backspace</kbd> 이 칸 비우기</p>
-      <div class="btns"><button class="gm-btn small" data-r="clear">비우기</button><button class="gm-btn small" data-r="cancel">취소</button></div></div>`;
+      <div class="kb-press">${t("press_the_key_you_want_to")}</div>
+      <p class="hint"><kbd>Esc</kbd> ${t("cancel_2")} <kbd>Backspace</kbd> ${t("empty_this_space")}</p>
+      <div class="btns"><button class="gm-btn small" data-r="clear">${t("empty")}</button><button class="gm-btn small" data-r="cancel">${t("cancel")}</button></div></div>`;
     wrap.querySelector('h3').textContent = title;
     wrap.querySelector('.sub').textContent = sub;
     let done = false;
@@ -340,11 +341,11 @@ export function captureKey(title, sub = '') {
       if (code === 'Escape') return finish(null);
       if (code === 'Backspace' || code === 'Delete') return finish('');
       if (!code || code === 'Unidentified') {
-        wrap.querySelector('.kb-press').textContent = '이 키는 알아볼 수 없어요. 다른 키를 눌러 주세요';
+        wrap.querySelector('.kb-press').textContent = t("this_key_is_unrecognizable_please_press");
         return;
       }
       if (RESERVED.has(code)) {
-        wrap.querySelector('.kb-press').textContent = `${codeLabel(code)} 키는 쓸 수 없어요 (메뉴·브라우저용)`;
+        wrap.querySelector('.kb-press').textContent = t("the_key_cannot_be_used_for", { v0: codeLabel(code) });
         wrap.querySelector('.kb-press').classList.add('bad');
         return;
       }
@@ -367,7 +368,7 @@ export function captureKey(title, sub = '') {
 export function createPresetPicker(opts = {}) {
   const el = document.createElement('section');
   el.className = 'kb-presets';
-  el.innerHTML = '<h3>어떤 배치로 할래요?</h3><p>편한 배치를 고르세요. 내 설정은 따로 기억해 두고 언제든 돌아올 수 있어요.</p><div class="kb-preset-grid"></div>';
+  el.innerHTML = `<h3>${t("what_kind_of_layout_would_you_2")}</h3><p>${t("choose_a_comfortable_placement_you_can")}</p><div class="kb-preset-grid"></div>`;
   const cards = el.querySelector('.kb-preset-grid');
   const miniRows = [
     ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP'],
@@ -376,7 +377,7 @@ export function createPresetPicker(opts = {}) {
     ['Space', 'ControlRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'],
   ];
   const driving = ['throttle', 'brake', 'left', 'right'];
-  const short = { throttle: '가속', brake: '브레이크', left: '왼쪽', right: '오른쪽' };
+  const short = { throttle: t("acceleration"), brake: t("brake"), left: t("left"), right: t("right_side") };
   for (const p of PRESETS) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'kb-preset'; b.dataset.preset = p.id; b.dataset.nav = '';
@@ -394,10 +395,10 @@ export function createPresetPicker(opts = {}) {
       }
       diagram.appendChild(line);
     }
-    b.innerHTML = '<span class="kb-preset-title"><b>' + escHtml(p.name) + '</b><span class="kb-selected">선택됨 ✓</span></span><span class="kb-preset-desc">' + escHtml(p.desc) + '</span>';
+    b.innerHTML = '<span class="kb-preset-title"><b>' + escHtml(p.name) + `</b><span class="kb-selected">${t("selected")}</span></span><span class="kb-preset-desc">` + escHtml(p.desc) + '</span>';
     b.appendChild(diagram);
     const summary = document.createElement('span'); summary.className = 'kb-preset-summary';
-    summary.innerHTML = ['throttle','brake'].map(id => '<span class="kb-' + id + '">' + short[id] + ' <b>' + escHtml(table[id].filter(Boolean).map(codeLabel).join(' / ') || '없음') + '</b></span>').join('') + '<span class="kb-steer">조향 <b>' + escHtml([table.left[0], table.right[0]].filter(Boolean).map(codeLabel).join(' · ')) + '</b></span>';
+    summary.innerHTML = ['throttle','brake'].map(id => '<span class="kb-' + id + '">' + short[id] + ' <b>' + escHtml(table[id].filter(Boolean).map(codeLabel).join(' / ') || t("none")) + '</b></span>').join('') + `<span class="kb-steer">${t("steering")} <b>` + escHtml([table.left[0], table.right[0]].filter(Boolean).map(codeLabel).join(' · ')) + '</b></span>';
     b.appendChild(summary);
     b.addEventListener('click', () => { keybinds.selectPreset(p.id); opts.sound?.('toggle'); });
     cards.appendChild(b);
@@ -409,7 +410,7 @@ export function createPresetPicker(opts = {}) {
     }
     // 커스텀 카드는 다시 만들어 최신 키를 보여 줌 (누른 버튼의 포커스는 유지).
     const custom = cards.querySelector('[data-preset="custom"] .kb-preset-summary');
-    custom.innerHTML = ['throttle','brake'].map(id => '<span class="kb-' + id + '">' + short[id] + ' <b>' + escHtml(customBinds[id].filter(Boolean).map(codeLabel).join(' / ') || '없음') + '</b></span>').join('') + '<span class="kb-steer">조향 <b>' + escHtml([customBinds.left[0], customBinds.right[0]].filter(Boolean).map(codeLabel).join(' · ')) + '</b></span>';
+    custom.innerHTML = ['throttle','brake'].map(id => '<span class="kb-' + id + '">' + short[id] + ' <b>' + escHtml(customBinds[id].filter(Boolean).map(codeLabel).join(' / ') || t("none")) + '</b></span>').join('') + `<span class="kb-steer">${t("steering")} <b>` + escHtml([customBinds.left[0], customBinds.right[0]].filter(Boolean).map(codeLabel).join(' · ')) + '</b></span>';
     const keys = cards.querySelectorAll('[data-preset="custom"] .kb-mini i');
     miniRows.flat().forEach((code, i) => {
       const a = driving.find(id => customBinds[id].includes(code));
@@ -434,9 +435,9 @@ export function createKeybindPanel(opts = {}) {
   const picker = createPresetPicker({ sound });
   root.appendChild(picker.el);
   const start = document.createElement('div'); start.className = 'kb-preset-start';
-  start.innerHTML = '<p class="kb-preset-help"></p><button class="gm-btn small" data-nav data-customize>이 배치에서 시작해서 고치기</button>';
+  start.innerHTML = `<p class="kb-preset-help"></p><button class="gm-btn small" data-nav data-customize>${t("start_with_this_batch_and_fix")}</button>`;
   root.appendChild(start);
-  start.querySelector('button').title = '기존 내 설정을 현재 배치로 바꾼 뒤 고쳐요';
+  start.querySelector('button').title = t("change_the_existing_settings_to_the");
   const editor = document.createElement('div'); editor.className = 'kb-custom-editor';
   root.appendChild(editor);
   const note = document.createElement('div');
@@ -457,16 +458,16 @@ export function createKeybindPanel(opts = {}) {
     row.dataset.action = a.id;
     row.innerHTML = `<div class="gm-set-label"><b>${escHtml(a.label)}</b><small class="kb-desc">${escHtml(a.desc || '')}</small></div>
       <div class="kb-slots">
-        <button class="kb-slot" data-nav data-slot="0" title="기본 키"></button>
-        <button class="kb-slot alt" data-nav data-slot="1" title="보조 키"></button>
-        <button class="kb-reset" data-nav data-reset title="이 줄만 기본값으로">↺</button>
+        <button class="kb-slot" data-nav data-slot="0" title="${t("primary_key")}"></button>
+        <button class="kb-slot alt" data-nav data-slot="1" title="${t("auxiliary_key")}"></button>
+        <button class="kb-reset" data-nav data-reset title="${t("only_this_line_is_the_default")}">↺</button>
       </div>`;
     groupEl.appendChild(row);
     rows.push({ a, row });
   }
   const foot = document.createElement('div');
   foot.className = 'gm-set-foot';
-  foot.innerHTML = `<span>칸을 누르고 새 키를 누르면 바뀌어요 · 자동으로 저장돼요</span><button class="gm-btn small" data-nav data-resetall>모든 키 기본값으로</button>`;
+  foot.innerHTML = `<span>${t("if_you_press_the_new_key")}</span><button class="gm-btn small" data-nav data-resetall>${t("all_keys_by_default")}</button>`;
   editor.appendChild(foot);
 
   let lastMsg = null; // { id, code, others: [id] }
@@ -474,16 +475,16 @@ export function createKeybindPanel(opts = {}) {
     const custom = selectedPreset === 'custom';
     editor.hidden = !custom;
     start.querySelector('button').hidden = custom;
-    start.querySelector('.kb-preset-help').textContent = custom ? '내 설정 · 기본 키와 보조 키를 직접 바꿔요. 자동으로 저장돼요.' :
-      (selectedPreset === 'arrows' ? '노트북에서 방향키 + 오른쪽 Shift가 안 눌리면 Ctrl 또는 / 를 쓰세요. 비행 상승 Space · 하강 Ctrl 또는 /.' :
-      selectedPreset === 'split' ? 'K와 L은 오른손의 서로 다른 손가락으로 눌러요. 레이싱 라인 켜기/끄기는 G.' : '선택 즉시 적용돼요. 아래 버튼을 누르면 이 배치로 내 설정을 새로 시작해요.');
+    start.querySelector('.kb-preset-help').textContent = custom ? t("i_change_my_settings_primary_and") :
+      (selectedPreset === 'arrows' ? t("if_the_arrow_key_right_shift") :
+      selectedPreset === 'split' ? t("k_and_l_are_pressed_with") : t("it_is_applied_immediately_after_selection"));
     for (const { a, row } of rows) {
       row.hidden = !actionVisible(a.id);
       const ks = binds[a.id];
       row.querySelectorAll('.kb-slot').forEach((b) => {
         const s = +b.dataset.slot;
         const locked = (a.lock || []).includes(s);
-        b.innerHTML = ks[s] ? `<kbd>${escHtml(codeLabel(ks[s]))}</kbd>${locked ? '<span class="lock">🔒</span>' : ''}` : '<span class="empty">+ 추가</span>';
+        b.innerHTML = ks[s] ? `<kbd>${escHtml(codeLabel(ks[s]))}</kbd>${locked ? '<span class="lock">🔒</span>' : ''}` : `<span class="empty">${t("added")}</span>`;
         b.classList.toggle('locked', locked);
         b.disabled = locked;
       });
@@ -492,7 +493,7 @@ export function createKeybindPanel(opts = {}) {
       row.classList.toggle('custom', !keybinds.isDefault(a.id));
       row.querySelector('.kb-reset').style.visibility = keybinds.isDefault(a.id) ? 'hidden' : '';
       const d = row.querySelector('.kb-desc');
-      d.innerHTML = c.length ? `⚠ ${c.map((o) => `<b>${escHtml(codeLabel(o.code))}</b> 키가 '${escHtml(o.label)}'와 겹쳐요`).join(' · ')}` : escHtml(a.desc || '');
+      d.innerHTML = c.length ? `⚠ ${c.map((o) => `<b>${escHtml(codeLabel(o.code))}</b> ${t("the_height_overlaps_with", { v1: escHtml(o.label) })}`).join(' · ')}` : escHtml(a.desc || '');
     }
     const all = ACTIONS.filter((a) => keybinds.conflictsOf(a.id).length).length;
     // 줄이 다 숨겨진 묶음은 제목도 숨김
@@ -502,17 +503,17 @@ export function createKeybindPanel(opts = {}) {
       const still = others.filter((o) => binds[o].includes(code));
       if (still.length && binds[id].includes(code)) {
         note.className = 'kb-note warn on';
-        note.innerHTML = `<span>⚠ <kbd>${escHtml(codeLabel(code))}</kbd> 키를 '${escHtml(BY_ID[id].label)}'와 '${still.map((o) => escHtml(BY_ID[o].label)).join("', '")}'가 같이 써요. 한 번에 둘 다 될 수 있어요</span><button class="gm-btn small" data-nav data-unbind>'${escHtml(BY_ID[still[0]].label)}'에서 빼기</button>`;
+        note.innerHTML = `<span>⚠ <kbd>${escHtml(codeLabel(code))}</kbd> ${t("the_keys_are_and_it_can", { v1: escHtml(BY_ID[id].label), v2: still.map((o) => escHtml(BY_ID[o].label)).join("', '") })}</span><button class="gm-btn small" data-nav data-unbind>${t("subtract_from", { v3: escHtml(BY_ID[still[0]].label) })}</button>`;
         return;
       }
       lastMsg = null;
     }
     if (all) {
       note.className = 'kb-note warn on';
-      note.innerHTML = `<span>⚠ 겹치는 키가 ${all}개 있어요 (빨간 줄). 칸을 눌러 다른 키로 바꿔 주세요</span>`;
+      note.innerHTML = `<span>${t("there_are_overlapping_keys_red_line", { v0: all })}</span>`;
     } else {
       note.className = 'kb-note on';
-      note.innerHTML = `<span>💡 칸을 눌러(또는 <kbd>Enter</kbd>) 새 키를 정해요. 앞 칸 = 기본 키, 뒤 칸 = 보조 키</span>`;
+      note.innerHTML = `<span>${t("click_the_field_or")} <kbd>Enter</kbd>${t("determine_a_new_key_front_column")}</span>`;
     }
   }
 
@@ -520,7 +521,7 @@ export function createKeybindPanel(opts = {}) {
     const a = BY_ID[id];
     if ((a.lock || []).includes(slot)) return;
     sound('select');
-    const code = await captureKey(`'${a.label}' ${slot ? '보조' : '기본'} 키`, `지금: ${binds[id][slot] ? codeLabel(binds[id][slot]) : '없음'}`);
+    const code = await captureKey(t("key", { v0: a.label, v1: slot ? t("assistant") : t("basic") }), t("now", { v0: binds[id][slot] ? codeLabel(binds[id][slot]) : t("none") }));
     if (code === null) return sound('back');
     if (code === '') {
       keybinds.set(id, slot, null);

@@ -21,7 +21,7 @@
         "#ffd23f"
       ],
       "difficulty": 1,
-      "length": 1686
+      "length": 1686, "en": {"title":"Transform Park","subtitle":"Land, water, air, and jumps in one lap","desc":"Start on a wide straight, cross the lagoon in Boat mode, then take the runway through two flight rings. Follow the land route to skip the flight. A small jump and a banked corner round out the lap.","tags":["🔰 First race","⚡ Accelerated transformation","🚤 Pear transformation","✈️ Flying transformation","🦘 Small jump","🎡 Amusement park"]}
     },
     {
       "id": "glacier",
@@ -42,7 +42,7 @@
         "#060d1c",
         "#7fffd4"
       ],
-      "difficulty": 1
+      "difficulty": 1, "en": {"title":"Glacier Highway","subtitle":"Fast straights under the aurora","desc":"Race across a frozen glacier at night. Carry speed through the wide bends and brake for four tight turns at the ends of the straights. The lap crosses an ice tunnel and a bridge over a frozen river.","tags":["🏔️ Snow field","🌌 Aurora","💨 Long straight line","🧊 Ice Tunnel","🌉 The glacier bridge"]}
     },
     {
       "id": "sea",
@@ -62,7 +62,7 @@
         "#2a1838",
         "#7fe3ff"
       ],
-      "difficulty": 2
+      "difficulty": 2, "en": {"title":"Sunset Coast","subtitle":"Surf, shortcuts, and sunset","desc":"Race along the sunset coast and transform into a boat on the water. Line up with the waves to jump and use the currents to carry speed through the bay.","tags":["🌅 The sunset sea","🚤 Pear transformation","🌊 The wave jumps","⛰️ The cliff curve","🌉 Large legs"]}
     },
     {
       "id": "jungle",
@@ -83,7 +83,7 @@
         "#1a0c06",
         "#ffb347"
       ],
-      "difficulty": 2
+      "difficulty": 2, "en": {"title":"Jungle Ruins","subtitle":"Temples, lava, and a fire spiral","desc":"Race through ancient ruins and into the lava underworld. Watch the gates and keep your wheels inside the unguarded lava section.","tags":["🌋 To the underworld","🌀 Round and round road","🌉 Rope legs","🪨 Dungsil Hill","🦇 Cave","🔥 Lava Cadrome"]}
     },
     {
       "id": "neon",
@@ -104,7 +104,7 @@
         "#07051a",
         "#ff2f8e"
       ],
-      "difficulty": 2
+      "difficulty": 2, "en": {"title":"Neon City","subtitle":"Wet streets and a glitch dimension","desc":"Race through rain-soaked neon streets. Watch for flickering road sections, run the wall in the tube, and line up for the low-gravity jump.","tags":["🌃 City of the night","🧲 Wall and ceiling tunnels","⚡ supportive dimension","🟥 The blinking road","🪐 Jumping around","🌉 Overpass crossing"]}
     },
     {
       "id": "quarry",
@@ -113,11 +113,224 @@
       "title": "설화석 채석장",
       "subtitle": "움직이는 옆문 · 짧은 3바퀴 · 새벽 채석장",
       "desc": "반듯하게 깎은 흰 대리석 벽과 청록색 채석장 호수를 지나 세 바퀴를 달려요. 빨간 연석을 따라 연속 코너를 돌고, 오른쪽 지름길은 초록불과 남은 시간을 보고 고르세요. 왼쪽 바깥길은 언제나 열려 있어요. 1.82 km · 3바퀴.",
-      "tags": ["움직이는 옆문", "연속 코너", "짧은 랩", "새벽 채석장"],
-      "theme": ["#66537e", "#ad7363", "#f3d8b0"],
+      "tags": [
+        "움직이는 옆문",
+        "연속 코너",
+        "짧은 랩",
+        "새벽 채석장"
+      ],
+      "theme": [
+        "#66537e",
+        "#ad7363",
+        "#f3d8b0"
+      ],
       "difficulty": 3,
       "length": 1822,
-      "laps": 3
+      "laps": 3, "en": {"title":"Alabaster Quarry","subtitle":"A timed shortcut through the quarry","desc":"Pick your line around the working quarry. The side gate offers a shorter route while it is open. Follow the brake markers into the tight turns.","tags":["Moving side door","Continuous corner","Short wrap","Early morning quarry"]}
+    },
+    {
+      "id": "autumn",
+      "ver": 1,
+      "file": "data/autumn.json",
+      "title": "단풍 고갯길",
+      "subtitle": "돌 축대 · 오르막 헤어핀 · 단풍암",
+      "desc": "계곡 돌다리를 건너 단풍 숲의 산허리를 타고 올라요. 단풍암 앞 헤어핀에서는 바깥쪽 낙엽을 피하고, 능선을 넘은 뒤 150·100·50 표지판을 보고 내리막 끝의 급코너에 대비하세요. 2.78 km · 2바퀴.",
+      "tags": [
+        "낙엽길",
+        "오르막 헤어핀",
+        "내리막 급제동",
+        "계곡 돌다리"
+      ],
+      "theme": [
+        "#583a2d",
+        "#b65130",
+        "#dca354"
+      ],
+      "difficulty": 3,
+      "length": 2780,
+      "laps": 2, "en": {"title":"Autumn Pass","subtitle":"Leaf-covered hairpins and a long descent","desc":"Climb past the stone bridge and pavilions, then race down from the ridge. Stay clear of slippery leaf piles and brake for the tight left after the descent.","tags":["fallen leaves","Uphill hairpin","Sudden downhill braking","Valley stone bridge"]}
+    },
+    {
+      "id": "harbor",
+      "ver": 1,
+      "file": "data/harbor.json",
+      "title": "야간 컨테이너 항구",
+      "subtitle": "크레인 지름길 · 젖은 부두 · 수로 위 다리",
+      "desc": "화물선 불빛이 비치는 부두 직선에서 추월하고, 젖은 하역장을 돌아 수로 위 다리를 건너요. 크레인이 짐을 들어 올리면 왼쪽 길로 약 0.4초를 아낄 수 있어요. 신호와 남은 시간을 보고 길을 고르세요. 2.29 km · 2바퀴.",
+      "tags": [
+        "야간 항구",
+        "크레인 지름길",
+        "연속 90도 코너",
+        "부두 직선",
+        "수로 위 다리"
+      ],
+      "theme": [
+        "#19293e",
+        "#101929",
+        "#ffbe62"
+      ],
+      "difficulty": 3,
+      "length": 2295,
+      "laps": 2, "en": {"title":"Night Harbor","subtitle":"A dockside straight and a timed crane shortcut","desc":"Use the long pier straight to catch the pack. The crane shortcut opens and closes with the signals. The outside route stays open.","tags":["night port","Crane shortcut","Continuous 90 degree corner","Pier straight line","Bridge above the waterway"]}
+    },
+    {
+      "id": "reef",
+      "ver": 1,
+      "file": "data/reef.json",
+      "title": "산호 해저 터널",
+      "subtitle": "유리 터널 · 해류 레인 · 해저 기지 헤어핀",
+      "desc": "물결빛이 비치는 유리 터널 너머로 산호 군락과 물고기 떼, 가오리가 보여요. 출발 직선의 왼쪽 빛 화살표를 타고 속도를 붙인 뒤 첫 우회전을 준비하세요. 돔 광장과 산호 협곡을 지나면 해저 기지 헤어핀이 나와요. 2.92 km · 2바퀴.",
+      "tags": [
+        "유리 터널",
+        "해류 레인",
+        "해저 돔 도시",
+        "헤어핀"
+      ],
+      "theme": [
+        "#246e83",
+        "#102c49",
+        "#eca38f"
+      ],
+      "difficulty": 3,
+      "length": 2920,
+      "laps": 2, "en": {"title":"Coral Reef Tunnel","subtitle":"Race with the current through an underwater tunnel","desc":"Follow the turquoise arrows to ride the current. Brake as it ends, then choose a tight inside line or carry speed around the domed plaza.","tags":["Glass Tunnel","Current lanes","Undersea dome city","Hairclip"]}
+    },
+    {
+      "id": "blossom",
+      "ver": 1,
+      "file": "data/blossom.json",
+      "title": "벚꽃 강변",
+      "subtitle": "봄날 벚꽃길 · 강 위 다리 · 한 줄 지하차도",
+      "desc": "벚꽃과 유람선이 보이는 강변 직선에서 앞차에 붙고, 두 아치 다리를 건너 도심과 공원을 돌아요. 도심에서 왼쪽 지하차도가 비어 있으면 감속한 뒤 한 줄로 들어가세요. 앞차가 있으면 넓은 본선에서 추월할 자리를 노려 보세요. 2.83 km · 2바퀴.",
+      "tags": [
+        "벚꽃길",
+        "강변 추월 직선",
+        "아치 다리",
+        "직각 코너",
+        "지하차도 지름길"
+      ],
+      "theme": [
+        "#da9ab4",
+        "#294b50",
+        "#f5e0d6"
+      ],
+      "difficulty": 3,
+      "length": 2826,
+      "laps": 2, "en": {"title":"Blossom Riverside","subtitle":"A riverside straight and a narrow underpass","desc":"Draft along the riverside and set up a pass for Turn 1. The narrow underpass is a single-file shortcut. Center the car at its entrance.","tags":["cherry blossom road","Riverside overtaking straight line","Arch legs","Right corner corner","The shortcut is also a shortcut"]}
+    },
+    {
+      "id": "skinight",
+      "ver": 1,
+      "file": "data/skinight.json",
+      "title": "야간 스키 리조트",
+      "subtitle": "곤돌라가 오가는 밤 슬로프 · 스키 점프 지름길",
+      "desc": "통나무 산장 앞에서 출발해 스키어가 내려오는 밤 슬로프와 곤돌라 아래 다리를 지나가요. 왼쪽 점프대는 머리 위 속도판과 하늘색 착지등으로 길을 알려줘요. 오른쪽 본선으로 가면 상단 굽이를 돌아 산 중턱 헤어핀으로 내려옵니다.",
+      "tags": [
+        "야간 스키장",
+        "점프 지름길",
+        "곤돌라",
+        "산 중턱 헤어핀"
+      ],
+      "theme": [
+        "#243b61",
+        "#122237",
+        "#ffbb76"
+      ],
+      "difficulty": 3,
+      "length": 2541,
+      "laps": 2, "en": {"title":"Midnight Ski Resort","subtitle":"A downhill charge and an optional ski jump","desc":"Build speed for the left-hand jump or follow the main route to the right. Read the speed board before takeoff and the braking boards before the west hairpin.","tags":["Night ski resort","Jump shortcut","Gondola","A hairpin in the middle of the mountain"]}
+    },
+    {
+      "id": "rally",
+      "ver": 1,
+      "file": "data/rally.json",
+      "title": "흙먼지 랠리 계곡",
+      "subtitle": "붉은 자갈길 · 농장 지름길 · 낡은 철교",
+      "desc": "울타리와 소떼가 보이는 목장 직선에서 낡은 철교를 건너요. 농장 S자와 붉은 자갈길을 지나 풍차 헤어핀으로 들어가면 왼쪽에 짧고 미끄러운 흙길이 나와요. 속도와 주행선을 잘 맞추면 시간을 아낄 수 있어요. 3.07 km · 2바퀴.",
+      "tags": [
+        "포장·흙 혼합",
+        "농장 지름길",
+        "철교",
+        "풍차 헤어핀",
+        "연속 S자"
+      ],
+      "theme": [
+        "#432e25",
+        "#2e3426",
+        "#dfae72"
+      ],
+      "difficulty": 3,
+      "length": 3072,
+      "laps": 2, "en": {"title":"Dust Valley Rally","subtitle":"Dirt shortcuts and fast paved bends","desc":"Race through a dusty valley. Yellow markers by the windmill lead to the dirt shortcut. On dirt, ease off the brakes as you turn to avoid sliding wide.","tags":["Packaging/soil mixing","Farm shortcut","iron bridge","Windmill hairpins","Continuous S-shape"]}
+    },
+    {
+      "id": "tropic",
+      "ver": 1,
+      "file": "data/tropic.json",
+      "title": "열대 섬 라군",
+      "subtitle": "한낮의 해변 · 썰물 모래톱 · 등대 절벽",
+      "desc": "흰 모래 해변에서 출발해 야자수 숲 S자와 등대 절벽을 지나 라군으로 내려와요. 항구 앞에 초록 표지가 뜨면 오른쪽 모래톱을 고를 수 있어요. 수상 방갈로와 어선을 지나 포장길에 합류해요. 2.94 km · 2바퀴.",
+      "tags": [
+        "해변 직선",
+        "썰물 지름길",
+        "야자수 숲",
+        "등대 절벽",
+        "항구 헤어핀"
+      ],
+      "theme": [
+        "#167e88",
+        "#165357",
+        "#f8dcac"
+      ],
+      "difficulty": 3,
+      "length": 2941,
+      "laps": 2, "en": {"title":"Tropical Lagoon","subtitle":"A tropical circuit with a tidal sandbar","desc":"The sandbar shortcut is open at low tide. Slow for its bends and accelerate once you rejoin the pavement. At high tide, follow the main route arrows.","tags":["Beach straight line","The low tide shortcut","Palm tree forest","Lighthouse Cliff","Port hairpins"]}
+    },
+    {
+      "id": "castle",
+      "ver": 1,
+      "file": "data/castle.json",
+      "title": "성곽 마을",
+      "subtitle": "포도밭 직선 · 해자 돌다리 · 성문 지름길",
+      "desc": "포도밭과 해자 돌다리를 지나면 우물과 천막이 있는 시장 마을이 나와요. 넓은 광장길과 청록색 화살표가 이어지는 성문길 중 하나를 골라요. 성문 한가운데로 들어가면 시간을 아낄 수 있어요. 마을을 빠져나오면 언덕 위 성채를 올려다보며 오르막을 달려요. 2.70 km · 2바퀴.",
+      "tags": [
+        "포장 돌길",
+        "성문 지름길",
+        "해자 돌다리",
+        "광장 추월",
+        "오르막 헤어핀"
+      ],
+      "theme": [
+        "#403d32",
+        "#777d4e",
+        "#d1b58d"
+      ],
+      "difficulty": 3,
+      "length": 2704,
+      "laps": 2, "en": {"title":"Castle Village","subtitle":"Stone gates and a wide market square","desc":"Line up with the turquoise markers to cut through the narrow castle gate. The market square gives you a wider line and more room to accelerate out.","tags":["Paving stone road","The gateway shortcut","Moat stone bridge","Overtaking the square","Uphill hairpin"]}
+    },
+    {
+      "id": "roadworks",
+      "ver": 1,
+      "file": "data/roadworks.json",
+      "title": "고속도로 공사장",
+      "subtitle": "개통 전 고가도로 · 차선 전환 · 하부 헤어핀",
+      "desc": "낮의 고속도로 공사장에서 긴 고가 직선을 달려요. 노란 임시 차선을 따라 자재장과 교각 공사 구간을 지나면 전광판과 노면 화살표가 열린 차선을 알려 줘요. 교각 아래를 지나 하부 헤어핀에서 제동 추월을 노려 보세요. 3.03 km · 2바퀴.",
+      "tags": [
+        "고가도로",
+        "노란 임시 차선",
+        "차선 전환",
+        "긴 직선",
+        "하부 헤어핀"
+      ],
+      "theme": [
+        "#263945",
+        "#b18b5f",
+        "#ef9c42"
+      ],
+      "difficulty": 3,
+      "length": 3026,
+      "laps": 2, "en": {"title":"Highway Roadworks","subtitle":"Switching lanes and stacked overpasses","desc":"Watch the signs for changing routes through the construction zone. Follow the center arrows while cones are moving and the brake markers after the overpass.","tags":["overpass","Yellow temporary lane","lane switching","Long straight line","Lower hairpin"]}
     },
     {
       "id": "mirage",
@@ -139,7 +352,7 @@
         "#ffdc8c"
       ],
       "difficulty": 3,
-      "length": 5671
+      "length": 5671, "en": {"title":"Mirage Canyon","subtitle":"Crosswinds, banked walls, and sandstorms","desc":"Follow the turquoise lights through the sandstorm. Steer into the crosswind, carry speed on the banked canyon wall, and brake after the tailwind ridge.","tags":["🏜️ Desert Canyon","💠 Sandstorm guidance, etc","⤴️ Riding the canyon wall","🌴 Oasis","🎈 Hot air balloon"]}
     },
     {
       "id": "foundry",
@@ -161,7 +374,7 @@
         "#ffdc91"
       ],
       "difficulty": 3,
-      "length": 5952
+      "length": 5952, "en": {"title":"Gearworks Foundry","subtitle":"Conveyors, turntables, and a high overpass","desc":"Take the mint conveyor for speed and steer against the yellow side belt. Cross the turntable through the middle and brake before the loading-yard turn.","tags":["⚙️ Moving belt path","🔄 The round circle","🌉 Cross over expensive","🔥 Connor of molten iron","🚂 Moving factory"]}
     },
     {
       "id": "moon",
@@ -181,7 +394,7 @@
         "#05060c",
         "#c08cff"
       ],
-      "difficulty": 3
+      "difficulty": 3, "en": {"title":"Lunar Gravity Base","subtitle":"Low gravity, magnetic roads, and lunar jumps","desc":"Race around a lunar base, through magnetic sections, and across low-gravity jumps. The landing zones help settle the car after a big leap.","tags":["🚀 Pit long jump","🌙 Jumping around","🔄 Inverted ring","⬇️ Heavy gravity","🛰️ Moon base"]}
     },
     {
       "id": "gp",
@@ -200,7 +413,7 @@
         "#0e1030",
         "#9ad8ff"
       ],
-      "difficulty": 3
+      "difficulty": 3, "en": {"title":"Cloud Island Grand Prix","subtitle":"Floating islands, a space portal, and a flight route","desc":"A long lap through floating islands and a space dimension. Take the sky route through four rings or stay on the road. Brake for the near-180° hairpins and watch the unguarded edges.","tags":["🌌 Universe dimensional","✈️ Flight route","🌉 Legs","🏁 Long course"]}
     },
     {
       "id": "volcano",
@@ -220,7 +433,7 @@
         "#140504",
         "#ff8a2a"
       ],
-      "difficulty": 4
+      "difficulty": 4, "en": {"title":"Volcanic Zone","subtitle":"Falling rocks and narrow lava-side roads","desc":"Watch the red rings that mark incoming volcanic bombs. Leave room at the edge of the narrow roads and stay clear of the lava and cliffs.","tags":["🌋 Volcano","⛰️ A cliff mountain road","🔥 Lava Jump","🪂 Falling cliffs","💀 Very difficult"]}
     }
   ]
 }

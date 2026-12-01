@@ -1,5 +1,6 @@
+import { t as translateText } from './i18n.js';
 import { loadScreenMeta, loadScreenTips, loadScreenCar, loadScreenTrack, loadScreenCorners, loadScreenKeys } from './loadScreen.js';
-import { gfxEnabled } from './gfxConfig.js';
+import { gfxEnabled, mobileGraphics } from './gfxConfig.js';
 // 게임 진입점: 씬 구성, 게임 루프, 레이스 진행(카운트다운 → 주행 → 완주)
 //   주소에 ?map= 이 없으면 홈 화면(home.js)을 띄우고 게임은 시작하지 않음. ?map=<맵>&car=<차> 이면 바로 게임
 //   ESC = 일시정지 메뉴(pauseMenu.js), 설정(settings.js)은 바꾸는 즉시 아래 applySettings로 적용
@@ -17,7 +18,8 @@ import { createHud } from './hud.js';
 import { batchStatic, batchLocal } from './staticBatch.js';
 import { prewarm } from './prewarm.js'; // 불러올 때 셰이더·모양 미리 올리기 (렉 줄이기 2)
 import { createOffroadFx } from './offroadFx.js';
-import { createEngineAudio } from './engineAudio.js';
+import { createEngineAudio, createEngineReflection, createOpponentAudio } from './engineAudio.js';
+import { createAmbience } from './ambience.js';
 import { createRacingLineFx } from './racingLineFx.js';
 import { createKerbFx } from './kerbFx.js';
 import { createTransformSfx } from './transformFx.js';
@@ -25,7 +27,7 @@ import { createSpeedFx } from './speedFx.js';
 import { createGpCorners } from './gpCorners.js';
 import { settings, dialogOpen, graphicsBudget } from './settings.js';
 import { createPauseMenu } from './pauseMenu.js';
-import { records, fmtTime } from './records.js';
+import { records, weekendRecords, fmtTime } from './records.js';
 import { recKey } from './mapVer.js';
 import { loadMaps, loadRoster, setLast, raceUrl, homeUrl } from './gameData.js';
 import { createOpponents, lookColor, syncGridModel } from './opponents.js';
@@ -35,6 +37,7 @@ import { createSectors } from './sectors.js';
 import { fastTrack } from './fastTrack.js';
 import { champRace, recordRace, champStandings, champUrl } from './championship.js';
 import { createReplay } from './replay.js';
+import { createPhotoMode } from './photoMode.js';
 import { createSceneSave } from './sceneSave.js';
 import { createCamViews } from './camViews.js'; // 시점 바꾸기 (V 키): 기본·가까이·멀리·보닛·운전석 (2026-11-12)
 // 백미러(mirror.js)는 없앰 (사용자 요청 2026-11-15 "뒤에 있는 차가 어디로 오는지 다 보이잖아") → 불러오지 않음. 예전 연결 .debug/main.before-nomirror.js
@@ -57,7 +60,7 @@ async function loadJSON(url) {
 // 맵 선택: 주소 뒤에 ?map=gp(그랑프리) / ?map=sea(바닷가). 게임 안에서는 홈·Esc 메뉴에서 바꿈 (M 키는 2026-11-13에 없앰)
 // (사용자 요청 2026-11-09: 연습 코스 main·운동장 stadium·테스트 맵 test는 없앰 → 데이터는 .debug/removed-maps/에 보관)
 // 새 맵 3개 (2026-11-10 밤샘 작업): neon 네온 시티 / moon 달 중력 기지 / jungle 정글 유적 (차원 이동)
-const MAPS = { starter: 'data/starter.json', glacier: 'data/glacier.json', sea: 'data/sea.json', jungle: 'data/jungle.json', neon: 'data/neon.json', quarry: 'data/quarry.json', mirage: 'data/mirage.json', foundry: 'data/foundry.json', moon: 'data/moon.json', gp: 'data/grandprix.json', volcano: 'data/volcano.json' };
+const MAPS = { starter: 'data/starter.json', glacier: 'data/glacier.json', sea: 'data/sea.json', jungle: 'data/jungle.json', neon: 'data/neon.json', quarry: 'data/quarry.json', autumn: 'data/autumn.json', harbor: 'data/harbor.json', reef: 'data/reef.json', blossom: 'data/blossom.json', skinight: 'data/skinight.json', rally: 'data/rally.json', tropic: 'data/tropic.json', castle: 'data/castle.json', roadworks: 'data/roadworks.json', mirage: 'data/mirage.json', foundry: 'data/foundry.json', moon: 'data/moon.json', gp: 'data/grandprix.json', volcano: 'data/volcano.json' };
 const MAP_ORDER = Object.keys(MAPS);
 // 새 맵 만드는 중 시험용 (2026-12-01): ?map=<id>&devmap=<id> 이면 data/<id>.json을 등록 없이 불러옴 (홈·시즌 목록에는 안 나옴)
 { const dv = new URLSearchParams(location.search).get('devmap'); if (dv && /^[a-z0-9]+$/.test(dv) && !MAPS[dv]) MAPS[dv] = 'data/' + dv + '.json'; }
@@ -86,26 +89,26 @@ async function loadingStage(step, text) {
 }
 if (!mapParam) {
   const title = document.getElementById('ldMap');
-  if (title) title.textContent = '트랜스폼 레이서에 오신 걸 환영해요';
-  await loadingStage(0, '홈과 차고를 준비해요');
+  if (title) title.textContent = translateText('welcome_to_the_transform_racer');
+  await loadingStage(0, translateText('loading_stage_home'));
   // 홈 화면 (차·맵 고르기). 출발하면 ?map=..&car=.. 주소로 새로 불러와서 아래 게임이 시작됨
   const { runHome } = await import('./home.js');
   await runHome();
   await new Promise(() => {}); // 홈 화면에서는 게임을 만들지 않음
 }
 let mapName = MAPS[mapParam] ? mapParam : 'gp';
-await loadingStage(1, '코스 · 차 불러오기');
+await loadingStage(1, translateText('loading_stage_content'));
 // 로딩 화면: 맵 이름·차 이름·팁
 const mapsMeta = await loadMaps();
 const mapMeta = () => mapsMeta.find((m) => m.id === mapName) || { title: mapName };
 const LOAD_TIPS = [
-  `빨간불 5개가 꺼지는 순간 ${keybinds.label('throttle')}! 미리 밟으면 시동이 꺼져요`,
-  `${keybinds.label('menu')}를 누르면 일시정지하고 설정을 바꿀 수 있어요`,
-  '코너 안쪽 연석을 빠르게 스치면 에이펙스 보너스!',
-  '바다에 닿으면 자동으로 배로 변신해요',
-  `${keybinds.label('racingLine')} 키로 레이싱 라인을 켜고 끌 수 있어요 (초록 밟기 · 빨강 브레이크)`,
-  `길을 벗어나면 ${keybinds.label('respawn')} 키로 도로에 돌아와요`,
-  '앞차 바로 뒤에 붙으면 슬립스트림! 여러 대가 줄지어 있으면 더 세요',
+  translateText("the_moment_5_red_lights_go", { v0: keybinds.label('throttle') }),
+  translateText("press_to_pause_and_change_settings", { v0: keybinds.label('menu') }),
+  translateText("apex_bonus_if_you_quickly_rub"),
+  translateText("when_they_reach_the_sea_they"),
+  translateText("you_can_turn_the_racing_line", { v0: keybinds.label('racingLine') }),
+  translateText("when_you_get_off_the_road_2", { v0: keybinds.label('respawn') }),
+  translateText("if_you_stick_right_behind_the_2"),
 ];
 const ld = (id, text) => {
   const e = document.getElementById(id);
@@ -115,15 +118,24 @@ ld('ldMap', mapMeta().title);
 loadScreenMeta(mapName, mapMeta());
 const MAP_TIPS = {
   ...COURSE_TIPS,
-  quarry: ['구리색 150·100·50 표지판으로 급코너까지 남은 거리를 읽으세요', '옆문 위 숫자는 지금 신호가 바뀌기까지 남은 시간이에요. 도착하기 전에 닫힐 것 같으면 바깥 길로 가세요'],
-  mirage: ['모래폭풍 안에서는 청록 안내등과 바닥 선을 따라가세요. 도로는 끊기지 않고 시야도 최소 180 m 남아요', '협곡 벽타기는 15°로 기울어진 넓은 도로예요. 청록 선 안쪽을 따라 부드럽게 돌면 빨라요', '바람의 협곡은 오른쪽으로 밀어요. 180 m 앞 안내와 깃발을 보고 왼쪽 조향을 준비하세요', '순풍 능선에서는 속도가 늘어요. 다음 코너 전에 제동하세요', '모래 파도는 매끈하게 이어져요. 급하게 꺾지 말고 능선을 넘으세요', '150·100·50 표지판이 보이면 브레이크! 모래 언덕 끝, 순풍 능선 끝, 모래폭풍 뒤 서쪽 아치는 급코너예요'],
-  foundry: ['25 m 고가는 다른 도로와 교차해요. 난간을 따라 공장 위를 가로지르세요', '민트 ↑ 벨트는 가속, 황색 ↓ 벨트는 감속해요. 160 m 앞 안내를 보고 민트 쪽을 골라요', '빙글 원판은 가운데를 곧게 지나면 빨라요. 가장자리는 도는 쪽으로 밀려요', '쇳물 그릇 코너는 18° 기울어져 있어요. 도로 안쪽을 따라 부드럽게 돌아요. 그 앞 고가 내리막 끝 급코너는 표지판 100 m에서 꽉 브레이크!', '옆으로 미는 노란 벨트는 오른쪽으로 밀어요. 큰 화살표를 보고 왼쪽 조향으로 중심을 잡아요', '노란 횡이송 벨트가 끝나면 바로 적재장 직각 코너예요. 벨트에서 나오면 브레이크 준비'],
-  volcano: ['길에 빨간 고리가 보이면 화산탄이 떨어질 곳! 비어 있는 쪽으로 피하세요', '낭떠러지 끝은 연석이 좁아요. 길 끝 밖은 바로 추락!'],
-  glacier: ['긴 직선이 많아요. 150 km/h를 넘기면 가속 모드로 변신!', '긴 직선 끝 코너 4곳(출발 헤어핀·터널 끝·다리 뒤·마지막)은 빨간 라인 전에 브레이크!', '길이 넓어도 코너 앞에서는 감속하세요. 눈밭은 미끄럽고 느려요'],
+  quarry: [translateText("read_the_distance_left_to_the"), translateText("the_number_above_the_side_door")],
+  autumn: [translateText("there_are_fallen_leaves_on_the"), translateText("if_you_cross_the_ridge_it")],
+  harbor: [translateText("catch_the_car_in_front_of"), translateText("if_the_crane_signal_is_yellow")],
+  reef: [translateText("use_the_left_turquoise_arrow_to"), translateText("in_the_dome_square_you_can")],
+  blossom: [translateText("it_is_about_582m_from_the"), translateText("3_55m_wide_and_run_in")],
+  skinight: [translateText("check_the_speed_before_opening_with"), translateText("if_you_re_running_out_of")],
+  rally: [translateText("if_you_use_the_brakes_and"), translateText("the_yellow_pile_in_front_of")],
+  tropic: [translateText("if_you_want_to_pass_the"), translateText("when_the_orange_and_red_covers")],
+  castle: [translateText("place_your_car_in_the_middle"), translateText("the_market_square_road_is_20m")],
+  roadworks: [translateText("when_a_number_appears_on_the"), translateText("high_and_low_roads_intersect_after")],
+  mirage: [translateText("in_the_sandstorm_follow_the_turquoise"), translateText("the_canyon_wall_ride_is_a"), translateText("the_wind_canyon_is_pushed_to"), translateText("the_speed_increases_on_the_ridge"), translateText("the_sandy_waves_continue_smoothly_don"), translateText("break_when_you_see_150_100")],
+  foundry: [translateText("the_25_m_overpass_intersects_with"), translateText("mint_belt_accelerates_yellow_belt_slows"), translateText("the_original_plate_goes_fast_when"), translateText("the_corner_of_the_molten_iron"), translateText("slide_the_yellow_belt_on_the"), translateText("when_the_yellow_transverse_belt_is")],
+  volcano: [translateText("if_you_see_a_red_ring"), translateText("the_curb_is_narrow_at_the")],
+  glacier: [translateText("there_are_many_long_straight_lines"), translateText("4_long_straight_end_corners_start"), translateText("even_if_the_road_is_wide")],
 };
 const tipList = MAP_TIPS[mapName] || LOAD_TIPS;
-loadScreenTips(MAP_TIPS[mapName], [...LOAD_TIPS, '봇 레이스에서는 뒤처지면 자동 견인이 도와줘요. 직접 누를 버튼은 없어요']);
-loadScreenKeys(`${keybinds.label('throttle')} 가속 · ${keybinds.label('brake')} 브레이크 · ${keybinds.label('left')} ${keybinds.label('right')} 조향`);
+loadScreenTips(MAP_TIPS[mapName], [...LOAD_TIPS, translateText("in_bot_races_auto_towing_helps")]);
+loadScreenKeys(translateText("throttle_brake_steer", { v0: keybinds.label('throttle'), v1: keybinds.label('brake'), v2: keybinds.label('left'), v3: keybinds.label('right') }));
 ld('ldTip', '💡 ' + (params.get('rookie') === '1' && mapName === 'starter'
   ? '한 바퀴에 변신을 다 해 봐요: 직선에서 가속 모드, 물길에서 배, 활주로에서 비행기!'
   : params.get('rookie') === '1' && mapName === 'glacier'
@@ -233,21 +245,21 @@ const [defaultTrack, defaultScenery, defaultProps] = await Promise.all([
   mapMod?.buildProps ? null : import('./props.js'),
 ]);
 const sceneBeforeMap = new Set(scene.children); // 트랙·풍경이 새로 넣은 것만 묶어 그리기 대상 (staticBatch.js)
-await loadingStage(2, '도로 준비');
+await loadingStage(2, translateText('loading_stage_road'));
 performance.mark('load:start');
 const track = mapMod && mapMod.buildTrack ? mapMod.buildTrack(trackData, scene) : defaultTrack.buildTrack(trackData, scene);
 performance.mark('load:track');
-await loadingStage(3, '풍경과 장애물을 준비해요');
+await loadingStage(3, translateText('loading_stage_scenery'));
 const scenery = mapMod && mapMod.buildScenery ? mapMod.buildScenery(track, scene) : defaultScenery.buildScenery(track, scene);
 const staticRoots = scene.children.filter((c) => !sceneBeforeMap.has(c)); // 트랙 + 풍경 (소품·차는 빼고)
 performance.mark('load:scenery');
-await loadingStage(4, '출발선 준비');
+await loadingStage(4, translateText('loading_stage_grid'));
 const props = mapMod && mapMod.buildProps ? mapMod.buildProps(track, scene) : defaultProps.buildProps(track, scene);
 performance.mark('load:props');
 // 정적인 코스 표본의 정확한 최근접 탐색. 거리식/동점(앞 번호 우선)은
 // 기존 9개 코스와 같다. 구간의 3D 범위 밖 거리만으로 확실히 먼 구간을
 // 제외하므로, 교차 고가도로·코스 밖·복귀 지점도 전체 탐색과 같다.
-function indexTrackNearest(track) {
+function indexTrackNearest(track, squareHeightFirst = false) {
   const samples = track.samples, count = samples?.length - 1;
   if (!count || samples[count].t !== 1 || !samples[0].right) return;
   const original = track.nearest;
@@ -292,7 +304,7 @@ function indexTrackNearest(track) {
         }
       } else for (let i = node.start; i < node.end; i++) {
         const p = samples[i].pos, dy = p.y - pos.y;
-        const d = (p.x - pos.x) ** 2 + (p.z - pos.z) ** 2 + 3 * dy * dy;
+        const d = (p.x - pos.x) ** 2 + (p.z - pos.z) ** 2 + (squareHeightFirst ? 3 * dy ** 2 : 3 * dy * dy);
         if (d < best || d === best && i < bi) { best = d; bi = i; }
       }
     }
@@ -301,7 +313,7 @@ function indexTrackNearest(track) {
   };
 }
 // 이 표본은 맵 생성 뒤 움직이지 않음. 다른/추가 트랙은 원래 탐색을 유지.
-if (params.get('nearestindex') !== '0' && ['starter', 'gp', 'sea', 'neon', 'moon', 'jungle', 'volcano', 'glacier', 'foundry', 'mirage'].includes(mapName)) indexTrackNearest(track);
+if (params.get('nearestindex') !== '0' && ['starter', 'gp', 'sea', 'neon', 'moon', 'jungle', 'volcano', 'glacier', 'foundry', 'mirage', 'quarry'].includes(mapName)) indexTrackNearest(track, mapName === 'quarry');
 
 // 차는 땅 찾기 레이를 삼각형 격자로 빠르게 하는 트랙을 씀 (fastTrack.js, 결과는 원래와 똑같음. ?fastray=0 이면 원래 방식)
 const car = new Car(carCfg, params.get('fastray') === '0' ? track : fastTrack(track));
@@ -312,6 +324,9 @@ const modelBatch = params.get('batch') === '0' ? null : batchLocal(model.root, {
 scene.add(model.root);
 const offroadFx = createOffroadFx(scene);
 const engineAudio = createEngineAudio(carCfg.sound); // 차마다 엔진 소리 (cars.json tune.sound)
+const engineReflection = createEngineReflection(track);
+const opponentAudio = createOpponentAudio();
+const ambienceAudio = createAmbience(mapName);
 const lineFx = createRacingLineFx(scene, track, car); // 레이싱 라인 (L 키) + 에이펙스 알림
 const kerbFx = createKerbFx(); // 연석 드르륵 소리·떨림
 // 그랑프리: 브레이크 표시판(150/100/50)·코너 번호·에이펙스 표시 (레이싱 라인·속도 계획에서 자동 배치)
@@ -356,14 +371,25 @@ const keyLabel = (id, def) => {
   }
 };
 performance.mark('load:mid');
-const hud = createHud(track);
+const hud = createHud(track, mobileGraphics);
 // --- 챔피언십 (?champ=1): 시즌 내내 같은 봇 (championship.js) ---
 const CHAMP = MODE === 'race' && !ITEM && !ONLINE && !FREE && params.get('champ') ? champRace(mapName) : null;
 // --- 상대 차·레이스 진행·고스트·구간 기록 ---
 const opponents = createOpponents(scene, gridDisplayView); // 봇 + 온라인 상대 (game.opponents)
 performance.mark('load:hud');
+const weekendMod = MODE === 'race' && !ITEM && !ONLINE && !FREE && !params.has('champ') &&
+  !params.has('tutorial') && !params.has('academy') && !params.has('rookie') && params.has('weekend') && params.get('weekend') !== '0'
+  ? await import('./raceWeekend.js') : null;
+const CHECKPOINTS = trackData.checkpoints || [0.25, 0.5, 0.6];
+const weekendRules = weekendMod?.weekendRules(params.get('weekend'), track, car._lineProfile, trackData.laps);
+const totalLaps = weekendRules?.laps ?? trackData.laps;
+const raceWeekend = weekendMod?.createRaceWeekend({
+  rules: weekendRules, track, scene, scenery, car, model, checkpoints: CHECKPOINTS,
+  isMuted: () => engMuted, setQualifyingClock: time => props.setRaceClock?.(time ?? race.time),
+});
+const weekendKey = weekendMod?.weekendRecordKey(mapName, weekendRules);
 const raceSys = await createRaceSystem({
-  track, car, scenery, opponents, laps: trackData.laps, carId, carName, color: lookColor(carCfg.look),
+  track, car, scenery, opponents, laps: totalLaps, weekend: raceWeekend, carId, carName, color: lookColor(carCfg.look),
   gridPlayerFront: model.normalBounds.front,
   botCount: FREE ? 0 : ONLINE ? parseInt(params.get('bots'), 10) || 0 : CHAMP ? CHAMP.state.bots : MODE === 'race' ? settings.values.bots ?? 5 : 0,
   botLevel: (ONLINE && params.get('botLevel')) || (CHAMP && CHAMP.state.level) || settings.values.botLevel || 'normal',
@@ -372,8 +398,8 @@ const raceSys = await createRaceSystem({
   offlineRace: MODE === 'race' && !ITEM && !ONLINE && !FREE && !params.get('tutorial') && !params.get('academy'), // learnA7: 봇 추월 계획·깜빡이는 길 안전 폭
 });
 // 기록 비교 전에 이 맵에서 확정할 수 있는 옛 그리드 기록만 표시.
-if (!FREE) records.classifyLegacy(mapName, track, trackData.laps);
-const sectors = createSectors({ mapName, carId });
+if (!FREE && !raceWeekend) records.classifyLegacy(mapName, track, trackData.laps);
+const sectors = createSectors({ mapName: weekendKey ?? mapName, carId });
 // 아이템전: 상자·아이템 (만들다 실패해도 레이스는 그대로 됨)
 let items = null;
 if (ITEM && !FREE) {
@@ -386,9 +412,9 @@ if (ITEM && !FREE) {
 performance.mark('load:race');
 const carList = rosterMod ? await rosterMod.listCars().catch(() => []) : []; // 다른 차 고스트·기록 이름용
 const carNameOf = (id) => (carList.find((c) => c.id === id) || {}).name || id;
-const ghost = FREE ? null : createGhost({ scene, track, carCfg, look: carCfg.look, mapName, carId, laps: trackData.laps, spawnT: 0.992, cars: carList, mode: recordMode(), build: BUILD_SIG });
+const ghost = FREE || raceWeekend ? null : createGhost({ scene, track, carCfg, look: carCfg.look, mapName, carId, laps: trackData.laps, spawnT: 0.992, cars: carList, mode: recordMode(), build: BUILD_SIG });
 // 온라인 순위표에서 고른 다른 사람 고스트: ?ghost=<사람 id>&ghostCar=<차>&ghostName=<이름> (같은 맵)
-const FRIEND_GHOST = ghost && params.get('ghost') && online.enabled ? { id: params.get('ghost'), car: params.get('ghostCar') || carId, name: params.get('ghostName') || '친구' } : null;
+const FRIEND_GHOST = ghost && params.get('ghost') && online.enabled ? { id: params.get('ghost'), car: params.get('ghostCar') || carId, name: params.get('ghostName') || translateText('friend') } : null;
 let friendGhostReady = Promise.resolve();
 if (FRIEND_GHOST) {
   let pendingGhost = null;
@@ -401,24 +427,27 @@ if (FRIEND_GHOST) {
     .then(([json, cfg]) => {
       if (json && ghost.useFriend(json, cfg.look, FRIEND_GHOST.name)) {
         const fb = buildText(ghost.friendBuild);
-        hud.toast(`👻 ${FRIEND_GHOST.name} 고스트와 달려요` + (fb.stock ? '' : ` · 🔧 ${fb.short}`));
+        hud.toast(translateText("run_with_the_ghost", { v0: FRIEND_GHOST.name }) + (fb.stock ? '' : ` · 🔧 ${fb.short}`));
       }
-      else hud.toast('이 고스트는 현재 코스와 맞지 않아요. 홈 → 내 기록에서 다른 👻를 골라 주세요');
+      else hud.toast(translateText("this_ghost_doesn_t_match_the"));
     })
     .catch((err) => {
       console.warn('친구 고스트', err);
-      hud.toast('고스트를 불러오지 못했어요 (인터넷 확인)');
+      hud.toast(translateText("couldn_t_call_ghost_internet_check"));
     });
 }
 const finishCbs = []; // raceCtl.onFinish
 // 리플레이 (완주 뒤 결과 화면 "▶ 리플레이"): 모든 차를 1초에 15번 기록 → 다시 볼 때는 물리를 멈추고 replay.frame만
 const replay = createReplay({
-  scene, camera, track, car, model, opponents,
+  scene, camera, track, car, model, opponents, scenery,
+  progress: () => playerProgress(),
+  openPhoto: (source) => photoMode.open(source),
+  photoActive: () => photoMode.active,
   hooks: {
-    animate(view, dt) {
-      track.animate(elapsed);
-      scenery.animate(elapsed, dt, view); // 그랑프리 우주 차원 등: 보고 있는 차 기준
-      props.animate(elapsed);
+    animate(view, dt, replayTime) {
+      track.animate(replayTime);
+      scenery.animate(replayTime, dt, view); // 그랑프리 우주 차원 등: 보고 있는 차 기준
+      props.animate(replayTime);
     },
     onStart() {
       duckAudio(true); // 엔진·효과음 잠시 끔
@@ -447,9 +476,8 @@ for (const b of document.querySelectorAll('[data-key]')) {
 // --- 레이스 진행 상태 ---
 // 한 바퀴 인정용 체크포인트 (코스 위치 t). 맵 데이터에 "checkpoints"가 있으면 그것을 씀
 // 기본값: 연습 코스의 지름길(0.66→0.94)로 가도 한 바퀴로 인정
-const CHECKPOINTS = trackData.checkpoints || [0.25, 0.5, 0.6];
 const race = {
-  phase: 'countdown', // countdown | racing | finished
+  phase: 'countdown', // qualifying | countdown | racing | finished
   countdown: 3,
   time: 0,
   lap: 1,
@@ -464,12 +492,12 @@ const sceneSave = createSceneSave({ car, raceSys, race, hud, meta: { map: mapNam
 
 const metaRun = createMetaTracker({ phase: () => race.phase, level: () => raceSys.level, excluded: () => !!(FREE || params.get('academy') || params.get('tutorial')) });
 
-function resetRace() {
+function resetRace(weekendGrid = false) {
   race.feel2Used = false;
   metaRun.reset();
   if (replay.active) replay.stop();
   replay.reset();
-  cornerRep.reset(cornerBest.snapshot());
+  cornerRep.reset(raceWeekend ? null : cornerBest.snapshot());
   let startT = 0.992;
   if (FREE) car.placeAtPos(track.spawn.x, track.spawn.z, track.spawn.yaw);
   else if (raceSys.hasGrid()) startT = raceSys.placeGrid().t; // 봇 레이스·온라인: 2열 출발 그리드
@@ -482,12 +510,29 @@ function resetRace() {
   car.needRelease = false;
   Object.assign(race, { lightsT: 0, lightsOutAt: 3.4 + 0.7 + Math.random() * 1.6, lights: 0, reaction: null, reactArmed: false });
   Object.assign(race, { phase: FREE ? 'racing' : 'countdown', countdown: 3.5, time: 0, clock: 0, lap: 1, lapStart: 0, lapTimes: [], nextCp: 0, lastT: startT, newLapRecord: false, assist: assistOn() });
+  if (raceWeekend) {
+    race.best = Infinity;
+    if (weekendGrid) {
+      raceWeekend.prepareRace(raceSys.bots);
+    } else {
+      raceSys.setWeekendGrid(null);
+      race.lastT = raceWeekend.prepareQualifying();
+      race.phase = 'qualifying';
+      for (const b of raceSys.bots) {
+        b.model.root.visible = b.proxy.visible = b.tag.sprite.visible = false;
+      }
+    }
+  }
   sectors.reset();
   if (ghost) ghost.lapStart(car); // 레이스 전체 기록 새로 (출발 신호부터 결승까지 한 번에)
   hud.hideResults();
   snapCamera();
-  startIntro();
-  resetGridRoll();
+  if (race.phase === 'qualifying') {
+    intro.on = gridRoll.active = false;
+  } else {
+    startIntro();
+    resetGridRoll();
+  }
 }
 
 // --- 출발 그리드 소개: 불이 켜지기 전에 카메라가 그리드 앞에서부터 차들을 한 대씩 훑고 내 차 뒤로 돌아옴 ---
@@ -762,16 +807,16 @@ function updateLaps() {
         lapRecord = !!(prev && prev.lap);
       }
     }
-    if (race.lap >= trackData.laps) {
+    if (race.lap >= totalLaps) {
       race.phase = 'finished';
       showFinish();
     } else {
       race.lap++;
       // 남은 바퀴 띠 알림 (마지막 바퀴는 크게)
-      const left = trackData.laps - race.lap + 1;
-      if (left === 1) hud.banner('마지막 바퀴!', 'FINAL LAP', 'final', 2.6);
-      else hud.banner(`${left}바퀴 남음`, `LAP ${race.lap}/${trackData.laps}`, 'laps', 2.2);
-      if (lapRecord || isBest) hud.toast(lapRecord ? `🏆 내 최고 랩! ${fmtTime(lapTime)}` : '최고 기록!');
+      const left = totalLaps - race.lap + 1;
+      if (left === 1) hud.banner(translateText("final_lap"), 'FINAL LAP', 'final', 2.6);
+      else hud.banner(translateText("laps_left", { v0: left }), `LAP ${race.lap}/${totalLaps}`, 'laps', 2.2);
+      if (lapRecord || isBest) hud.toast(lapRecord ? translateText("my_best_rap", { v0: fmtTime(lapTime) }) : translateText("new_record"));
     }
   }
   // 역주행 감지 (t가 계속 뒤로 가면)
@@ -784,7 +829,7 @@ function updateLaps() {
 
 /** 플레이어 레이스 진행 = 지난 바퀴 + 이번 바퀴 위치 (출발선 뒤 그리드는 음수) → 순위·구간·고스트 */
 function playerProgress() {
-  if (race.phase === 'finished') return trackData.laps + (race.lastT < 0.5 ? race.lastT : 0);
+  if (race.phase === 'finished') return totalLaps + (race.lastT < 0.5 ? race.lastT : 0);
   const t = race.lastT;
   return race.lap - 1 + (race.nextCp === 0 && t > 0.5 ? t - 1 : t);
 }
@@ -968,8 +1013,11 @@ function renderState(source) {
 }
 const playerRender = renderState(car);
 const renderCar = playerRender.view;
+const renderPoseList = [playerRender];
 function physicalRenderStates() {
-  return [playerRender, ...opponents.entries.filter(e => e.car && !e.remote).map(e => renderState(e.car))];
+  renderPoseList.length = 1;
+  for (const entry of opponents.entries) if (entry.car && !entry.remote) renderPoseList.push(renderState(entry.car));
+  return renderPoseList;
 }
 function renderPose(s, alpha) {
   const { view, previous: p, current: c } = s;
@@ -1186,43 +1234,43 @@ function handleEvents() {
     // 카메라 흔들림은 예전의 절반쯤 (사용자 요청: 진동 줄이기)
     if (e === 'land') hud.shake(0.12);
     if (e === 'bump') hud.shake(0.2);
-    if (e === 'lava') hud.toast('용암에 빠졌어요!');
+    if (e === 'lava') hud.toast(translateText("you_hit_lava"));
     if (e === 'booster') {
-      hud.big('부스터!', 0.7);
+      hud.big(translateText("boost"), 0.7);
       hud.flash('#7dff6a', 0.35);
       hud.shake(0.12);
     }
-    if (e === 'takeoff') hud.toast(document.body.classList.contains('touch-on') ? '✈️ 이륙! ⬆ 상승 · ⬇ 하강 · 왼쪽 화면으로 선회해요' : `✈️ 이륙! ${keyLabel('climb', 'Space')} 상승 · ${keyLabel('dive', 'Shift')} 하강`);
-    if (e === 'forceLand') hud.toast('🛬 비행 구역 끝! 땅으로 내려가요');
+    if (e === 'takeoff') hud.toast(document.body.classList.contains('touch-on') ? translateText("takeoff_rise_down_turn_left_screen") : translateText("takeoff_rises_falls", { v0: keyLabel('climb', 'Space'), v1: keyLabel('dive', 'Shift') }));
+    if (e === 'forceLand') hud.toast(translateText("flight_zone_ends_here_landing_now"));
     if (e === 'smash') hud.shake(0.1);
     if (e === 'explode') {
       hud.shake(0.4);
       hud.flash('#ff9a3a', 0.35);
     }
     if (e === 'barricade') {
-      hud.big('돌파!', 0.7);
+      hud.big(translateText("barrier_broken"), 0.7);
       hud.shake(0.3);
       hud.flash('#ffd21f', 0.4);
     }
-    if (e === 'barricadeBlocked') hud.toast('💥 100 km/h 이상으로 들이받으면 부서져요');
+    if (e === 'barricadeBlocked') hud.toast(translateText("if_you_hit_100_km_h"));
     if (e === 'perfectShift') hud.shiftFlash();
-    if (e === 'overRev') hud.toast('회전수가 너무 높아서 기어를 내릴 수 없어요');
+    if (e === 'overRev') hud.toast(translateText("the_number_of_revolutions_is_so"));
     if (e === 'perfectLaunch') {
-      hud.big('완벽한 출발!', 0.9);
+      hud.big(translateText("perfect_start"), 0.9);
       hud.flash('#7dff6a', 0.5);
-      if (race.reaction != null) hud.toast(`반응 ${race.reaction.toFixed(2)}초`);
+      if (race.reaction != null) hud.toast(translateText("reaction_seconds", { v0: race.reaction.toFixed(2) }));
     }
     if (e === 'jumpStart') {
-      hud.big('부정 출발!', 1.4);
+      hud.big(translateText("jump_start"), 1.4);
       hud.flash('#ff3b30', 0.6);
-      hud.toast(document.body.classList.contains('touch-on') ? '불이 꺼지기 전에 밟아서 시동이 꺼졌어요 · 가속 버튼에서 손을 뗐다가 다시 누르세요' : `불이 꺼지기 전에 밟아서 시동이 꺼졌어요 · ${keyLabel('throttle', 'W')}를 뗐다가 다시 누르세요`);
+      hud.toast(document.body.classList.contains('touch-on') ? translateText("i_stepped_on_before_the_light") : translateText("jump_start_release_then_press_it", { v0: keyLabel('throttle', 'W') }));
     }
-    if (e === 'launchSpin') hud.toast('회전수가 너무 높아 바퀴가 헛돌아요!');
+    if (e === 'launchSpin') hud.toast(translateText("the_wheels_are_so_high_that"));
     // 모드가 바뀔 때: 큰 글자·화면 번쩍임 없이 차가 변신하는 모습(carModel) + 변신 소리 + 아래 버튼만 살짝 (아래 checkModeChange)
-    if (e === 'splash') hud.toast('🌊 물에 빠지는 중! 곧 자동으로 배 모드');
-    if (e === 'autoBoat') hud.toast('🚤 물에 닿아서 자동으로 배 모드!');
-    if (e === 'autoFly') hud.toast(document.body.classList.contains('touch-on') ? '🛫 활주로! 속도를 낸 뒤 ⬆ 상승을 눌러 이륙해요' : `🛫 활주로! 자동으로 비행 모드 · ${keyLabel('climb', 'Space')} 이륙`);
-    if (e === 'sink') hud.toast(document.body.classList.contains('touch-on') ? '가라앉았어요. ↺ 복귀를 눌러 도로로 돌아와요' : `가라앉았어요. ${keyLabel('respawn', 'R')} 키로 도로에 돌아와요`);
+    if (e === 'splash') hud.toast(translateText("falling_into_the_water_ship_mode"));
+    if (e === 'autoBoat') hud.toast(translateText("it_comes_into_contact_with_water"));
+    if (e === 'autoFly') hud.toast(document.body.classList.contains('touch-on') ? translateText("runway_after_speeding_up_press_to") : translateText("runway_automatic_flight_mode_take_off", { v0: keyLabel('climb', 'Space') }));
+    if (e === 'sink') hud.toast(document.body.classList.contains('touch-on') ? translateText("it_has_subsided_press_return_to") : translateText("it_has_subsided_back_on_the", { v0: keyLabel('respawn', 'R') }));
     if (e === 'apex' || e === 'apexPerfect') {
       lineFx.apex(car.lastApexInfo);
       if (corners) corners.apexHit(car.lastApexN);
@@ -1239,6 +1287,16 @@ function handleEvents() {
 
 /** 물리 한 스텝: 차 → 건물/나무 충돌 → 소품 */
 function stepWorld(controls) {
+  if (race.phase === 'qualifying') {
+    if (raceWeekend.stage !== 'qualifying') return;
+    race.time += FIXED_DT;
+    props.setRaceClock?.(race.time);
+    car.update(FIXED_DT, controls);
+    scenery.collideCar(car);
+    raceWeekend.qualifyingStep(race.time);
+    race.best = raceWeekend.qualifyingBest ?? Infinity;
+    return;
+  }
   const nextClock = race.clock + (race.phase === 'countdown' ? 0 : FIXED_DT);
   props.setRaceClock?.(nextClock);
   if (car.drivingFeel === 'new' && race.phase === 'racing') race.feel2Used = true;
@@ -1251,6 +1309,10 @@ function stepWorld(controls) {
     car.thr = thr;
     car.speed = 0;
     car.vel.x = car.vel.z = 0;
+  } else if (raceWeekend && race.phase === 'racing') {
+    const drive = raceWeekend.trafficInput(car, controls, FIXED_DT, nextClock, false);
+    if (drive) car.update(FIXED_DT, drive);
+    raceWeekend.afterDrive(car, FIXED_DT);
   } else car.update(FIXED_DT, controls);
   scenery.collideCar(car);
   props.update(FIXED_DT, car);
@@ -1431,13 +1493,24 @@ settings.onChange((k) => applySettings(k));
 applySettings();
 
 // --- ESC 메뉴 (일시정지) ---
-const totalLaps = trackData.laps;
 function goHome(page) {
   setLast({ map: mapName, car: carId });
   // wheelfx: 바퀴가 굴러 들어와 덮은 뒤 이동 (두 번 눌러도 한 번만)
-  wheelGo(homeUrl(page), { title: page ? '레이스 준비' : '홈으로', sub: '', status: page ? '차고와 코스를 준비해요' : '홈으로 가는 중' });
+  wheelGo(homeUrl(page), {
+    title: translateText(page ? 'race_setup_title' : 'home_4'),
+    status: translateText(page ? 'loading_garage_and_track' : 'returning_home'),
+  });
 }
+const photoMode = createPhotoMode({
+  renderer, scene, camera, track, scenery, model, opponents, mapName: mapTitle, carName,
+  quality: () => settings.get('quality'),
+  extraCars: () => [ghost?.model?.root],
+  fromRace: () => !ONLINE && menu.isOpen && { view: car, time: race.time },
+  showCar: () => camViews.neutral(),
+  onClose: () => { input.clear(); last = performance.now(); drawScene(); },
+});
 const menu = createPauseMenu({
+  onPhoto: () => photoMode.open(),
   getInfo: () => ({
     map: mapTitle, car: carName, free: FREE, online: ONLINE,
     lapText: `${Math.min(race.lap, totalLaps)} / ${totalLaps}`,
@@ -1491,6 +1564,10 @@ function assistOn() {
 // 기준 = 설정 ghost: 'car'(이 차 최고)면 이 차 기록 (없으면 맵 최고), 그 밖에는 맵 최고 (어느 차든) → { race, car }
 let myRecordCache = null;
 function refRecord() {
+  if (raceWeekend) {
+    const own = weekendRecords.get(weekendKey, carId);
+    return own ? { race: own.race, car: carId, build: own.build } : null;
+  }
   const mapBest = records.bestRaceOfMap(mapName);
   if (settings.values.ghost === 'car') {
     const own = records.get(mapName, carId);
@@ -1524,15 +1601,19 @@ function recordMode() {
 function canSaveRecords() {
   // 테스트 자동 운전·튜토리얼(차를 순간이동시킴) 중에는 기록·고스트·구간 기록을 저장하지 않음
   // 아이템전·봇·온라인 상대가 있는 레이스도 비교 조건이 달라 저장 안 함
-  return !ITEM && !withRivals() && realPlay();
+  return !raceWeekend && !ITEM && !withRivals() && realPlay();
 }
 function showFinish() {
+  raceWeekend?.finish();
   replay.markFinish(race.clock); // 리플레이는 완주 4초 뒤까지
   const total = race.lapTimes.reduce((a, b) => a + b, 0);
   // 최고 기록 비교 기준 = 설정 ghost (맵 최고 / 이 차 최고). 이 차 기록은 늘 따로 저장
   const ref = refRecord();
   const prevRace = ref && ref.race;
-  const carRecord = canSaveRecords() ? records.saveRace(mapName, carId, total, race.lapTimes.length, race.assist, recordMode(), BUILD_SIG) : false;
+  const weekendResult = raceWeekend && { ...raceWeekend.summary, laps: totalLaps };
+  const carRecord = raceWeekend ? realPlay() && weekendRecords.save(weekendKey, carId, {
+    ...weekendResult, race: total, lap: race.best, build: BUILD_SIG, date: Date.now(),
+  }) : canSaveRecords() ? records.saveRace(mapName, carId, total, race.lapTimes.length, race.assist, recordMode(), BUILD_SIG) : false;
   const newRace = carRecord && (!prevRace || total < prevRace);
   const prevNote = ref ? recordNote(ref) : '';
   myRecordCache = null;
@@ -1572,7 +1653,7 @@ function showFinish() {
   }
   for (const cb of finishCbs) {
     try {
-      cb({ time: total, lapTimes: race.lapTimes.slice(), best: race.best, position, standings });
+      cb({ time: total, lapTimes: race.lapTimes.slice(), best: race.best, position, standings, ...(weekendResult ? { weekend: { ...weekendResult, pitEvents: raceWeekend.pitEvents } } : {}) });
     } catch (err) {
       console.warn(err);
     }
@@ -1581,7 +1662,7 @@ function showFinish() {
     map: mapTitle, car: carName, newLap: race.newLapRecord, newRace, prevRace, prevNote, carRecord: carRecord && !newRace, hasNext: !!champ && !champ.final,
     build: buildText(BUILD_SIG), prevBuild: ref ? buildText(ref.build) : null,
     position, standings, sectorLaps: showSec ? sectors.laps : null, theoretical: showSec && race.lapTimes.length > 1 ? sectors.theoretical() : null,
-    champ, assist: !!race.assist, noRestart: !!champ, meta: metaRun.summary(),
+    champ, weekend: weekendResult, assist: !!race.assist, noRestart: !!champ, meta: metaRun.summary(),
     replay: replay.has(), corners: !FREE && cornerRep.count ? cornerRep.summary(raceSys.active() ? raceSys.botCornerBest : null) : null, nextLabel: champ ? (champ.final ? '🏠 홈으로 (시즌 끝)' : `다음 경기 › ${champ.next}`) : undefined,
     onAction(a) {
       if (a === 'restart') {
@@ -1589,7 +1670,7 @@ function showFinish() {
       }
       else if (a === 'next' && champ) {
         const u = champ.final ? null : champUrl();
-        if (u) wheelGo(u, { title: '다음 경기', sub: String(champ.next || '') });
+        if (u) wheelGo(u, { title: translateText('next_match'), sub: String(champ.next || '') });
         else goHome();
       }
       else if (a === 'replay') replay.start();
@@ -1632,7 +1713,7 @@ let capNext = 0; // 프레임 제한: 다음에 그릴 시각
 let elapsed = 0;
 let fpsFrames = 0, fpsT = performance.now();
 // 가만히 있는 트랙·풍경 메시를 재질별로 묶어 그림 호출 수를 줄임 (모양은 그대로, 렉 줄이기). ?batch=0 이면 끔
-await loadingStage(5, '마지막 점검');
+await loadingStage(5, translateText('loading_stage_finish'));
 const batcher = (() => {
   if (params.get('batch') === '0') return null;
   // 코스에서 먼 물체는 큰 칸으로 묶음 (멀리 있는 하늘 섬·산을 120 m 칸으로 자르면 조각만 많아짐)
@@ -1648,6 +1729,12 @@ const batcher = (() => {
 // 친구 차를 바꾸는 동안 재질을 버리면 compileAsync의 준비 확인이 끊길 수 있어요.
 // 다운로드는 위에서 시작하고, 고스트 모델까지 준비한 뒤 셰이더를 만들어요.
 await friendGhostReady;
+raceWeekend?.bind(raceSys, order => {
+  raceSys.setWeekendGrid(order);
+  input.clear();
+  acc = 0;
+  resetRace(true);
+});
 resetRace();
 if (launchRig) {
   camViews.neutral();
@@ -1678,6 +1765,8 @@ const courseGuide = withAssistIntro(params, () => showCourseGuide({ map: mapName
 }), () => { input.clear(); last = performance.now(); acc = 0; if (race.phase === 'countdown') race.assist = assistOn(); });
 
 let rotationHeld = false;
+const botViews = [];
+const readMinimapRivals = () => raceSys.active() && race.phase !== 'qualifying' ? raceSys.dots() : null;
 function frame(now, manual = false, launchPrimer = false) {
   // 프레임 제한 (설정): 너무 이르면 이번 화면은 건너뜀
   const cap = settings.values.fpsCap;
@@ -1693,6 +1782,11 @@ function frame(now, manual = false, launchPrimer = false) {
   const openingGrid = gridRoll.active && launchCover?.dataset.lxPhase === 'opening';
   if (!manual && launchCover?.isConnected && !openingGrid) {
     requestAnimationFrame(frame);
+    return;
+  }
+  if (photoMode.active) {
+    photoMode.frame(dt);
+    if (!manual) requestAnimationFrame(frame);
     return;
   }
   if (window.game && window.game.paused) {
@@ -1726,7 +1820,7 @@ function frame(now, manual = false, launchPrimer = false) {
     elapsed += dt;
     if (items) items.setVisible(false);
     camViews.neutral(); // 리플레이는 자기 카메라 (내 차 부품 모두 보이게)
-    replay.frame(dt, elapsed);
+    replay.frame(dt);
     props.setReplayClock?.(replay.state.t);
     drawScene();
     input.endFrame();
@@ -1748,26 +1842,30 @@ function frame(now, manual = false, launchPrimer = false) {
   if (!ONLINE && !(window.game && window.game.net) && !menuHold && !race.champRec && race.phase === 'finished' && input.wasPressed('Enter')) resetRace(); // Enter 다시 시작은 결과 화면에서만 (레이스 중 Enter로 처음으로 가는 것은 없앰, 사용자 요청 2026-11-13). 온라인에서는 막음
   // M 키(다음 맵으로)는 없앰 (사용자 요청 2026-11-13). 맵은 홈·Esc 메뉴에서 바꿈
   // (왼쪽 아래 조작법 안내·H 키는 없앰: 사용자 요청 2026-11-09)
-  if (input.wasPressed('KeyR') && race.phase === 'racing') car.respawn();
+  if (raceWeekend && !menuHold) {
+    raceWeekend.handlePad();
+    if (input.wasPressed('KeyP') && race.phase === 'racing') raceWeekend.requestPit();
+  }
+  if (input.wasPressed('KeyR') && (race.phase === 'qualifying' || race.phase === 'racing' && car.pit?.phase !== 'service')) car.respawn();
   if (input.wasPressed('F8')) sceneSave.save(); // 장면 저장
   if (input.wasPressed('KeyT')) {
     car.manual = !car.manual;
     settings.set('gearbox', car.manual ? 'manual' : 'auto'); // 설정에도 기억
-    hud.toast(car.manual ? `수동 변속: ${keyLabel('shiftUp', 'X')} 올림 · ${keyLabel('shiftDown', 'Z')} 내림` : '자동 변속');
+    hud.toast(car.manual ? translateText("manual_shifting_raised_down", { v0: keyLabel('shiftUp', 'X'), v1: keyLabel('shiftDown', 'Z') }) : translateText("automatic_shifting"));
   }
   if (input.wasPressed('KeyN')) {
     settings.set('muted', !settings.get('muted')); // → applySettings가 모든 소리를 끄고 켬
-    hud.toast(`${settings.get('muted') ? '소리 끔' : '소리 켬'} (${keyLabel('sound', 'N')})`);
+    hud.toast(`${settings.get('muted') ? translateText("turn_off_the_sound_2") : translateText("turn_on_the_sound")} (${keyLabel('sound', 'N')})`);
   }
   if (input.wasPressed('KeyL')) {
-    hud.toast(lineFx.toggle() ? '레이싱 라인 켬 (초록 밟기 · 노랑 떼기 · 빨강 브레이크)' : '레이싱 라인 끔');
+    hud.toast(lineFx.toggle() ? translateText("racing_line_on") : translateText("turn_off_the_racing_line"));
     settings.set('racingLine', lineFx.visible);
   }
   // 시점 바꾸기 (V, 2026-11-12): 기본 → 가까운 추격 → 먼 추격 → 보닛 → 운전석. 결과 화면·튜토리얼 시범 중엔 그대로 (리플레이는 위에서 따로)
   if (input.actionPressed('camView') && !menuHold && race.phase !== 'finished' && !(window.game && window.game.tutorial && window.game.tutorial.phase === 'demo')) {
     const v = camViews.cycle();
     settings.set('camView', v.id);
-    hud.toast(`${v.icon} 시점: ${v.name}${document.body.classList.contains('touch-on') ? '' : ` (${keyLabel('camView', 'V')})`}`); // 터치 조작 중엔 키 이름 안 보임
+    hud.toast(translateText("point_of_view_2", { v0: v.icon, v1: v.name, v2: document.body.classList.contains('touch-on') ? '' : ` (${keyLabel('camView', 'V')})` })); // 터치 조작 중엔 키 이름 안 보임
   }
 
   if (race.phase === 'countdown') {
@@ -1798,13 +1896,13 @@ function frame(now, manual = false, launchPrimer = false) {
     car.reactionLaunch(race.time);
     // 첫 바퀴 고스트가 있으면 그 반응 속도도 같이 (고스트도 불이 꺼진 순간부터 자기 반응만큼 기다렸다 출발)
     const gr = ghost && ['best', 'car', 'friend'].includes(ghost.kind) ? ghost.startReaction : null;
-    const grTxt = gr != null ? ` · 고스트 ${gr.toFixed(2)}초` : '';
-    if (race.time > (car.cfg.engine.perfectReaction ?? 0.3) || grTxt) hud.toast(`반응 ${race.time.toFixed(2)}초${grTxt}`);
+    const grTxt = gr != null ? translateText('ghost_reaction_suffix', { v0: gr.toFixed(2) }) : '';
+    if (race.time > (car.cfg.engine.perfectReaction ?? 0.3) || grTxt) hud.toast(translateText("reaction_seconds_2", { v0: race.time.toFixed(2), v1: grTxt }));
   }
   hud.startLights(race.phase === 'countdown' && !intro.on && !gridRoll.active ? race.lights : -1);
 
   const ctlOverride = window.game && window.game.controlsOverride; // 테스트용: 자동 운전 함수
-  const controls = race.phase === 'racing' && !menuHold ? (ctlOverride ? ctlOverride() : input.read()) : emptyControls();
+  const controls = (race.phase === 'racing' || raceWeekend?.stage === 'qualifying') && !menuHold ? (ctlOverride ? ctlOverride() : input.read()) : emptyControls();
   if (race.phase === 'racing' && !race.assist && !ctlOverride && (assistOn() || (raceSys.towAssisted && raceSys.towAssisted()))) race.assist = true; // 레이스 중에 도움을 켜도 표시 (견인을 받아도: raceSystem 2026-11-12)
   if (items && controls.booster) items.usePlayer(); // 아이템전: 부스터 키 = 아이템 쓰기
   // 슬로 모션 (튜토리얼 시범 주행, 2026-11-12): game.timeScale(0.05~4, 기본 1)만큼 물리 시간을 늦춤. race.time은 물리 스텝마다 더하므로 기록 계산은 그대로
@@ -1840,7 +1938,7 @@ function frame(now, manual = false, launchPrimer = false) {
     acc -= FIXED_DT;
   }
   handleEvents();
-  replay.sample(race.clock, race.phase); // 리플레이 기록 (1/15초마다)
+  if (race.phase !== 'qualifying') replay.sample(race.clock, race.phase); // 리플레이 기록 (1/15초마다)
   sceneSave.sample(); // 장면 저장(F8)용 직전 20초
 
   const renderAlpha = THREE.MathUtils.clamp(acc / FIXED_DT, 0, 1);
@@ -1877,6 +1975,9 @@ function frame(now, manual = false, launchPrimer = false) {
     drawGridCamera(gridView);
     _shakeBase.copy(camera.position);
   } else if (applyIntro(dt) || (!manual && !co && blendLaunchCamera(dt))) _shakeBase.copy(camera.position);
+  if (!co && car.pit?.phase === 'service') camViews.neutral();
+  raceWeekend?.render(co ? null : camera);
+  if (car.pit?.phase === 'service') _shakeBase.copy(camera.position);
   hud.shakeCamera(camera, dt);
   const shk = shakeK * camViews.shakeMul; // 1인칭(보닛·운전석)은 흔들림을 줄임
   if (!co && shk !== 1) camera.position.lerpVectors(_shakeBase, camera.position, shk);
@@ -1887,15 +1988,15 @@ function frame(now, manual = false, launchPrimer = false) {
   // 봇·온라인 상대 모델 + 이름표, 고스트
   // 봇도 같은 물리 시각으로 표시. view만 잠깐 바꾸고 원본 Car는 건드리지 않음.
   // 온라인 상대는 opponents의 네트워크 보간을 그대로 사용.
-  const botViews = [];
   try {
     for (const e of opponents.entries) if (e.car && !e.remote) {
-      botViews.push([e, e.view]);
+      botViews.push(e, e.view);
       e.view = renderState(e.car).view;
     }
-    raceSys.update(dt, elapsed, camera);
+    if (race.phase !== 'qualifying') raceSys.update(dt, elapsed, camera);
   } finally {
-    for (const [e, view] of botViews) e.view = view;
+    for (let i = 0; i < botViews.length; i += 2) botViews[i].view = botViews[i + 1];
+    botViews.length = 0;
   }
   if (gridRoll.active && gridRoll.time >= gridDuration) finishGridRoll();
   if (items) {
@@ -1909,7 +2010,7 @@ function frame(now, manual = false, launchPrimer = false) {
   race.hudT = (race.hudT || 0) + dt;
   if (race.hudT > 0.2) {
     race.hudT = 0;
-    hud.race(raceSys.active() && !FREE ? liveGaps(raceSys.hudInfo(race.clock), raceSys.standings(), race.clock, trackData.laps) : null); // 간격은 '지금' 기준으로 (standingsGap.js)
+    hud.race(raceSys.active() && !FREE && race.phase !== 'qualifying' ? liveGaps(raceSys.hudInfo(race.clock), raceSys.standings(), race.clock, totalLaps) : null); // 간격은 '지금' 기준으로 (standingsGap.js)
     if (race.phase === 'finished' && raceSys.active() && hud.resultsOpen) {
       race.resultsT = (race.resultsT || 0) + 0.2;
       if (race.resultsT > 0.6) {
@@ -1918,22 +2019,24 @@ function frame(now, manual = false, launchPrimer = false) {
       }
     }
   }
-  const showSectors = !FREE && (settings.values.sectors ?? true);
+  const showSectors = race.phase !== 'qualifying' && !FREE && (settings.values.sectors ?? true);
   // 레이스 알림: 이번 레이스 최고 랩 (봇 포함)
   if (raceSys.notices.length) {
     const many = raceSys.active() && !FREE;
-    for (const n of raceSys.notices) if (many && race.phase === 'racing') hud.banner('⏱ 레이스 최고 랩', `${n.isPlayer ? '나' : n.name} ${fmtTime(n.time)}`, 'fastest', 2.6);
+    for (const n of raceSys.notices) if (many && race.phase === 'racing') hud.banner(translateText("race_s_best_wrap"), `${n.isPlayer ? translateText("you") : n.name} ${fmtTime(n.time)}`, 'fastest', 2.6);
     raceSys.notices.length = 0;
   }
 
+  raceWeekend?.display(race.phase === 'racing');
+  const record = myRecord();
   hud.update({
-    label: FREE ? '🧪 테스트 맵' : null,
-    lap: Math.min(race.lap, trackData.laps),
-    laps: trackData.laps,
+    label: race.phase === 'qualifying' ? translateText('qualifying_label') : FREE ? translateText('test_track_label') : null,
+    lap: race.phase === 'qualifying' ? null : Math.min(race.lap, totalLaps),
+    laps: race.phase === 'qualifying' ? null : totalLaps,
     time: race.time,
     best: race.best,
-    record: myRecord() && myRecord().race, // 내 최고 기록 (완주 시간 = 모든 바퀴 합, 설정 ghost 기준)
-    recordNote: recordNote(myRecord()),
+    record: record?.race, // 내 최고 기록 (완주 시간 = 모든 바퀴 합, 설정 ghost 기준)
+    recordNote: recordNote(record),
     speed: Math.abs(car.forwardSpeed) * 3.6,
     cfg: carCfg,
     wrongWay: race.wrongWay > 60,
@@ -1955,13 +2058,15 @@ function frame(now, manual = false, launchPrimer = false) {
     understeer: car.understeer,
     sliding: car.sliding,
     brake: car.brk,
-    others: raceSys.active() ? raceSys.dots() : null,
+    readOthers: readMinimapRivals,
     draft: race.phase === 'racing' ? car.draft || 0 : 0,
     sectors: showSectors ? sectors.hud(race.phase === 'countdown' ? 0 : race.time - race.lapStart) : null,
     ghostDelta: ghost && ghost.kind !== 'off' && race.phase === 'racing' ? ghost.delta(playerProgress() - (race.lap - 1), race.time - race.lapStart, playerProgress(), race.time) : null,
     ghostLabel: ghost && ghost.kind === 'bot' ? '기본 봇' : ghost && ghost.kind === 'friend' ? ghost.friendName : ghost && ghost.otherCar ? `내 최고 · ${ghost.otherCar.name}` : '내 최고',
   });
-  engineAudio.update(car);
+  engineAudio.update(car, engineReflection(car));
+  opponentAudio.update(car, race.phase === 'qualifying' ? [] : raceSys.bots, race.phase !== 'finished');
+  ambienceAudio.update(car, race.phase !== 'finished');
 
   if (batcher) batcher.update();
   drawLaunchScene(manual);
@@ -1992,8 +2097,8 @@ if (!prepareGridView) drawFirstRaceFrame();
 window.game = {
   car, race, track, scene, camera, model, renderer, postFx, scenery, props, mapName, offroadFx, engineAudio, lineFx, corners, kerbFx, speedFx, input, camCfg: CAM,
   carId, carName, carCfg, mapTitle, menu, settings, records, get batcher() { return batcher; }, autoRes, autoResTick: (dt) => autoResTick(dt),
-  resetRace,
-  mode: MODE, itemMode: ITEM, items, opponents, raceSys, ghost, sectors, champ: CHAMP, intro, replay, sceneSave, cornerRep, camViews,
+  resetRace, raceWeekend,
+  mode: MODE, itemMode: ITEM, items, opponents, raceSys, ghost, sectors, champ: CHAMP, intro, replay, photoMode, sceneSave, cornerRep, camViews,
   /**
    * 레이스 진행 조절 (온라인 레이스용, net 담당)
    *   holdStart(true) = 출발 신호를 멈춰 둠(모두 준비될 때까지), startCountdown({ wait }) = 처음부터 빨간불 시작
@@ -2039,6 +2144,13 @@ window.game = {
   },
   /** 테스트용: 화면 없이 레이스를 seconds초 진행 (controlsFn이 매 스텝 조작 명령을 줌) */
   simulate(seconds, controlsFn) {
+    if (race.phase === 'qualifying') {
+      for (let i = 0; i < seconds / FIXED_DT && raceWeekend.stage === 'qualifying'; i++) {
+        stepWorld(controlsFn());
+        car.events.length = 0;
+      }
+      return raceWeekend.qualifying;
+    }
     race.phase = 'racing';
     for (let i = 0; i < seconds / FIXED_DT && race.phase === 'racing'; i++) {
       stepWorld(controlsFn());
@@ -2111,7 +2223,7 @@ window.game = {
 // 그리드 소개에서는 첫 장면을 그릴 때부터 풍경이 game.camera를 읽을 수 있게 해요.
 if (prepareGridView) drawFirstRaceFrame();
 document.getElementById('ldProgress')?.style.setProperty('--wheel-progress', 100);
-ld('ldStatus', '준비 완료! 곧 출발해요');
+ld('ldStatus', translateText('loading_stage_ready'));
 wheelReady();
 requestAnimationFrame(frame);
 // 튜토리얼 (?tutorial=1, src/tutorial.js), 멀티플레이 (?room=코드, src/netRace.js): 주소에 있을 때만 불러옴

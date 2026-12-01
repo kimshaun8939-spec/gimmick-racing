@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // 레벨별 기능 해금 (작업 C, 2026-11-15, 설계 .debug/design/upgrade-design.md 8장)
 //   처음 온 사람이 모든 기능을 한꺼번에 보고 헷갈리지 않게, 홈 화면의 기능을 레벨마다 하나씩 열어 줌.
 //   - 해금은 홈 화면에서만 (게임 주소 ?map=&mode=item&car= · 초대 링크 ?join= 은 레벨과 상관없이 됨)
@@ -18,25 +19,25 @@ const DEFAULT_RACE_XP = 130; // rewardPath.DEFAULT_RACE_XP와 같은 값 (그 �
 
 /** 해금표 (설계 8.1). coach = 열릴 때 보여 줄 안내 id (coachMarks.js SCRIPTS) */
 export const FEATURES = [
-  { id: 'play', level: 1, name: '플레이', icon: '🏁', desc: '봇들과 레이스해요' },
-  { id: 'academy', level: 1, name: '아카데미', icon: '🎓', desc: '튜토리얼 · 코너 연습 · 라이선스' },
-  { id: 'garage', level: 2, name: '차고', icon: '🚗', desc: '차를 구경하고 골라 타요 · 색도 바꿔요', coach: 'garage' },
-  { id: 'time', level: 2, name: '타임 어택', icon: '⏱️', desc: '내 최고 기록 고스트와 달려요 · 자유 연습도 같이 열려요', coach: 'time' },
-  { id: 'records', level: 2, name: '내 기록', icon: '🏆', desc: '맵마다 내 최고 기록과 구간 기록을 봐요', coach: 'records' },
-  { id: 'parts', level: 3, name: '부품 조립', icon: '🔧', desc: '부품을 바꿔 차를 내 마음대로 조립해요', coach: 'parts' },
-  { id: 'shop', level: 3, name: '상점', icon: '⬡', desc: '차 · 부품 · 색을 사요', coach: 'shop' },
-  { id: 'goals', level: 3, name: '업적과 목표', icon: '✦', desc: '업적 · 일일·주간 목표 · 보상 길 (진행은 지금도 쌓여요)', coach: 'goals' },
-  { id: 'custom', level: 4, name: '코스튬', icon: '🎨', desc: '코스튬과 세리머니로 차를 꾸며요', coach: 'custom' },
-  { id: 'item', level: 4, name: '파워업 레이스', icon: '🎁', desc: '아이템 상자를 먹고 싸우는 레이스', coach: 'item' },
-  { id: 'botHard', level: 4, name: "봇 '어려움'", icon: '💪', desc: '잘하는 사람만큼 빠른 봇' },
-  { id: 'upgrade', level: 5, name: '부품 강화', icon: '★', desc: '부품을 강화해 장점은 키우고 약점은 줄여요', coach: 'upgrade' },
-  { id: 'title', level: 5, name: '칭호 고르기', icon: '🏷️', desc: '업적으로 얻은 칭호를 이름 옆에 달아요' },
-  { id: 'compare', level: 5, name: '차 비교', icon: '⚖', desc: '차 3대까지 성능을 나란히 비교해요 · 정렬도 열려요', coach: 'compare' },
-  { id: 'presets', level: 5, name: '조립 프리셋', icon: '💾', desc: '조립을 저장해 두고 한 번에 바꿔 끼워요' },
-  { id: 'champ', level: 6, name: '시즌', icon: '🏆', desc: '여러 맵을 이어 달리는 챔피언십', coach: 'champ' },
-  { id: 'ranking', level: 6, name: '온라인 순위표', icon: '🌐', desc: '세계 순위표와 친구 고스트(👻 같이 달리기)', coach: 'ranking' },
-  { id: 'botMaster', level: 6, name: "봇 '마스터'", icon: '👑', desc: '어려움보다 훨씬 빠른 봇' },
-  { id: 'online', level: 7, name: '온라인 방', icon: '🌐', desc: '방을 만들어 친구와 같이 달려요', coach: 'online' },
+  { id: 'play', level: 1, name: t("play"), icon: '🏁', desc: t("race_with_bots") },
+  { id: 'academy', level: 1, name: t("academy"), icon: '🎓', desc: t("tutorials_corner_practice_and_licenses") },
+  { id: 'garage', level: 2, name: t("garage"), icon: '🚗', desc: t("take_a_look_at_the_car"), coach: 'garage' },
+  { id: 'time', level: 2, name: t("time_trial"), icon: '⏱️', desc: t("run_with_my_best_record_ghost"), coach: 'time' },
+  { id: 'records', level: 2, name: t("my_records"), icon: '🏆', desc: t("look_at_my_best_and_section"), coach: 'records' },
+  { id: 'parts', level: 3, name: t("parts_assembly_3"), icon: '🔧', desc: t("i_ve_changed_parts_and_assemble"), coach: 'parts' },
+  { id: 'shop', level: 3, name: t("shop"), icon: '⬡', desc: t("buy_tea_parts_and_color"), coach: 'shop' },
+  { id: 'goals', level: 3, name: t("achievements_goals"), icon: '✦', desc: t("achievements_daily_weekly_objectives_compensation_paths"), coach: 'goals' },
+  { id: 'custom', level: 4, name: t("livery"), icon: '🎨', desc: t("decorate_your_car_with_costumes_and"), coach: 'custom' },
+  { id: 'item', level: 4, name: t("power_up_race"), icon: '🎁', desc: t("race_to_fight_by_eating_boxes"), coach: 'item' },
+  { id: 'botHard', level: 4, name: t("bot_difficulty"), icon: '💪', desc: t("bots_as_fast_as_someone_who") },
+  { id: 'upgrade', level: 5, name: t("parts_reinforcement"), icon: '★', desc: t("strengthen_the_parts_to_increase_the"), coach: 'upgrade' },
+  { id: 'title', level: 5, name: t("choose_a_title"), icon: '🏷️', desc: t("put_the_title_you_earned_by") },
+  { id: 'compare', level: 5, name: t("tea_comparison"), icon: '⚖', desc: t("compare_the_performance_up_to_3"), coach: 'compare' },
+  { id: 'presets', level: 5, name: t("preset_assembly"), icon: '💾', desc: t("save_the_assembly_and_replace_it") },
+  { id: 'champ', level: 6, name: t("season_2"), icon: '🏆', desc: t("a_championship_that_runs_through_multiple"), coach: 'champ' },
+  { id: 'ranking', level: 6, name: t("online_leaderboards_2"), icon: '🌐', desc: t("world_leaderboard_and_friend_ghost_run"), coach: 'ranking' },
+  { id: 'botMaster', level: 6, name: t("bot_master"), icon: '👑', desc: t("bots_faster_than_difficult") },
+  { id: 'online', level: 7, name: t("online_room"), icon: '🌐', desc: t("make_a_room_and_run_with"), coach: 'online' },
 ];
 const BY_ID = Object.fromEntries(FEATURES.map((f) => [f.id, f]));
 /** 레이스 방식 id → 기능 id */
@@ -46,19 +47,19 @@ export const BOT_LEVEL_FEATURE = { hard: 'botHard', master: 'botMaster' };
 
 /** 안내 목록 (설정 '안내 다시 보기'에 보이는 순서). 단계는 coachMarks.js SCRIPTS */
 export const COACHES = [
-  { id: 'garage', feature: 'garage', name: '차고' },
-  { id: 'time', feature: 'time', name: '타임 어택' },
-  { id: 'records', feature: 'records', name: '내 기록' },
-  { id: 'parts', feature: 'parts', name: '부품 조립' },
-  { id: 'shop', feature: 'shop', name: '상점' },
-  { id: 'goals', feature: 'goals', name: '업적과 목표' },
-  { id: 'custom', feature: 'custom', name: '커스텀' },
-  { id: 'item', feature: 'item', name: '파워업 레이스' },
-  { id: 'upgrade', feature: 'upgrade', name: '부품 강화' },
-  { id: 'compare', feature: 'compare', name: '차 비교' },
-  { id: 'champ', feature: 'champ', name: '시즌' },
-  { id: 'ranking', feature: 'ranking', name: '온라인 순위표' },
-  { id: 'online', feature: 'online', name: '온라인 방' },
+  { id: 'garage', feature: 'garage', name: t("garage") },
+  { id: 'time', feature: 'time', name: t("time_trial") },
+  { id: 'records', feature: 'records', name: t("my_records") },
+  { id: 'parts', feature: 'parts', name: t("parts_assembly_3") },
+  { id: 'shop', feature: 'shop', name: t("shop") },
+  { id: 'goals', feature: 'goals', name: t("achievements_goals") },
+  { id: 'custom', feature: 'custom', name: t("customize") },
+  { id: 'item', feature: 'item', name: t("power_up_race") },
+  { id: 'upgrade', feature: 'upgrade', name: t("parts_reinforcement") },
+  { id: 'compare', feature: 'compare', name: t("tea_comparison") },
+  { id: 'champ', feature: 'champ', name: t("season_2") },
+  { id: 'ranking', feature: 'ranking', name: t("online_leaderboards_2") },
+  { id: 'online', feature: 'online', name: t("online_room") },
 ].map((c) => ({ ...c, level: BY_ID[c.feature].level, icon: BY_ID[c.feature].icon }));
 /** 아직 화면(대상 버튼)이 없어 기다리는 안내 — 작업 D가 data-coach 이름표를 붙이면 여기서 지움 */
 export const WAITING_COACHES = new Set([]); // 강화 안내 이름표를 D1이 붙여서 켬 (관제탑 2026-11-15)
@@ -128,7 +129,7 @@ export function rewardLock(it) {
   if (it.how === 'coin' && it.state !== 'owned') ids.push('shop');
   return ids.filter((id) => id && !isOpen(id)).sort((a, b) => levelOf(b) - levelOf(a))[0] || null;
 }
-export const rewardLockText = (it) => { const id = rewardLock(it); return id ? `🔒 Lv.${levelOf(id)}에 열려요` : ''; };
+export const rewardLockText = (it) => { const id = rewardLock(it); return id ? t("open_at_lv", { v0: levelOf(id) }) : ''; };
 
 /** 그 기능까지 약 몇 판 (rewardPath.racesToLevel과 같은 계산: 남은 XP ÷ 최근 5판 평균 XP, 기록이 없으면 130) */
 export function racesTo(id) {
@@ -153,7 +154,7 @@ export function racesTo(id) {
 export function lockText(id, short = false) {
   const r = racesTo(id);
   if (short) return `🔒 Lv.${r.level}`;
-  return `🔒 Lv.${r.level}${r.races ? ` · 약 ${r.races}판 뒤` : ''}`;
+  return `🔒 Lv.${r.level}${r.races ? ` ${t("about_version", { v0: r.races })}` : ''}`;
 }
 
 // ------------------------------------------------------------------ 저장 { v:1, seen:{기능: at}, coach:{안내: 'done'|'skipped'}, off, seenAll, born, replay, missed:{} }

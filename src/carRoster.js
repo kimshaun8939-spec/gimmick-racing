@@ -1,3 +1,4 @@
+import { t, localized, registerCarNames } from './i18n.js';
 // 고를 수 있는 차 목록 (data/cars.json)
 // 모든 차는 data/car.json(기본 성능)에서 시작하고, 차마다 tune에 적힌 값만 덮어씀
 //   - 객체는 안쪽까지 합침, 배열(기어·토크 표 등)은 통째로 바꿈
@@ -21,7 +22,7 @@ let rosterPromise = null;
 
 async function loadJSON(url) {
   const res = await fetch(url, { cache: 'no-cache' }); // 차 데이터를 고친 뒤 예전 파일이 캐시에 남지 않게 (서버에 바뀌었는지 물어봄)
-  if (!res.ok) throw new Error(`${url} 불러오기 실패`);
+  if (!res.ok) throw new Error(t("failed_to_load", { v0: url }));
   return res.json();
 }
 
@@ -33,7 +34,12 @@ function loadBase() {
 function loadRoster() {
   if (!rosterPromise)
     rosterPromise = loadJSON(ROSTER_URL)
-      .then((r) => (registerCars(r.cars), r))
+      .then((r) => {
+        const cars = r.cars || [];
+        registerCarNames(cars);
+        registerCars(cars.map(localized));
+        return r;
+      })
       .catch((e) => ((rosterPromise = null), Promise.reject(e)));
   return rosterPromise;
 }
@@ -72,7 +78,7 @@ export function statScore(stats, key) {
 /** 홈 화면용 차 목록 (성능 값 tune은 빼고). class = 차 등급 id (listClasses 참고) */
 export async function listCars() {
   const roster = await loadRoster();
-  return (roster.cars || []).map(({ id, name, tag, desc, stats, look, class: cls, unlockLevel }) => ({
+  return (roster.cars || []).map(localized).map(({ id, name, tag, desc, stats, look, class: cls, unlockLevel }) => ({
     unlockLevel: Math.max(0, Number(unlockLevel) || 0), // 이 레벨부터 고를 수 있음 (0 = 처음부터)
     id,
     name,
@@ -87,7 +93,7 @@ export async function listCars() {
 /** 차 등급 목록 [{ id, name, desc, color }] — 느린 등급부터 (같은 등급끼리는 실력이 비슷하고, 등급이 오르면 확실히 빨라짐) */
 export async function listClasses() {
   const roster = await loadRoster();
-  return (roster.classes || []).map((c) => ({ ...c }));
+  return (roster.classes || []).map((c) => ({ ...localized(c) }));
 }
 
 /** 이 등급의 차 id 목록 (봇 고르기용). 등급이 없거나 모르면 모든 차 */
@@ -128,7 +134,7 @@ export async function loadCarConfig(id, opts = {}) {
     try {
       cfg = opts.build === 'mine' ? applyBuild(cfg, getBuild(cfg.carId), { levels: 'mine' }) : applyBuild(cfg, opts.build, { levels: opts.levels });
     } catch (e) {
-      console.warn('부품 조립 적용 실패 → 순정', e);
+      console.warn(t("failure_to_apply_parts_assembly_pure"), e);
     }
   }
   if (opts.paint === true || (first && opts.paint !== false)) {

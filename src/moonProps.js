@@ -1,3 +1,4 @@
+import { t as translateText } from './i18n.js';
 // 달 중력 기지 소품·효과 (moonMap.js의 buildProps)
 //   - 화면 오른쪽(미니맵과 속도계 사이) 중력계: 지금 중력 배수(0.32~1.90 G)와 막대, 구역마다 색 (하늘색 저중력 / 주황 고중력 / 보라 루프)
 //   - 구역에 들어갈 때 화면 위 알림 + 짧은 소리 (설정의 소리 끄기·N을 따름)
@@ -22,7 +23,7 @@ export function buildMoonProps(track, scene) {
     'background:rgba(8,12,26,0.62);border:1px solid rgba(120,200,255,0.35);font:700 13px/1.25 "Segoe UI","Malgun Gothic",sans-serif;color:#dfe8ff;' +
     'min-width:118px;backdrop-filter:blur(3px);transition:border-color .3s, box-shadow .3s;';
   hud.innerHTML =
-    '<div style="font-size:11px;opacity:.75;letter-spacing:1px">중력 GRAVITY</div>' +
+    '<div style="font-size:11px;opacity:.75;letter-spacing:1px">' + translateText("moon_gravity") + '</div>' +
     '<div><span data-g style="font-size:22px">1.00</span><span style="font-size:13px"> G</span> <span data-k style="font-size:12px;opacity:.85"></span></div>' +
     '<div style="height:6px;border-radius:3px;background:rgba(255,255,255,.12);margin-top:4px;overflow:hidden"><div data-bar style="height:100%;width:50%;border-radius:3px;background:#9fb4d8"></div></div>';
   const toast = document.createElement('div');
@@ -90,7 +91,7 @@ export function buildMoonProps(track, scene) {
     src.start(t0);
   }
   const onLaunch = (e) => {
-    showToast('🚀 로켓 발사!', 'ARTEMIS HEAVY — 출발 직선 옆 발사대에서 하늘로', '#ff8a3c');
+    showToast(translateText("moonprops_label_1"), translateText("moonprops_label_2"), '#ff8a3c');
     rumble();
   };
   window.addEventListener('moonlaunch', onLaunch);
@@ -273,9 +274,9 @@ export function buildMoonProps(track, scene) {
     // 구역 바뀜 → 알림
     if (key !== lastKey) {
       const s = car.trackInfo && car.trackInfo.sample;
-      if (key === 'low' && s && s.zone) showToast(`🌙 저중력 구역 ${s.zone.g.toFixed(2)} G`, hz && s.zone.name === 'LOW-G A' ? '점프 뒤 갈림길 — 빠르면 오른쪽 멀리뛰기로 구덩이를 넘어요' : '점프가 둥실 — 멀리 날아가요', '#38d8ff'), chime('low');
-      else if (key === 'high' && s && s.zone) showToast(`⬇ 고중력 구역 ${s.zone.g.toFixed(2)} G`, '차가 무거워져요 — 착지·내리막 조심', '#ff8a2a'), chime('high');
-      else if (key === 'loop' && !inLoop) showToast('🔄 중력 루프', '자석 도로 — 핸들은 곧게, 속도 유지!', '#b87cff'), chime('loop');
+      if (key === 'low' && s && s.zone) showToast(translateText("moon_low_gravity_zone", { gravity: s.zone.g.toFixed(2) }), hz && s.zone.name === 'LOW-G A' ? translateText("moonprops_label_3") : translateText("moonprops_label_4"), '#38d8ff'), chime('low');
+      else if (key === 'high' && s && s.zone) showToast(translateText("moon_high_gravity_zone", { gravity: s.zone.g.toFixed(2) }), translateText("moonprops_label_5"), '#ff8a2a'), chime('high');
+      else if (key === 'loop' && !inLoop) showToast(translateText("moonprops_label_6"), translateText("moonprops_label_7"), '#b87cff'), chime('loop');
       if (key === 'loop') inLoop = true;
       else inLoop = false;
       lastKey = key;
@@ -316,7 +317,7 @@ export function buildMoonProps(track, scene) {
     lastShown = k;
     elG.textContent = txt;
     const col = kind === 'low' ? '#5ff0ff' : kind === 'high' ? '#ff8a2a' : kind === 'loop' ? '#c08cff' : '#9fb4d8';
-    elK.textContent = kind === 'low' ? '저중력' : kind === 'high' ? '고중력' : kind === 'loop' ? '자석 루프' : '';
+    elK.textContent = kind === 'low' ? translateText("moonprops_label_8") : kind === 'high' ? translateText("moonprops_label_9") : kind === 'loop' ? translateText("moonprops_label_10") : '';
     elK.style.color = col;
     elBar.style.background = col;
     elBar.style.width = `${Math.min(100, (shownG / 2) * 100)}%`;

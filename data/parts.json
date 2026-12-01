@@ -39,13 +39,13 @@
   },
   "_slots": "칸. letter = 조립 표시 문자열(buildSig)의 글자, phase 2 = 2차에 쓸 칸(지금은 부품 없음, listSlots()가 기본으로 숨김). order 순서로 buildSig를 만듦 → 글자·순서·부품 no는 절대 바꾸지 말 것 (기록·고스트·순위표에 남음)",
   "slots": [
-    { "id": "engine", "letter": "e", "name": "엔진", "icon": "🔥", "desc": "언제 힘이 세게 나오는지", "camera": "rearTop", "phase": 1 },
-    { "id": "gearbox", "letter": "g", "name": "기어", "icon": "⚙️", "desc": "빠른 출발과 최고 속도 사이", "camera": "rearTop", "phase": 1 },
-    { "id": "tire", "letter": "t", "name": "타이어", "icon": "🛞", "desc": "포장도로·잔디·연석·핸들 반응", "camera": "wheelLow", "phase": 1 },
-    { "id": "aero", "letter": "a", "name": "윙", "icon": "🪽", "desc": "직선 속도와 빠른 코너 사이", "camera": "rear", "phase": 1 },
-    { "id": "water", "letter": "w", "name": "배 부품", "icon": "🚤", "desc": "물 위에서 배로 변신했을 때", "camera": "sideLow", "phase": 1 },
-    { "id": "susp", "letter": "s", "name": "스프링", "icon": "🔩", "desc": "반응·연석·점프 (2차)", "camera": "wheelLow", "phase": 2 },
-    { "id": "wing", "letter": "f", "name": "비행 부품", "icon": "✈️", "desc": "비행기로 변신했을 때 (2차)", "camera": "top", "phase": 2 }
+    { "id": "engine", "letter": "e", "name": "엔진", "icon": "🔥", "desc": "언제 힘이 세게 나오는지", "camera": "rearTop", "phase": 1, "en": {"name":"Engine","desc":"When is the strength coming out?"} },
+    { "id": "gearbox", "letter": "g", "name": "기어", "icon": "⚙️", "desc": "빠른 출발과 최고 속도 사이", "camera": "rearTop", "phase": 1, "en": {"name":"Gear","desc":"Between fast start and top speed"} },
+    { "id": "tire", "letter": "t", "name": "타이어", "icon": "🛞", "desc": "포장도로·잔디·연석·핸들 반응", "camera": "wheelLow", "phase": 1, "en": {"name":"Tire","desc":"Reaction of paved roads, grass, curbs, and handles"} },
+    { "id": "aero", "letter": "a", "name": "윙", "icon": "🪽", "desc": "직선 속도와 빠른 코너 사이", "camera": "rear", "phase": 1, "en": {"name":"Whizz","desc":"Between straight speed and fast corners"} },
+    { "id": "water", "letter": "w", "name": "배 부품", "icon": "🚤", "desc": "물 위에서 배로 변신했을 때", "camera": "sideLow", "phase": 1, "en": {"name":"pear parts","desc":"When transforming from a boat to a boat"} },
+    { "id": "susp", "letter": "s", "name": "스프링", "icon": "🔩", "desc": "반응·연석·점프 (2차)", "camera": "wheelLow", "phase": 2, "en": {"name":"Spring","desc":"Reaction, curb, and jump (2nd)"} },
+    { "id": "wing", "letter": "f", "name": "비행 부품", "icon": "✈️", "desc": "비행기로 변신했을 때 (2차)", "camera": "top", "phase": 2, "en": {"name":"Flying parts","desc":"When transformed into an airplane (2nd)"} }
   ],
   "_parts": "부품. no = 그 칸 안의 번호(1부터, 순정 = 0, 바꾸지 말 것). level = 이 레벨부터 피트 코인으로 살 수 있음, price = 코인. alt = 레벨·코인 없이 바로 받는 다른 길 (tutorial: 입문 튜토리얼 끝 / achievement: metaCatalog 업적 id / academy: 레슨 id + medal 1동 2은 3금 / license: C·B·A·S). look = 모양 힌트 (④ 부품 모양·⑤ 고스트가 씀). shines.maps = 잘 맞는 맵 id, shines.text = 잘 맞는 곳 글. pros·cons = 화면에 보일 장단점",
   "parts": [
@@ -53,147 +53,147 @@
       "id": "engine_highrev", "slot": "engine", "no": 1, "name": "고속 엔진", "short": "고속 엔진",
       "desc": "빨리 달릴수록 힘이 세지는 엔진. 직선 끝까지 밀어 주지만 느릴 때는 힘이 빠져요.",
       "pros": ["빠를 때 끝까지 밀어 줌", "최고 속도 조금 ↑"], "cons": ["출발·급커브 탈출이 느림"],
-      "shines": { "maps": ["glacier", "neon"], "text": ["긴 직선", "빠른 코너"] },
+      "shines": { "maps": ["glacier", "neon"], "text": ["긴 직선", "빠른 코너"], "en": {"text":["Long straight line","Fast corner"]} },
       "level": 5, "price": 300,
       "mul": { "engine.power": 1.03, "maxSpeed": 1.01, "sound.fRange": 1.1, "sound.bright": 1.15 },
       "fx": { "torqueTilt": 0.25 },
-      "look": { "exhaust": "twin", "exhaustColor": "#c9d2dc", "glow": "#ff5a3c", "garage": "v10" }
+      "look": { "exhaust": "twin", "exhaustColor": "#c9d2dc", "glow": "#ff5a3c", "garage": "v10" }, "en": {"name":"High-RPM Engine","short":"High-RPM Engine","desc":"Pulls harder at high speed and stays strong to the end of a straight. Less torque at low speed.","pros":["Push to the end when it's fast","Top speed a bit ↑"],"cons":["Departure and sharp curve escape are slow"]}
     },
     {
       "id": "engine_torque", "slot": "engine", "no": 2, "name": "힘센 엔진", "short": "힘센 엔진",
       "desc": "느릴 때부터 힘이 꽉 차는 엔진. 급커브 탈출·오르막에 강하고, 액셀을 떼면 속도가 잘 줄어요.",
       "pros": ["출발·급커브 탈출·오르막에 강함", "액셀을 떼면 잘 줄어 브레이크가 짧음"], "cons": ["최고 속도 ↓"],
-      "shines": { "maps": ["volcano", "jungle", "foundry"], "text": ["급커브", "오르막"] },
+      "shines": { "maps": ["volcano", "jungle", "foundry"], "text": ["급커브", "오르막"], "en": {"text":["Sudden curve","Ascent"]} },
       "level": 10, "price": 400,
       "mul": { "engine.power": 1.02, "maxSpeed": 0.98, "engine.engineBrake": 1.2, "sound.fBase": 0.9, "sound.sub": 1.2 },
       "fx": { "torqueTilt": -0.25 },
       "up": { "roles": { "engine.engineBrake": "pro" }, "_roles": "설명이 '떼면 잘 줄어 브레이크 짧음' = 장점" },
-      "look": { "exhaust": "big", "exhaustColor": "#3a3d44", "glow": "#ff8a2a", "garage": "v8" }
+      "look": { "exhaust": "big", "exhaustColor": "#3a3d44", "glow": "#ff8a2a", "garage": "v8" }, "en": {"name":"Torque Engine","short":"Torque Engine","desc":"Strong low-end torque for launches, hills, and tight corner exits. Slows the car more when you lift off the throttle.","pros":["Strong in starting, sharp curve escape, and uphill","Release the accelerator and the brakes are short."],"cons":["Top speed ↓"]}
     },
     {
       "id": "engine_turbo", "slot": "engine", "no": 3, "name": "뒷심 터보 엔진", "short": "뒷심 터보",
       "desc": "직선 끝까지 가장 센 엔진. 대신 밟고 0.5초쯤 뒤에야 힘이 붙어요. 코너를 빠져나오기 전에 미리 밟아 두면 좋아요.",
       "pros": ["직선 끝까지 가장 셈"], "cons": ["밟고 0.5초 뒤에 힘이 붙음", "톡톡 밟으면 손해"],
-      "shines": { "maps": ["gp", "moon"], "text": ["빠른 코너", "잘하는 사람용"] },
+      "shines": { "maps": ["gp", "moon"], "text": ["빠른 코너", "잘하는 사람용"], "en": {"text":["Fast corner","For those who are good at it"]} },
       "level": 15, "price": 600, "alt": { "type": "license", "id": "A" },
       "mul": { "engine.power": 1.07 },
       "add": { "sound.turbo": 0.6 },
       "fx": { "turbo": { "share": 0.3, "lag": 0.55, "haveMul": { "share": 1.15, "lag": 1.3 }, "max": { "share": 0.45, "lag": 0.8 } } },
-      "look": { "exhaust": "turbo", "exhaustColor": "#8a5a2e", "glow": "#ffb23a", "garage": "turbo" }
+      "look": { "exhaust": "turbo", "exhaustColor": "#8a5a2e", "glow": "#ffb23a", "garage": "turbo" }, "en": {"name":"Turbo Engine","short":"Turbo Engine","desc":"Strong high-speed pull after about half a second of turbo lag. Build boost as you unwind the steering on corner exit.","pros":["The most straight line to the end"],"cons":["After 0.5 seconds of stepping, you get strength","If you step on it, you lose"]}
     },
     {
       "id": "gear_short", "slot": "gearbox", "no": 1, "name": "가속 기어", "short": "가속 기어",
       "desc": "기어 간격을 촘촘하게. 속도가 빨리 붙지만 최고 속도가 조금 줄어요.",
       "pros": ["가속 ↑ (0→150 약 −0.3초)"], "cons": ["최고 속도 약 −6 km/h"],
-      "shines": { "maps": ["volcano", "foundry"], "text": ["코너가 많은 맵"] },
+      "shines": { "maps": ["volcano", "foundry"], "text": ["코너가 많은 맵"], "en": {"text":["A map with many corners"]} },
       "level": 1, "price": 150, "alt": { "type": "tutorial", "gift": true },
       "mul": { "gears": 0.93, "maxSpeed": 0.97 },
       "up": { "bonus": { "mul": { "engine.power": 0.005 } }, "_bonus": "기어비 장점은 안 키움(keepPro) → 대신 단계마다 힘 +0.5% (Lv5 +2%)" },
-      "look": { "garage": "short", "color": "#4fd1ff" }
+      "look": { "garage": "short", "color": "#4fd1ff" }, "en": {"name":"Close-Ratio Gears","short":"Close-Ratio Gears","desc":"Shorter ratios improve acceleration at the cost of a little top speed.","pros":["Acceleration ↑ (0 → 150 approx. −0.3 seconds)"],"cons":["Top speed approx. −6 km/h"]}
     },
     {
       "id": "gear_long", "slot": "gearbox", "no": 2, "name": "직선 기어", "short": "직선 기어",
       "desc": "기어 간격을 넓게. 최고 속도가 오르지만 출발과 코너 탈출이 느려요.",
       "pros": ["최고 속도 약 +6 km/h"], "cons": ["출발·코너 탈출 느림"],
-      "shines": { "maps": ["glacier", "gp"], "text": ["긴 직선"] },
+      "shines": { "maps": ["glacier", "gp"], "text": ["긴 직선"], "en": {"text":["Long straight line"]} },
       "level": 7, "price": 300,
       "mul": { "gears": 1.07, "maxSpeed": 1.03, "camera.topKmh": 1.03 },
-      "look": { "garage": "long", "color": "#ffb21a" }
+      "look": { "garage": "long", "color": "#ffb21a" }, "en": {"name":"Long-Ratio Gears","short":"Long-Ratio Gears","desc":"Wide ratios improve top speed but soften launches and acceleration out of corners.","pros":["Top speed about +6 km/h"],"cons":["Departure and corner escape slow"]}
     },
     {
       "id": "gear_seq", "slot": "gearbox", "no": 3, "name": "번개 변속 기어", "short": "번개 변속",
       "desc": "기어가 눈 깜짝할 새 바뀌고, 수동(T)으로 딱 맞게 바꾸면 보너스가 커요. 대신 액셀을 떼면 속도가 확 줄고 뒤가 잘 미끄러져요.",
       "pros": ["기어가 빨리 바뀜", "수동으로 딱 맞게 바꾸면 보너스 ↑"], "cons": ["액셀을 떼면 확 줄어듦", "액셀을 떼면 뒤가 미끄러짐"],
-      "shines": { "maps": ["neon", "moon"], "text": ["수동 변속 쓰는 사람"] },
+      "shines": { "maps": ["neon", "moon"], "text": ["수동 변속 쓰는 사람"], "en": {"text":["manual shifter"]} },
       "level": 12, "price": 450, "alt": { "type": "license", "id": "B" },
       "mul": { "engine.shiftTime": 0.55, "engine.downShiftTime": 0.6, "engine.perfectShiftKick": 1.5, "engine.engineBrake": 1.4, "tire.liftOff": 1.15 },
       "up": { "roles": { "engine.engineBrake": "con" }, "_roles": "설명이 '떼면 확 줄어듦' = 단점" },
-      "look": { "garage": "seq", "color": "#ff4f6a" }
+      "look": { "garage": "seq", "color": "#ff4f6a" }, "en": {"name":"Sequential Gearbox","short":"Quick Shift","desc":"Fast gear changes and a bigger perfect-shift bonus. Stronger engine braking can make the rear easier to unsettle.","pros":["The gear changes quickly","Bonus if you change it manually ↑"],"cons":["Release the accelerator significantly reduces","When the accelerator is removed, the back slides."]}
     },
     {
       "id": "tire_soft", "slot": "tire", "no": 1, "name": "찰떡 타이어", "short": "찰떡 타이어",
       "desc": "말랑하고 끈끈한 고무. 포장도로에서 코너·브레이크가 가장 세지만 잔디·연석에서는 약해요.",
       "pros": ["포장도로 코너·브레이크 최강"], "cons": ["잔디·연석에 약함"],
-      "shines": { "maps": ["gp", "glacier"], "text": ["깔끔하게 달리기"] },
+      "shines": { "maps": ["gp", "glacier"], "text": ["깔끔하게 달리기"], "en": {"text":["Run neatly"]} },
       "level": 2, "price": 200,
       "mul": { "tire.lateral": 1.05, "tire.traction": 1.06, "tire.brakeGrip": 1.05, "offroad.gripFactor": 0.8, "offroad.maxSpeedFactor": 0.9, "kerb.gripLoss": 1.5 },
-      "look": { "sidewall": "#ff3b3b", "tread": "slick", "label": "S" }
+      "look": { "sidewall": "#ff3b3b", "tread": "slick", "label": "S" }, "en": {"name":"Soft Racing Tires","short":"Soft Tires","desc":"Extra grip on asphalt for cornering and braking, with less grip off the track.","pros":["Paved road corner, the strongest brake"],"cons":["Weak to lawns and curbs"]}
     },
     {
       "id": "tire_allterrain", "slot": "tire", "no": 2, "name": "험한 길 타이어", "short": "험한 길",
       "desc": "울퉁불퉁한 블록 고무. 잔디·연석을 마음껏 밟아도 덜 느려지지만 포장도로 코너는 조금 손해예요.",
       "pros": ["잔디 가로지르기·연석 마음껏", "실수해도 덜 느려짐"], "cons": ["포장도로 코너·브레이크 조금 손해"],
-      "shines": { "maps": ["jungle", "mirage"], "text": ["잔디 가로지르기", "처음 하는 사람"] },
+      "shines": { "maps": ["jungle", "mirage"], "text": ["잔디 가로지르기", "처음 하는 사람"], "en": {"text":["Crossing the lawn","The first person to do it"]} },
       "level": 6, "price": 300, "alt": { "type": "academy", "id": "kerb", "medal": 2 },
       "mul": { "offroad.gripFactor": 1.35, "offroad.maxSpeedFactor": 1.25, "offroad.drag": 0.7, "kerb.gripLoss": 0.5, "tire.lateral": 0.96, "tire.brakeGrip": 0.96 },
-      "look": { "sidewall": "#ffd23a", "tread": "knob", "label": "AT" }
+      "look": { "sidewall": "#ffd23a", "tread": "knob", "label": "AT" }, "en": {"name":"All-Terrain Tires","short":"All-Terrain","desc":"Carry more speed and grip over grass and curbs. Give up some grip on asphalt.","pros":["Crossing the lawn, curbs to your heart's content","Even if you make a mistake, it's less slow"],"cons":["Paved road corner, break a little"]}
     },
     {
       "id": "tire_drift", "slot": "tire", "no": 3, "name": "날쌘 타이어", "short": "날쌘",
       "_id": "2026-11-15 드리프트 기능을 없애며 '드리프트 타이어'를 다른 성격으로 바꿈 (id·no는 기록·조립·강화·산 물건이 이어지게 그대로). 예전 값 .debug/parts.before-nodrift.json",
       "desc": "앞 고무를 단단하고 날카롭게 깎았어요. 핸들을 꺾는 순간 차 머리가 바로 돌아 급커브에 빨리 들어가지만, 출발·가속 때 바퀴가 잘 헛돌고 브레이크가 조금 밀려요.",
       "pros": ["핸들 반응·회전이 빠름 (급커브 진입)"], "cons": ["출발·가속 때 바퀴가 잘 헛돎", "브레이크가 조금 밀림"],
-      "shines": { "maps": ["volcano", "foundry"], "text": ["급커브", "지그재그"] },
+      "shines": { "maps": ["volcano", "foundry"], "text": ["급커브", "지그재그"], "en": {"text":["Sudden curve","Zig zag"]} },
       "level": 11, "price": 450, "alt": { "type": "academy", "id": "chain", "medal": 3 }, "legacyAlt": { "type": "academy", "id": "drift", "medal": 3 },
       "_legacyAlt": "예전 다른 길(아카데미 드리프트 금)로 이미 받은 사람도 계속 가짐 (parts.js altDone)",
       "mul": { "steerRate": 1.06, "tire.yawResponse": 1.08, "input.steerRise": 1.06, "tire.traction": 0.93, "tire.brakeGrip": 0.95 },
-      "look": { "sidewall": "#a04bff", "tread": "sharp", "label": "Q" }
+      "look": { "sidewall": "#a04bff", "tread": "sharp", "label": "Q" }, "en": {"name":"Drift Tires","short":"Drift Tires","desc":"A livelier rear helps the car rotate into corners. Keep your steering steady to catch a slide.","pros":["Handle response and rotation fast (to enter sharp curves)"],"cons":["Wheels are in vain when starting and accelerating","The brakes are a bit sloppy"]}
     },
     {
       "id": "aero_lowdrag", "slot": "aero", "no": 1, "name": "납작 윙", "short": "납작 윙",
       "desc": "윙을 납작하게. 바람을 덜 받아 직선이 빠르지만 빠른 코너·빠를 때 브레이크가 약해져요.",
       "pros": ["직선 최고 속도·빠를 때 가속 ↑"], "cons": ["빠른 코너·빠를 때 브레이크 약함"],
-      "shines": { "maps": ["glacier", "neon"], "text": ["긴 직선"] },
+      "shines": { "maps": ["glacier", "neon"], "text": ["긴 직선"], "en": {"text":["Long straight line"]} },
       "level": 3, "price": 250,
       "mul": { "aero.drag": 0.92, "maxSpeed": 1.02, "aero.downforce": 0.7, "steerLatDownforce": 0.8 },
       "_maxSpeed": "대부분의 차는 최고 속도가 공기 저항이 아니라 maxSpeed(한계)에서 멈춤 → drag만 줄이면 직선 최고 속도가 안 오름. 설계의 '직선 최고 속도 ↑'를 maxSpeed로 직접 (①, 2026-11-15)",
-      "look": { "kind": "lip", "color": "#cfd8e3" }
+      "look": { "kind": "lip", "color": "#cfd8e3" }, "en": {"name":"Low-Drag Wing","short":"Low Drag","desc":"Gain speed on long straights at the expense of high-speed cornering grip.","pros":["Straight high speed, accelerate when fast ↑"],"cons":["Fast corner, weak brakes when fast"]}
     },
     {
       "id": "aero_highdf", "slot": "aero", "no": 2, "name": "꽉 붙는 큰 윙", "short": "큰 윙",
       "desc": "윙을 두 장으로 크게. 바람이 차를 땅에 꾹 눌러 줘서 빠른 코너를 밟고 돌고 브레이크가 안정적이지만, 직선 최고 속도가 줄어요.",
       "pros": ["빠른 코너를 밟고 돎", "브레이크 안정"], "cons": ["직선 최고 속도 ↓"],
-      "shines": { "maps": ["gp", "moon"], "text": ["빠르고 긴 코너"] },
+      "shines": { "maps": ["gp", "moon"], "text": ["빠르고 긴 코너"], "en": {"text":["Fast and long corner"]} },
       "level": 8, "price": 350,
       "mul": { "aero.downforce": 1.35, "steerLatDownforce": 1.2, "aero.drag": 1.08, "maxSpeed": 0.98 },
       "_maxSpeed": "drag만 늘리면 maxSpeed 한계에 걸리는 차는 손해가 없어 그냥 좋은 부품이 됨 → maxSpeed도 같이 (①)",
-      "look": { "kind": "double", "color": "#1b1e24", "endplate": "big" }
+      "look": { "kind": "double", "color": "#1b1e24", "endplate": "big" }, "en": {"name":"High-Downforce Wing","short":"High Downforce","desc":"Hold more grip through fast bends with extra downforce. Lose a little speed on the straights.","pros":["Stepping on the fast corner","Brake stable"],"cons":["Straight top speed ↓"]}
     },
     {
       "id": "aero_splitter", "slot": "aero", "no": 3, "name": "급커브 프론트 윙", "short": "프론트 윙",
       "desc": "차 앞 바닥에 납작한 판을 달아요. 느린 코너에서 앞이 잘 돌지만 뒤가 잘 미끄러져요.",
       "pros": ["느린 코너에서 앞이 잘 돎"], "cons": ["뒤가 잘 미끄러짐", "직선 조금 손해"],
-      "shines": { "maps": ["volcano", "jungle"], "text": ["급커브", "지그재그"] },
+      "shines": { "maps": ["volcano", "jungle"], "text": ["급커브", "지그재그"], "en": {"text":["Sudden curve","Zig zag"]} },
       "level": 13, "price": 500,
       "mul": { "steerLat": 1.04, "tire.yawResponse": 1.05, "tire.rearGrip": 0.95, "aero.drag": 1.03, "maxSpeed": 0.995 },
-      "look": { "kind": "splitter", "color": "#20242b" }
+      "look": { "kind": "splitter", "color": "#20242b" }, "en": {"name":"Front Splitter","short":"Splitter","desc":"Sharper turn-in and more control in tight corners.","pros":["It's good in front of the slow corner."],"cons":["The back slides well","Straight loss is a bit"]}
     },
     {
       "id": "hull_planing", "slot": "water", "no": 1, "name": "물수제비 배", "short": "물수제비",
       "desc": "물 위로 떠서 통통 미끄러지는 배 바닥. 물 직선이 가장 빠르고 파도 꼭대기를 맞추면 멀리 날아요. 대신 방향 바꾸기는 둔해요.",
       "pros": ["물 직선 최고 속도 ↑ (약 200 km/h)", "파도 점프 장인"], "cons": ["물 위 방향 바꾸기 약함", "파도를 잘못 맞추면 뱃머리가 박혀 손해 큼", "땅에서 조금 무거움"],
-      "shines": { "maps": ["sea"], "text": ["긴 물 직선", "파도"] },
+      "shines": { "maps": ["sea"], "text": ["긴 물 직선", "파도"], "en": {"text":["Long water straight line","Waves"]} },
       "level": 4, "price": 250, "alt": { "type": "achievement", "id": "sea-1" },
       "mul": { "modes.boat.thrust": 1.06, "modes.boat.maxSpeed": 1.08, "modes.boat.drag": 0.94, "modes.boat.turnRate": 0.85, "modes.boat.swell.launch": 1.3, "modes.boat.swell.noseLoss": 1.5, "engine.power": 0.99 },
-      "look": { "hull": "planing", "steps": true, "sponson": "long" }
+      "look": { "hull": "planing", "steps": true, "sponson": "long" }, "en": {"name":"Planing Hull","short":"Planing Hull","desc":"Skim across flatter water with less drag and carry speed onto land.","pros":["Water straight top speed ↑ (about 200 km/h)","The wave jumping master"],"cons":["Weak to change direction on water","If you hit the wrong waves, your bow will be stuck and you will lose a lot of damage.","A little heavy on the ground"]}
     },
     {
       "id": "hull_deepv", "slot": "water", "no": 2, "name": "칼날 배", "short": "칼날 배",
       "desc": "칼날처럼 뾰족한 V자 배 바닥. 물을 가르며 날카롭게 꺾고 옆으로 덜 미끄러져요.",
       "pros": ["물 위 코너 장인: 짧은 안쪽 길", "옆으로 덜 미끄러짐"], "cons": ["물 직선 최고 속도 ↓", "파도 점프 작음", "땅에서 조금 무거움"],
-      "shines": { "maps": ["sea"], "text": ["물 위 코너"] },
+      "shines": { "maps": ["sea"], "text": ["물 위 코너"], "en": {"text":["Corner on the water"]} },
       "level": 9, "price": 350, "alt": { "type": "academy", "id": "boat", "medal": 3 },
       "mul": { "modes.boat.turnRate": 1.15, "modes.boat.grip": 1.08, "modes.boat.yawResponse": 1.08, "modes.boat.maxSpeed": 0.95, "modes.boat.swell.launch": 0.8, "modes.boat.swell.noseLoss": 0.6, "engine.power": 0.99 },
-      "look": { "hull": "deepv", "keel": "deep" }
+      "look": { "hull": "deepv", "keel": "deep" }, "en": {"name":"Deep-V Hull","short":"Deep-V Hull","desc":"A pointed hull that turns more tightly through winding waterways.","pros":["Connor on the water, craftsman: a short inner path","Less slip on the side"],"cons":["Water straight top speed ↓","The wave jump is small","A little heavy on the ground"]}
     },
     {
       "id": "hull_jet", "slot": "water", "no": 3, "name": "물대포 배", "short": "물대포",
       "desc": "물을 뒤로 쏘아 나가는 가벼운 배. 빠른 물살을 타면 가장 빠르고 물↔땅 비탈에서 덜 느려져요. 땅에서는 무게가 없어요.",
       "pros": ["물살 길 장인", "물↔땅 비탈에서 덜 느려짐", "땅에서 무게 없음"], "cons": ["잔잔한 물 최고 속도 ↓"],
-      "shines": { "maps": ["sea"], "text": ["물살 길", "물↔땅 비탈"] },
+      "shines": { "maps": ["sea"], "text": ["물살 길", "물↔땅 비탈"], "en": {"text":["The tide path","Water ↔ Land Slope"]} },
       "level": 14, "price": 500, "alt": { "type": "achievement", "id": "sea-2" },
       "mul": { "modes.boat.currentGain": 1.6, "modes.boat.surge.thrust": 1.3, "modes.boat.landSpeedFactor": 1.5, "modes.boat.landPowerFactor": 1.3, "modes.boat.maxSpeed": 0.95 },
-      "look": { "hull": "jet", "nozzles": 2, "motor": false }
+      "look": { "hull": "jet", "nozzles": 2, "motor": false }, "en": {"name":"Jet Drive","short":"Jet Drive","desc":"More thrust for acceleration on water.","pros":["The craftsman of the tide","Water ↔ Land slope less slow","No weight on the ground"],"cons":["The highest speed of calm water ↓"]}
     }
   ],
   "_upgrade": "부품 강화 (작업 A, 2026-11-15, 설계 .debug/design/upgrade-design.md §1·§2, 약속 .debug/agents/upgrade-contract.md). 단계는 부품마다 하나(모든 차 공용), 살 때 Lv1. 값 = 순정에서 벗어난 양(편차) × 배수: mul 1+(m−1)×배수, add a×배수, set·소리(sound.*)는 안 바뀜. 장점/단점은 dir(+1 클수록 좋음, −1 작을수록 좋음, 0 성격)과 편차 부호로 자동, 부품 up.roles로 예외(pro/con/keep). keepPro 키는 장점일 때 안 키움(기어비: 더 짧게 하면 변속이 늘어 느려짐). up.bonus = 단계마다(Lv−1) 더하는 배수(mul: 0.005 = Lv당 +0.5%). 상한: 그 키를 건드리는 부품 중 가장 높은 단계 기준 capDefault(속도 키 ±), 성격 키 ratio 폭·토크 기울이기 한계 × capWiden. abs·blocked는 그대로. Lv1은 지금 값과 똑같음. 확률 chance + 실패마다 pity (그 단계 실패 수), ceiling번 실패하면 다음은 100%. 비용 cost = 강화 조각 (index 0 = Lv1→2)",

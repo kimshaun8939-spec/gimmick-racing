@@ -1,3 +1,4 @@
+import { t as translateText } from './i18n.js';
 // 온라인 멀티플레이 연결 도구 (로비 lobby.js · 레이스 netRace.js가 같이 씀)
 //
 // 쉬운 설명:
@@ -54,7 +55,7 @@ export function setNick(n) {
     localStorage.setItem('gimmick.nick', n);
   } catch {}
 }
-export const randomNick = () => ['번개', '질주', '질풍', '터보', '로켓', '바람', '유성', '폭풍'][Math.floor(Math.random() * 8)] + Math.floor(10 + Math.random() * 90);
+export const randomNick = () => [translateText("lightning"), translateText("gallop"), translateText("gale"), translateText("turbo"), translateText("rocket"), translateText("wind"), translateText("meteor"), translateText("storm")][Math.floor(Math.random() * 8)] + Math.floor(10 + Math.random() * 90);
 export const cleanNick = (s) => String(s || '').replace(/[<>&"]/g, '').trim().slice(0, 12);
 
 /** 로비 → 레이스로 넘길 정보 (같은 탭 안에서만: sessionStorage) */
@@ -103,14 +104,14 @@ export function loadPeerLib() {
       const sc = document.createElement('script');
       sc.src = PEERJS_URL;
       sc.async = true;
-      sc.onload = () => (have() ? resolve(have()) : reject(new Error('PeerJS 없음')));
-      sc.onerror = () => { sc.remove(); reject(new Error('파일을 못 읽음')); };
+      sc.onload = () => (have() ? resolve(have()) : reject(new Error(translateText("no_peerjs"))));
+      sc.onerror = () => { sc.remove(); reject(new Error(translateText("can_t_read_the_file"))); };
       document.head.appendChild(sc);
     })
       .then((Peer) => ({ Peer, local: false }))
       .catch((e) => {
         libPromise = null;
-        throw new Error('멀티플레이 모듈(PeerJS)을 불러오지 못했어요. 게임을 새로 고쳐 보세요. (' + (e && e.message) + ')');
+        throw new Error(translateText("the_multiplayer_module_peerjs_was_not") + (e && e.message) + ')');
       });
   }
   return libPromise;
@@ -124,12 +125,12 @@ export async function openPeer(id, { tries = 12, delay = 1500, onStatus, signal 
   const { Peer } = await loadPeerLib();
   let lastErr = null;
   for (let i = 0; i < tries; i++) {
-    if (signal && signal.aborted) throw new Error('취소됨');
+    if (signal && signal.aborted) throw new Error(translateText("canceled"));
     try {
       const peer = await new Promise((resolve, reject) => {
         const o = peerOptions();
         const p = id ? new Peer(id, o) : new Peer(o);
-        const to = setTimeout(() => (p.off('error', onErr), p.destroy(), reject(Object.assign(new Error('서버 응답 없음'), { type: 'timeout' }))), 12000);
+        const to = setTimeout(() => (p.off('error', onErr), p.destroy(), reject(Object.assign(new Error(translateText("no_server_response")), { type: 'timeout' }))), 12000);
         // 주의: 이 오류 처리기는 열리기 전까지만 (열린 뒤의 '상대 없음' 오류로 peer를 부수면 안 됨)
         const onErr = (e) => (clearTimeout(to), p.off('error', onErr), p.destroy(), reject(e));
         p.on('error', onErr);
@@ -140,13 +141,13 @@ export async function openPeer(id, { tries = 12, delay = 1500, onStatus, signal 
     } catch (e) {
       lastErr = e;
       const t = e && e.type;
-      if (t === 'browser-incompatible' || t === 'ssl-unavailable') throw new Error('이 브라우저는 온라인 연결(WebRTC)을 지원하지 않아요.');
+      if (t === 'browser-incompatible' || t === 'ssl-unavailable') throw new Error(translateText("this_browser_does_not_support_online"));
       if (t === 'invalid-id') throw e;
-      if (onStatus) onStatus(t === 'unavailable-id' ? '이전 연결이 정리되기를 기다리는 중…' : '연결 서버에 다시 접속하는 중…', i + 1);
+      if (onStatus) onStatus(t === 'unavailable-id' ? translateText("waiting_for_the_old_connection_to") : translateText("connecting_to_the_connection_server_again"), i + 1);
       await wait(delay * (t === 'unavailable-id' ? 1 : Math.min(3, 1 + i * 0.5)));
     }
   }
-  const err = new Error(lastErr && lastErr.type === 'unavailable-id' ? '이미 같은 방 코드를 쓰는 사람이 있어요' : '연결 서버에 접속할 수 없어요');
+  const err = new Error(lastErr && lastErr.type === 'unavailable-id' ? translateText("there_are_people_who_already_use") : translateText("can_t_connect_to_the_connection"));
   err.type = lastErr && lastErr.type;
   throw err;
 }
@@ -191,12 +192,12 @@ function connectOnce(peer, id, opts, timeout = 9000) {
       } else resolve(conn);
     };
     const onErr = (e) => {
-      if (e && e.type === 'peer-unavailable' && String(e.message || '').includes(id)) finish(Object.assign(new Error('상대가 없음'), { type: 'peer-unavailable' }));
+      if (e && e.type === 'peer-unavailable' && String(e.message || '').includes(id)) finish(Object.assign(new Error(translateText("no_opponent")), { type: 'peer-unavailable' }));
     };
     peer.on('error', onErr);
-    const to = setTimeout(() => finish(Object.assign(new Error('연결 시간 초과'), { type: 'timeout' })), timeout);
+    const to = setTimeout(() => finish(Object.assign(new Error(translateText("connection_timeout")), { type: 'timeout' })), timeout);
     conn.on('open', () => finish());
-    conn.on('error', (e) => finish(e || new Error('연결 오류')));
+    conn.on('error', (e) => finish(e || new Error(translateText("connection_error"))));
   });
 }
 
@@ -313,13 +314,13 @@ export async function joinHub(hostId, hello, handlers = {}, { tries = 20, delay 
   for (let i = 0; i < tries && !ctl; i++) {
     if (signal && signal.aborted) {
       peer.destroy();
-      throw new Error('취소됨');
+      throw new Error(translateText("canceled"));
     }
     try {
       ctl = await connectOnce(peer, hostId, { label: 'ctl', reliable: true, serialization: 'json' });
     } catch (e) {
-      console.warn('[net] 연결 실패', hostId, e && e.type, e && e.message);
-      if (onStatus) onStatus(e.type === 'peer-unavailable' ? '방장을 찾는 중…' : '연결 다시 시도 중…', i + 1, e.type);
+      console.warn(translateText("net_connection_failed"), hostId, e && e.type, e && e.message);
+      if (onStatus) onStatus(e.type === 'peer-unavailable' ? translateText("looking_for_the_boss") : translateText("trying_to_connect_again"), i + 1, e.type);
       await wait(delay);
       // 실패한 뒤에는 PeerJS 객체가 이상한 상태로 남을 때가 있음(같은 상대에게 다시 연결이 안 됨) → 새로 만들어서 다시 시도
       if (peer.destroyed || peer.disconnected || i % 5 === 4) {
@@ -332,7 +333,7 @@ export async function joinHub(hostId, hello, handlers = {}, { tries = 20, delay 
   }
   if (!ctl) {
     peer.destroy();
-    const err = new Error('방을 찾을 수 없어요. 방 코드를 확인해 주세요.');
+    const err = new Error(translateText("i_can_t_find_a_room"));
     err.type = 'not-found';
     throw err;
   }

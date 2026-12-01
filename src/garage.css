@@ -1029,3 +1029,28 @@ body.touch-on #home .h-qe { display:none; }
 #home#home .g2-list .h-carcard.gx-locked .pic::before { opacity: .5; }
 /* Leave a small gap between the class label and selection check. */
 #home#home .g2-list .h-carcard .chk { left: 54px; }
+
+:lang(en) #home .ct-pane .mt-costume-head b::after { content: " · Cosmetic only"; }
+:lang(en) #home#home .g2-detail .btns::after { content: "You can change cars on the next screen."; }
+:lang(en) #home .g2-list .h-carcard .nm small {
+  white-space: normal;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+:lang(en) #home .gx-sw.lock small {
+  bottom: -1px;
+  padding: 0 2px;
+  border-radius: 3px;
+  background: #111a2bee;
+  color: white;
+}
+:lang(en) #home .gx-sw.lock:has(small) > i {
+  inset: 1px 0 auto;
+  font-size: 9px;
+  line-height: 10px;
+}
+:lang(en) .cp-tablehint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+}
