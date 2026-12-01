@@ -57,7 +57,7 @@ async function loadJSON(url) {
 // 맵 선택: 주소 뒤에 ?map=gp(그랑프리) / ?map=sea(바닷가). 게임 안에서는 홈·Esc 메뉴에서 바꿈 (M 키는 2026-11-13에 없앰)
 // (사용자 요청 2026-11-09: 연습 코스 main·운동장 stadium·테스트 맵 test는 없앰 → 데이터는 .debug/removed-maps/에 보관)
 // 새 맵 3개 (2026-11-10 밤샘 작업): neon 네온 시티 / moon 달 중력 기지 / jungle 정글 유적 (차원 이동)
-const MAPS = { starter: 'data/starter.json', glacier: 'data/glacier.json', sea: 'data/sea.json', jungle: 'data/jungle.json', neon: 'data/neon.json', mirage: 'data/mirage.json', foundry: 'data/foundry.json', moon: 'data/moon.json', gp: 'data/grandprix.json', volcano: 'data/volcano.json' };
+const MAPS = { starter: 'data/starter.json', glacier: 'data/glacier.json', sea: 'data/sea.json', jungle: 'data/jungle.json', neon: 'data/neon.json', quarry: 'data/quarry.json', mirage: 'data/mirage.json', foundry: 'data/foundry.json', moon: 'data/moon.json', gp: 'data/grandprix.json', volcano: 'data/volcano.json' };
 const MAP_ORDER = Object.keys(MAPS);
 const params = new URLSearchParams(location.search);
 const mapParam = params.get('map');
@@ -113,6 +113,7 @@ ld('ldMap', mapMeta().title);
 loadScreenMeta(mapName, mapMeta());
 const MAP_TIPS = {
   ...COURSE_TIPS,
+  quarry: ['구리색 150·100·50 표지판으로 급코너까지 남은 거리를 읽으세요', '옆문 위 숫자는 지금 신호가 바뀌기까지 남은 시간이에요. 도착하기 전에 닫힐 것 같으면 바깥 길로 가세요'],
   mirage: ['모래폭풍 안에서는 청록 안내등과 바닥 선을 따라가세요. 도로는 끊기지 않고 시야도 최소 180 m 남아요', '협곡 벽타기는 15°로 기울어진 넓은 도로예요. 청록 선 안쪽을 따라 부드럽게 돌면 빨라요', '바람의 협곡은 오른쪽으로 밀어요. 180 m 앞 안내와 깃발을 보고 왼쪽 조향을 준비하세요', '순풍 능선에서는 속도가 늘어요. 다음 코너 전에 제동하세요', '모래 파도는 매끈하게 이어져요. 급하게 꺾지 말고 능선을 넘으세요', '150·100·50 표지판이 보이면 브레이크! 모래 언덕 끝, 순풍 능선 끝, 모래폭풍 뒤 서쪽 아치는 급코너예요'],
   foundry: ['25 m 고가는 다른 도로와 교차해요. 난간을 따라 공장 위를 가로지르세요', '민트 ↑ 벨트는 가속, 황색 ↓ 벨트는 감속해요. 160 m 앞 안내를 보고 민트 쪽을 골라요', '빙글 원판은 가운데를 곧게 지나면 빨라요. 가장자리는 도는 쪽으로 밀려요', '쇳물 그릇 코너는 18° 기울어져 있어요. 도로 안쪽을 따라 부드럽게 돌아요. 그 앞 고가 내리막 끝 급코너는 표지판 100 m에서 꽉 브레이크!', '옆으로 미는 노란 벨트는 오른쪽으로 밀어요. 큰 화살표를 보고 왼쪽 조향으로 중심을 잡아요', '노란 횡이송 벨트가 끝나면 바로 적재장 직각 코너예요. 벨트에서 나오면 브레이크 준비'],
   volcano: ['길에 빨간 고리가 보이면 화산탄이 떨어질 곳! 비어 있는 쪽으로 피하세요', '낭떠러지 끝은 연석이 좁아요. 길 끝 밖은 바로 추락!'],
@@ -1076,6 +1077,8 @@ function handleEvents() {
 
 /** 물리 한 스텝: 차 → 건물/나무 충돌 → 소품 */
 function stepWorld(controls) {
+  const nextClock = race.clock + (race.phase === 'countdown' ? 0 : FIXED_DT);
+  props.setRaceClock?.(nextClock);
   if (car.drivingFeel === 'new' && race.phase === 'racing') race.feel2Used = true;
   if (race.phase === 'countdown') {
     // 출발 전: 차를 출발선에 묶어 둠. W로 올린 회전수(소리)는 그대로 두고, 바퀴로는 힘이 안 감
@@ -1090,7 +1093,7 @@ function stepWorld(controls) {
   scenery.collideCar(car);
   props.update(FIXED_DT, car);
   // 봇 운전·차끼리 충돌·순위 기록 (봇·상대가 없으면 거의 아무것도 안 함)
-  if (race.phase !== 'countdown') race.clock += FIXED_DT; // 내가 완주한 뒤에도 흐르는 레이스 시계 (봇 완주 시간)
+  race.clock = nextClock; // 내가 완주한 뒤에도 흐르는 레이스 시계 (봇 완주 시간)
   raceSys.step(FIXED_DT, race.phase, race.clock, playerProgress());
   metaRun.sample(FIXED_DT, car, raceSys.me.position, opponents.entries.length + 1);
   if (items) items.step(FIXED_DT, race.phase !== 'countdown');
@@ -1556,6 +1559,7 @@ function frame(now, manual = false) {
     if (items) items.setVisible(false);
     camViews.neutral(); // 리플레이는 자기 카메라 (내 차 부품 모두 보이게)
     replay.frame(dt, elapsed);
+    props.setReplayClock?.(replay.state.t);
     drawScene();
     input.endFrame();
     if (!manual) requestAnimationFrame(frame);

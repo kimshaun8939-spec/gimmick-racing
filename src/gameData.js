@@ -115,6 +115,19 @@ const FALLBACK_MAPS = [
     "difficulty": 2
   },
   {
+    "id": "quarry",
+    "ver": 1,
+    "file": "data/quarry.json",
+    "title": "설화석 채석장",
+    "subtitle": "움직이는 옆문 · 짧은 3바퀴 · 새벽 채석장",
+    "desc": "반듯하게 깎은 흰 대리석 벽과 청록색 채석장 호수를 지나 세 바퀴를 달려요. 빨간 연석을 따라 연속 코너를 돌고, 오른쪽 지름길은 초록불과 남은 시간을 보고 고르세요. 왼쪽 바깥길은 언제나 열려 있어요. 1.82 km · 3바퀴.",
+    "tags": ["움직이는 옆문", "연속 코너", "짧은 랩", "새벽 채석장"],
+    "theme": ["#66537e", "#ad7363", "#f3d8b0"],
+    "difficulty": 3,
+    "length": 1822,
+    "laps": 3
+  },
+  {
     "id": "mirage",
     "file": "data/mirage.json",
     "title": "신기루 협곡",
@@ -218,7 +231,7 @@ const FALLBACK_MAPS = [
 ];
 // 누락된 카드도 같은 난이도 순서로 복구.
 const EXTRA_MAPS = FALLBACK_MAPS.map(m => ({ ...m, extra: true }));
-const MAP_ORDER = ["starter","glacier","sea","jungle","neon","mirage","foundry","moon","gp","volcano"];
+const MAP_ORDER = ["starter","glacier","sea","jungle","neon","quarry","mirage","foundry","moon","gp","volcano"];
 let mapsPromise = null;
 export function loadMaps() {
   if (!mapsPromise)
