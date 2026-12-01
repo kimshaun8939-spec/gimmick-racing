@@ -30,7 +30,8 @@ export async function createRaceSystem(o) {
   const level = BOT_LEVELS[levelName];
   // learnA7 (2026-11-28): 오프라인 봇 레이스만 깜빡이는 길 안전 폭(모든 단계) + 추월 계획 planner(마스터·어려움). &planner=1 = 다른 단계도 켬, &planner=0 = 끔
   const PQ = QS.get('planner');
-  const botOpts = { cliffSafety: !!o.offlineRace, planner: !!o.offlineRace && PQ !== '0' && (PQ === '1' || levelName === 'master' || levelName === 'hard') };
+  // learnD2 (2026-12-01): 오프라인 봇 레이스면 cornerCommit (bots.js가 어려움·마스터에만 씀, &d2=0 = 끔)
+  const botOpts = { cliffSafety: !!o.offlineRace, cornerCommit: !!o.offlineRace, planner: !!o.offlineRace && PQ !== '0' && (PQ === '1' || levelName === 'master' || levelName === 'hard') };
   const line = track.racingLine;
   const nBots = line && !track.arena ? Math.max(0, Math.min(7, o.botCount | 0)) : 0;
   // 씨앗: 온라인이면 방 코드로 (모든 사람에게 같은 봇 이름·차·성격), 아니면 무작위

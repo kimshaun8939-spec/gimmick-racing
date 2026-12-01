@@ -121,7 +121,10 @@ function sideLimit(o, isLead, side, me) {
  * → { mode: 'side'|'match'|'safety'|null, side(옆으로 빠지는 중), lane, rate, speed(앞차 때문의 속도 한계, 없으면 Infinity), key }
  */
 export function brakeZoneFollow(me, cars, env) {
-  const bs = env.sidejoin ? besideLane(me, cars, env, keepLane(me, env)) : { lane: keepLane(me, env), rate: BF.backRate, speed: Infinity, sj: null, key: null };
+  const noLane = env.ablation === 'D2';
+  const home = noLane ? 0 : keepLane(me, env);
+  const bs = env.sidejoin && !noLane ? besideLane(me, cars, env, home) :
+    { lane: home, rate: BF.backRate, speed: Infinity, sj: null, key: null };
   const homeLane = bs.lane;
   // 앞차 = 지금 내 앞을 막는 차 + (길이 좁아져 내 줄이 밀려 들어가면) 그 줄에 있는 앞차. 범퍼가 겹친 채 옆으로 비켜 있는 차는 나란히 = 앞차 아님
   const pushed = Math.abs(homeLane - me.lane) > BF.pushed;
@@ -131,12 +134,12 @@ export function brakeZoneFollow(me, cars, env) {
   const lead = front.reduce((a, b) => (b.gap < a.gap ? b : a));
   const vSoon = lead.v + Math.min(0, lead.acc) * BF.tauAcc;
   const faster = me.planAt(lead.gap) > vSoon + BF.faster && me.v > lead.v - 0.5;
-  const side = faster ? sideLane(lead, me, env) : null;
+  const side = faster && !noLane ? sideLane(lead, me, env) : null;
   let speed = Infinity, mode = side ? 'side' : 'match';
   for (const o of front) {
-    const lim = side ? sideLimit(o, o === lead, side, me) : matchSpeed(o, me);
-    const v = typeof lim === 'number' ? lim : lim.v;
-    if (v < speed) { speed = v; mode = side ? (v < Infinity ? 'safety' : 'side') : lim.safety ? 'safety' : 'match'; }
+    const lim = side ? { v: sideLimit(o, o === lead, side, me), safety: true } :
+      env.ablation ? { v: safeSpeed(o, me), safety: true } : matchSpeed(o, me);
+    if (lim.v < speed) { speed = lim.v; mode = lim.safety ? 'safety' : 'match'; }
   }
   if (bs.speed < speed) { speed = bs.speed; mode = 'beside'; }
   return { mode, side: !!side, lane: side ? side.lane : homeLane, rate: side ? BF.sideRate : bs.rate, speed, key: lead.key, sj: bs.sj, sjKey: bs.key };
