@@ -573,10 +573,6 @@ export async function createRaceSystem(o) {
     if (x.draft < 0.01 && (SLIP_OLD || want < 0.01)) x.draft = 0;
     x.view.draft = x.draft;
     if (x.slipCand) x.slipSrc = x.slipCand;
-    // 슬립스트림 기차 (2026-11-12 drs): 내 앞차도 (그 앞차의) 슬립스트림을 받고 있으면 내 슬립스트림이 더 셈 (car.draftTrain 1~2, car.json draft.trainGain)
-    const tsrc = x.draft > 0.3 ? x.slipCand : null;
-    x.train = tsrc ? Math.min(3, 1 + ((tsrc.draft || 0) > 0.3 ? tsrc.train || 1 : 0)) : 0;
-    x.view.draftTrain = SLIP_OLD || NO_TRAIN ? 0 : Math.max(0, x.train - 1);
     if (!SLING || !racing) {
       x.slip = 0;
       return;
@@ -595,6 +591,14 @@ export async function createRaceSystem(o) {
     }
     if (!x.slip && x.draft === 0) x.slipSrc = null;
   }
+  // 모든 차의 이번 스텝 슬립스트림을 계산한 뒤 앞차 두 대까지 확인한다.
+  // 선수 갱신 순서가 달라도 같은 기차 보너스를 받는다.
+  function updateDraftTrain(x) {
+    const first = x.draft > 0.3 ? x.slipCand : null;
+    const second = first?.draft > 0.3 ? first.slipCand : null;
+    x.train = first ? 1 + Number(first.draft > 0.3) + Number(second?.draft > 0.3) : 0;
+    x.view.draftTrain = SLIP_OLD || NO_TRAIN ? 0 : Math.max(0, x.train - 1);
+  }
   /** 충전된 채 앞차 옆으로 빠졌는지: 앞차가 아직 가까이(옆 또는 앞 slingAhead m 안) 있고, 옆으로 비켜 있고, 액셀을 밟는 중 */
   function pulledOut(x, y) {
     const c = x.view;
@@ -607,7 +611,7 @@ export async function createRaceSystem(o) {
   // --- 견인 (2026-11-12, 사용자 요청 "뒤처지면 끌어당겨 줌"): 1등보다 startSec초 넘게 뒤처진 차를 살짝 밀어 줌 → car.tow (0~1) ---
   //   효과는 car.js (공기 저항 ↓, 최고 속도·힘 살짝 ↑, data/car.json tow). startSec 안으로 들어오면 꺼지므로 1등을 따라잡게 만들지는 않음
   //   봇 레이스·아이템전·챔피언십·온라인(내 차·내 화면의 봇만), 혼자·타임 어택은 없음 (상대가 없으면 꺼짐). 설정 '견인' 또는 &tow=0이면 끔
-  //   기본은 마스터를 포함해 사람·봇 같은 조건. &rb=1에서만 예전 따라잡기 중복 제외를 복원
+  //   마스터를 포함해 사람·봇 같은 조건. &rb=1의 옛 봇 도움은 견인 자격과 별개.
   const towCalm = (() => {
     // 점프 립 80 m 앞 ~ 착지 200 m 뒤 (bots.js jumpCalm과 같은 구간): 견인으로 빨라지면 점프 착지가 어긋남
     const Nn = line && line.N;
@@ -633,11 +637,6 @@ export async function createRaceSystem(o) {
     const ti = c.trackInfo;
     if (towCalm && ti && towCalm[Math.min(towCalm.length - 1, Math.max(0, Math.floor(ti.t * towCalm.length)))]) return zero("jumpCalm");
     if (c.gravityScale && c.gravityScale() < 0.95) return zero("lowGravity"); // 저중력: 빨라지면 날아감
-    if (RUBBER_BAND && x !== me) {
-      const st = x.driver && x.driver.state;
-      if (MASTER || (x.cuDraft || 0) > 0.01 || (st && (st.paceMul > 1.001 || st.paceMul < 0.999 || st.calm))) return zero("rubberBand"); // 따라잡기로 빨라지거나(어려움 &cu=1) 늦춰지는(쉬움) 봇은 견인 없음
-      if (st && st.closeOn && st.eq && st.eq.keep > 1.001) return zero("close"); // 접전(bots.js CLOSE)으로 이미 당겨지는 봇은 견인 없음 (겹치지 않게)
-    }
     // 견인 3차 (2026-11-12, 사용자 "그냥 멀수록 속도가 많이 빨라지게"): 간격 = max(바로 앞차와의 간격, 1등과의 간격 × leadShare)
     //   → startSec초부터 fullSec초까지 간격에 비례해서 세짐 (멀수록 그만큼 더 빨라짐). 무리 전체가 1등과 멀어도 1등 몫 때문에 다 같이 빨라짐
     const secOf = (g) => (g.laps ? 99 : g.sec || 0);
@@ -648,7 +647,7 @@ export async function createRaceSystem(o) {
     const s0 = TC.startSec ?? 2.5, s1 = TC.fullSec ?? 10;
     if(sec<=s0)x.towInfo.reason="withinStart";
     const k = Math.max(0, Math.min(1, (sec - s0) / Math.max(0.1, s1 - s0)));
-    // curve < 1: 처음 몇 초에서 빨리 세지고 멀수록 계속 커짐 (0.5 = 제곱근: 3초 39%, 5초 55%, 10초 83%, 14초 100%)
+    // curve 1: 간격이 늘어나는 만큼 일정하게 강해진다.
     return TOW_OLD ? k : Math.pow(k, TC.curve ?? 1);
   }
   function updateTow(dt, time, racing) {
@@ -840,6 +839,8 @@ export async function createRaceSystem(o) {
       // 따라잡기(어려움·마스터)의 보이지 않는 슬립스트림: car.assistDraft (예전 세기 그대로, car.json draft.assistDragCut·assistTopGain), 점프 근처·저중력에서는 안 함
       b.car.assistDraft = RUBBER_BAND && b.cuDraft > 0 && racing && !b.driver.state.calm ? b.cuDraft : 0;
     }
+    updateDraftTrain(me);
+    for (const b of bots) updateDraftTrain(b);
     // 견인
     updateTow(dt, time, racing);
     // DRS
