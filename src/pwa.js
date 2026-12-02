@@ -79,6 +79,24 @@ if (inApp()) {
   });
 }
 
+// 휴대폰 브라우저(앱 설치 전): 세로일 때 화면을 누르면 전체 화면 + 가로로 고정 (2026-12-02, 사용자 요청 "들어가면 가로 모드로").
+// 안드로이드 크롬 등에서만 됨. 아이폰 사파리는 막혀 있어서 예전처럼 '가로로 돌려 주세요' 안내. &landscape=0 = 끔
+if (!inApp() && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600 &&
+    new URLSearchParams(location.search).get('landscape') !== '0') {
+  const portraitNow = matchMedia('(orientation: portrait)');
+  let busy = false;
+  const goLandscape = async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      const root = document.documentElement;
+      if (!document.fullscreenElement && root.requestFullscreen) await root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+      await screen.orientation?.lock?.('landscape')?.catch(() => {});
+    } finally { busy = false; }
+  };
+  window.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse' && portraitNow.matches) goLandscape(); }, true);
+}
+
 if (inApp() && navigator.wakeLock && new URLSearchParams(location.search).get('map')) {
   let lock = null;
   let pending = false;
