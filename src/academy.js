@@ -1,3 +1,4 @@
+import { designIcon, legacyIcon } from './ui/icons.js';
 import { t as translateText } from './i18n.js';
 // 드라이빙 아카데미 (2026-11-12): 레슨 하나씩 "설명(그림) → 시범 주행 → 따라 하기 → 성적표(동·은·금)" + 라이선스 시험 C → B → A → S
 //   주소: ?map=..&car=..&academy=<레슨 id>  ·  시험 ?academy=exam&lic=C&task=0
@@ -26,6 +27,7 @@ import { paintOf } from './unlocks.js';
 
 const EX_KEY = 'gimmick.academy.exam';
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const academyIcons = (html) => html.replace(/(?:🎓|🐢|🥉|🥈|🥇|▶️?|↺)/gu, (glyph) => legacyIcon(glyph, 'award', 15));
 const TOUCH_LBL = { throttle: translateText("throttle"), brake: translateText("brake_2"), climb: translateText("climb"), dive: translateText("descend"), respawn: translateText("reset"), left: '◀', right: '▶' };
 const onTouch = () => !pad.usingPad() && touchWanted();
 const DRIVE_IDS = new Set(['throttle', 'brake', 'left', 'right']);
@@ -235,8 +237,8 @@ export function startAcademy(game) {
     panel.classList.remove('on');
     coach.hide();
     burst.classList.remove('on');
-    $('.tut-card .tut-chip').innerHTML = chip;
-    $('.tut-card .tut-ic').innerHTML = icon;
+    $('.tut-card .tut-chip').innerHTML = academyIcons(chip);
+    $('.tut-card .tut-ic').innerHTML = legacyIcon(icon, 'academy', 28);
     $('.tut-card h2').textContent = title;
     $('.ac-crumb').innerHTML = crumb();
     $('.tut-card').classList.remove('tdr', 'ac-rep', 'ac-final', 'ac-short-frame', 'ac-sumcard');
@@ -270,7 +272,7 @@ export function startAcademy(game) {
     const body = $('.tut-card');
     if (body) body.scrollTop = 0;
   }
-  const btn = (t, html, cls = '') => `<button class="gm-btn ${cls}" data-t="${t}">${html}</button>`;
+  const btn = (t, html, cls = '') => `<button class="gm-btn ${cls}" data-t="${t}">${academyIcons(html)}</button>`;
   const enterK = '<kbd>Enter</kbd>';
 
   function showIntro() {
@@ -338,7 +340,7 @@ export function startAcademy(game) {
     if (sum.includes('<li')) return showDemoSummary(sum);
     phase = 'between';
     waitT = 1.5;
-    burst.querySelector('.ok').textContent = '🎬';
+    burst.querySelector('.ok').innerHTML = designIcon('play','🎬',28);
     burst.querySelector('.tx').textContent = translateText("demo_complete");
     burst.querySelector('.sub').textContent = translateText("try_it_yourself_this_time");
     burst.classList.remove('on');
@@ -398,7 +400,7 @@ export function startAcademy(game) {
     panel.classList.add('on');
     coach.buttons('');
     coach.show('follow');
-    coach.badge(`🏎️ ${exam ? translateText("test_2") : translateText("try_it")} · ${esc(meta.name)}${slow ? ` ${translateText("slow_motion_2")}` : ''}`);
+    coach.badge(`${designIcon('car','🏎️',16)} ${exam ? translateText("test_2") : translateText("try_it")} · ${esc(meta.name)}${slow ? ` ${translateText("slow_motion_2")}` : ''}`);
     coach.caption('', '');
     coach.clearStrip();
     coach.slow(1);
@@ -409,7 +411,7 @@ export function startAcademy(game) {
     const r = tl && tl.getBoundingClientRect();
     if (r && r.height && innerWidth > 720) panel.style.top = `${Math.round(Math.min(innerHeight * 0.45, r.bottom + 14))}px`;
     $('.tut-panel .tut-chip').textContent = exam ? translateText("test_3", { v0: lic().id, v1: exam.i + 1, v2: lic().tasks.length }) : translateText("academy");
-    $('.tut-panel .tut-pt').textContent = `${meta.icon} ${meta.name}`;
+    $('.tut-panel .tut-pt').innerHTML = `${legacyIcon(esc(meta.icon), 'academy', 16)} ${esc(meta.name)}`;
     $('.tut-panel .tut-pb').innerHTML = L.task ? L.task(ctx, P) : '';
     $('.tut-panel [data-t="retry"] .k').innerHTML = K('restart');
     $('.tut-panel [data-t="demo"]').style.display = L.demo !== false ? '' : 'none';
@@ -487,9 +489,9 @@ export function startAcademy(game) {
     }
     if (!exam) footer += rewardSummary(rewardBefore);
     $('.tut-card .tut-body').innerHTML = `
-      <div class="ac-medal ${MEDAL_CLS[medal]}"><div class="disc"><span>${medal ? MEDALS[medal] : '🏁'}</span></div><div class="lbl">${MEDAL_NAMES[medal]}<small>${translateText("point_3", { v3: Math.round(pts * 100), v4: ok, v5: res.rows.length })}</small>${medalRules(true)}</div></div>
+      <div class="ac-medal ${MEDAL_CLS[medal]}"><div class="disc"><span>${medal ? designIcon('award', MEDALS[medal], 34) : designIcon('flag', '🏁', 34)}</span></div><div class="lbl">${MEDAL_NAMES[medal]}<small>${translateText("point_3", { v3: Math.round(pts * 100), v4: ok, v5: res.rows.length })}</small>${medalRules(true)}</div></div>
       <div class="tdr-rows">${res.rows.map((r) => `<div class="tdr-row ${r.ok}"><span class="ic">${r.ok === 'ok' ? '✓' : r.ok === 'meh' ? '△' : '✗'}</span><b>${esc(r.title)}</b><span>${r.text}</span></div>`).join('')}</div>
-      <div class="tdr-tip">💡 ${tip}</div>
+      <div class="tdr-tip">${designIcon('bulb','💡',16)} ${tip}</div>
       ${footer}`;
     $('.tut-card .tut-btns').innerHTML = reportButtons(medal);
     chime(medal >= 2);
@@ -497,7 +499,7 @@ export function startAcademy(game) {
     open('.tut-card .tut-btns .primary');
   }
   function medalRules(compact = false) {
-    if (compact) return `<span class="ac-medal-limits">${translateText("50_75_100_points")}</span>`;
+    if (compact) return `<span class="ac-medal-limits">${academyIcons(translateText("50_75_100_points"))}</span>`;
     return `<p class="ac-score-rule">${translateText("50_points_75_points_100_points")}<small>${translateText("perfect_score_for_one_item_it")}<br>${translateText("no_medals_when_returning_leaving_the")}` + (slow ? ` ${translateText("until_the_silver_medal")}` : '') + '</small></p>';
   }
   function retryTip(r) {

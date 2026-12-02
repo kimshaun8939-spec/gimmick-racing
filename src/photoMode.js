@@ -1,3 +1,4 @@
+import { designIcon } from './ui/icons.js';
 import { t, displayCarName } from './i18n.js';
 import * as THREE from 'three';
 import { enterView } from './viewFx.js';
@@ -36,7 +37,7 @@ export function createPhotoMode(o) {
     <div class="ph-view" aria-label="${t("filming_screen")}"></div>
     <canvas class="ph-hud" hidden></canvas>
     <section class="ph-panel" aria-label="${t("set_photo_mode")}">
-      <header><h2>${t("photo_mode")}</h2><button class="gm-btn small" data-ph="exit">${t("go_out")}</button></header>
+      <header><h2>${designIcon('camera','',19)}${t("photo_mode")}</h2><button class="gm-btn small" data-ph="exit">${t("go_out")}</button></header>
       <div class="ph-tabs" role="group" aria-label="${t("shooting_settings")}">
         <button class="gm-btn small" data-tab="camera">${t("camera")}</button>
         <button class="gm-btn small" data-tab="color">${t("color_4")}</button>

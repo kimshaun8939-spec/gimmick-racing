@@ -1,3 +1,4 @@
+import { designB, designIcon, legacyIcon } from './ui/icons.js';
 import { t as translateText } from './i18n.js';
 // 튜토리얼: 처음 하는 사람이 "운전하는 법 → 빠르게 달리는 법 → 변신 → 메뉴·레이스 방식"을 차례로 배움
 //   주소 ?map=gp&tutorial=1 (main.js가 이 파일의 startTutorial(game)을 부름)
@@ -271,8 +272,8 @@ export function startTutorial(game) {
       <text x="110" y="140" class="b" text-anchor="middle">${translateText("if_you_escape_the_t1_well")}</text>
       <text x="320" y="24" class="b" text-anchor="middle">${translateText("t2_also_quickly_linked_2")}</text>
     </svg>`,
-    forms: `<div class="tut-forms"><div><span>🚗</span>→<span>🔥</span><b>${translateText("acceleration")}</b><small>${translateText("150_km_h_straighten_the_handle")}</small></div><div><span>🚗</span>→<span>🚤</span><b>${translateText("ship")}</b><small>${translateText("if_it_comes_in_contact_with")}</small></div><div><span>🚗</span>→<span>✈️</span><b>${translateText("flight_2")}</b><small>${translateText("when_you_go_up_on_the")}</small></div></div>`,
-    modes: `<div class="tut-modes"><div><span>🏁</span><b>${translateText("race_vs_ai")}</b><small>${translateText("ranked_with_the_same_rank_bots")}</small></div><div><span>⏱️</span><b>${translateText("time_trial")}</b><small>${translateText("ghost_translucent_car_and_my_best")}</small></div><div><span>🟪</span><b>${translateText("section_record")}</b><small>${translateText("one_lap_3_sections_green_faster")}</small></div><div><span>🌐</span><b>${translateText("multiplayer")}</b><small>${translateText("with_the_room_code_with_friends")}</small></div></div>`,
+    forms: `<div class="tut-forms"><div><span>${designIcon('car','🚗',24)}</span>→<span>${designIcon('bolt','🔥',24)}</span><b>${translateText("acceleration")}</b><small>${translateText("150_km_h_straighten_the_handle")}</small></div><div><span>${designIcon('car','🚗',24)}</span>→<span>${designIcon('boat','🚤',24)}</span><b>${translateText("ship")}</b><small>${translateText("if_it_comes_in_contact_with")}</small></div><div><span>${designIcon('car','🚗',24)}</span>→<span>${designIcon('plane','✈️',24)}</span><b>${translateText("flight_2")}</b><small>${translateText("when_you_go_up_on_the")}</small></div></div>`,
+    modes: `<div class="tut-modes"><div><span>${designIcon('flag','🏁',24)}</span><b>${translateText("race_vs_ai")}</b><small>${translateText("ranked_with_the_same_rank_bots")}</small></div><div><span>${designIcon('clock','⏱️',24)}</span><b>${translateText("time_trial")}</b><small>${translateText("ghost_translucent_car_and_my_best")}</small></div><div><span>${designIcon('target','🟪',24)}</span><b>${translateText("section_record")}</b><small>${translateText("one_lap_3_sections_green_faster")}</small></div><div><span>${designIcon('globe','🌐',24)}</span><b>${translateText("multiplayer")}</b><small>${translateText("with_the_room_code_with_friends")}</small></div></div>`,
   };
 
   // ------------------------------------------------------------------ 단계들
@@ -676,7 +677,7 @@ export function startTutorial(game) {
       id: 'done', ic: '🎉', chip: translateText("end"), title: translateText("the_tutorial_is_complete"), info: true, final: true,
       card: () => `<div class="tut-summary">${STEPS.filter((x) => !x.info).map((x) => `<span class="${doneSet.has(x.id) ? 'ok' : 'skip'}">${doneSet.has(x.id) ? '✓' : '–'} ${esc(x.chip)}</span>`).join('')}</div>
         <p>${translateText("run_to_your_heart_s_content")} <b>${translateText("bot_skills_easy")}</b>${translateText("i_like_this_anytime_at_home")} <b>${translateText("tutorial_2")}</b>${translateText("you_can_see_it_again_with")}</p>
-        <button class="gm-btn tut-next-ac" data-goto="academy"><span class="ic">🎓</span><span><b>${translateText("next_up_is_the_driving_academy")}</b><small>${translateText("break_point_trail_breaking_curb_slipstream")}</small></span><i>›</i></button>
+        <button class="gm-btn tut-next-ac" data-goto="academy"><span class="ic">${designIcon('academy','🎓',20)}</span><span><b>${translateText("next_up_is_the_driving_academy")}</b><small>${translateText("break_point_trail_breaking_curb_slipstream")}</small></span><i>›</i></button>
         <div class="tut-choices"><button class="gm-btn" data-goto="time">${translateText("time_attack")}</button><button class="gm-btn" data-goto="free">${translateText("free_practice_2")}</button><button class="gm-btn" data-goto="home">${translateText("home_5")}</button></div>`,
       go: translateText("start_bot_race"),
       onGo: () => goTo('race'),
@@ -693,7 +694,7 @@ export function startTutorial(game) {
     if (endStep) {
       endStep.title = translateText("now_ready_to_start");
       endStep.go = translateText("the_first_race_begins");
-      endStep.card = () => `<div class="nq-finish">🏁<b>${translateText("next_destination_transformation_practice")}</b><span>${translateText("ship_flight_jump_in_one_wheel")}</span></div><p>${translateText("rather_than_ranking")} <b>${translateText("fun_to_complete_corners_one_by")}</b>${translateText("from_accelerate_if_green_break_if")}</p><div class="tut-choices"><button class="gm-btn" data-goto="academy">${translateText("take_a_tour_of_the_academy")}</button><button class="gm-btn" data-goto="home">${translateText("home_4")}</button></div>`;
+      endStep.card = () => `<div class="nq-finish">${designIcon('flag','🏁',20)}<b>${translateText("next_destination_transformation_practice")}</b><span>${translateText("ship_flight_jump_in_one_wheel")}</span></div><p>${translateText("rather_than_ranking")} <b>${translateText("fun_to_complete_corners_one_by")}</b>${translateText("from_accelerate_if_green_break_if")}</p><div class="tut-choices"><button class="gm-btn" data-goto="academy">${translateText("take_a_tour_of_the_academy")}</button><button class="gm-btn" data-goto="home">${translateText("home_4")}</button></div>`;
     }
   }
 
@@ -761,7 +762,7 @@ export function startTutorial(game) {
     coach.hide();
     $('.tut-card .tut-chip').textContent = chip || `${cur + 1} / ${STEPS.length} · ${s.chip}`;
     $('.tut-card .tut-dots').innerHTML = dots();
-    $('.tut-card .tut-ic').textContent = s.ic;
+    $('.tut-card .tut-ic').innerHTML = legacyIcon(esc(s.ic), 'target', 28);
   }
   function showCard() {
     const s = STEPS[cur];
@@ -912,9 +913,9 @@ export function startTutorial(game) {
     const tip = res.respawn ? translateText("try_breaking_the_brakes_earlier") : worst ? translateText("next_time_only_this", { v0: worst.text }) : translateText("just_like_this_feeling_even_in");
     const slow = slowOn(s);
     $('.tut-card .tut-body').innerHTML = `
-      <div class="tdr-stars">${[0, 1, 2, 3].map((j) => `<i class="${j < stars ? 'on' : ''}" style="animation-delay:${0.15 * j}s">★</i>`).join('')}</div>
+      <div class="tdr-stars">${designB ? designIcon('star','',17) + ' ' + stars + '/4' : [0, 1, 2, 3].map((j) => `<i class="${j < stars ? 'on' : ''}" style="animation-delay:${0.15 * j}s">★</i>`).join('')}</div>
       <div class="tdr-rows">${res.rows.map((r) => `<div class="tdr-row ${r.ok}"><span class="ic">${r.ok === 'ok' ? '✓' : r.ok === 'meh' ? '△' : '✗'}</span><b>${esc(r.title)}</b><span>${r.text}</span></div>`).join('')}</div>
-      <div class="tdr-tip">💡 ${tip}${res.slow ? ` ${translateText("i_ran_slowly_2")}` : ''}</div>
+      <div class="tdr-tip">${designIcon('bulb','💡',16)} ${tip}${res.slow ? ` ${translateText("i_ran_slowly_2")}` : ''}</div>
       <div class="tdr-btns">
         <button class="gm-btn ${res.pass ? '' : 'primary'}" data-t="again">${translateText("try_again_2")}</button>
         <button class="gm-btn" data-t="demo">${translateText("demonstration_replay")}</button>
@@ -937,7 +938,7 @@ export function startTutorial(game) {
     const r = tl && tl.getBoundingClientRect();
     if (r && r.height && innerWidth > 720) panel.style.top = `${Math.round(Math.min(innerHeight * 0.45, r.bottom + 14))}px`;
     $('.tut-panel .tut-chip').textContent = translateText("mission", { v0: cur + 1, v1: STEPS.length });
-    $('.tut-panel .tut-pt').textContent = `${s.ic} ${s.chip}`;
+    $('.tut-panel .tut-pt').innerHTML = `${legacyIcon(esc(s.ic), 'target', 16)} ${esc(s.chip)}`;
     $('.tut-panel .tut-pb').innerHTML = s.task ? s.task() : '';
     $('.tut-panel [data-t="retry"] .k').innerHTML = K('restart');
     $('.tut-panel [data-t="card"]').style.display = s.card ? '' : 'none';

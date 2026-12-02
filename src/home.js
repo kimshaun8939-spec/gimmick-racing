@@ -1,5 +1,5 @@
 ﻿import { t as translateText, formatNumber } from './i18n.js';
-import { designB, designIcon, headerIcon, icon, iconLabel } from './ui/icons.js';
+import { designB, designIcon, headerIcon, iconMessage, icon, iconLabel } from './ui/icons.js';
 import { medalHtml } from './medals.js';
 // 홈 화면: 주소에 ?map= 이 없으면 게임 대신 이 화면이 뜸
 //   메인 메뉴(레이스 시작 / 차 고르기 / 맵 고르기 / 기록 / 설정 / 조작법)
@@ -1028,7 +1028,7 @@ export async function runHome() {
         const none = records.legacy(m.id).length ? translateText("new_course_no_record") : translateText("no_record");
         return `<button class="gm-btn hr-mchip${m.id === olMap ? ' sel' : ''}" data-act="olMap" data-map="${m.id}" data-nav>
           <canvas width="160" height="90" data-map="${m.id}"></canvas>
-          <span class="tx"><b>${esc(m.title)}</b><small>${best ? `🏆 ${fmtTime(best.race)}` : none}</small></span></button>`;
+          <span class="tx"><b>${esc(m.title)}</b><small>${best ? `${designIcon('trophy','🏆',13)} ${fmtTime(best.race)}` : none}</small></span></button>`;
       })
       .join('');
     const box = views.records.querySelector('.scroll');
@@ -1074,7 +1074,7 @@ export async function runHome() {
     const theo = secBest.every((s) => Number.isFinite(s.t)) ? secBest.reduce((a, s) => a + s.t, 0) : null;
     const pic = (id, big) => {
       const u = thumbUrl(id);
-      return u ? `<img src="${u}" alt=""${big ? ' class="big"' : ''}>` : `<span class="ph${big ? ' big' : ''}" data-car="${id}">🏎️</span>`;
+      return u ? `<img src="${u}" alt=""${big ? ' class="big"' : ''}>` : `<span class="ph${big ? ' big' : ''}" data-car="${id}">${designIcon('car','🏎️',20)}</span>`;
     };
     const kmTxt = info.km ? `${info.km >= 10 ? info.km.toFixed(0) : info.km.toFixed(1)} km` : '';
     const head = `<h3 class="h-subt">${translateText("my_record_2")} <small>${translateText("this_browser", { v0: esc(m.title) })}</small></h3>`;
@@ -1203,11 +1203,11 @@ export async function runHome() {
           const c = carOf(r.car);
           const pic = c && c.id === r.car ? thumbUrl(c.id) : null;
           const cls = [i < 3 ? `r${i + 1} podium` : '', mine ? 'me' : ''].join(' ').trim();
-          const rank = i < 3 ? `<span class="ol-medal">${i === 0 ? '<i class="crown">👑</i>' : ''}<b>${i + 1}</b></span>` : `<span class="ol-num">${i + 1}</span>`;
+          const rank = i < 3 ? `<span class="ol-medal">${i === 0 ? `<i class="crown">${designIcon('crown','👑',15)}</i>` : ''}<b>${i + 1}</b></span>` : `<span class="ol-num">${i + 1}</span>`;
           return `<li class="${cls}" style="--i:${i}">${rank}
-            <span class="ol-who">${pic ? `<img src="${pic}" alt="">` : `<span class="ph" data-car="${esc(r.car)}">🏎️</span>`}<span><b>${esc(r.nickname)}${r.license ? licenseChip(r.license, 18) : mine && academy.top() ? licenseChip(academy.top(), 18) : ''}${mine ? ` <em class="ol-me">${translateText("you")}</em>` : ''}</b><small>${esc((c && c.id === r.car && c.name) || r.car)}${r.stock === false ? ' ' + buildTag(r.build) : ''}</small></span></span>
+            <span class="ol-who">${pic ? `<img src="${pic}" alt="">` : `<span class="ph" data-car="${esc(r.car)}">${designIcon('car','🏎️',20)}</span>`}<span><b>${esc(r.nickname)}${r.license ? licenseChip(r.license, 18) : mine && academy.top() ? licenseChip(academy.top(), 18) : ''}${mine ? ` <em class="ol-me">${translateText("you")}</em>` : ''}</b><small>${esc((c && c.id === r.car && c.name) || r.car)}${r.stock === false ? ' ' + buildTag(r.build) : ''}</small></span></span>
             <span class="ol-time"><strong>${fmtTime(r.total)}</strong>${r.assist ? ASSIST_TAG : ''}<small>${i === 0 ? (r.best_lap && lapsN > 1 ? translateText("best_lap_2", { v0: fmtTime(r.best_lap) }) : translateText("1st")) : `+${(r.total - first).toFixed(3)}`}</small></span>
-            <span class="ol-acts">${r.ghostOk === false ? `<span class="ol-noghost" title="${translateText("this_person_s_server_ghost_is")}">👻✕</span>` : `<button class="gm-btn small ol-ghost" data-act="olGhost" data-coach="records.ghost" data-pid="${esc(r.player_id)}" data-car="${esc(r.car)}" data-nick="${esc(r.nickname)}" data-nav aria-label="${translateText("running_like_ghost", { v3: esc(r.nickname) })}" title="${translateText("time_attack_with_a_car_like")}">👻<span> ${translateText("race_ghost")}</span></button>`}${r.stock === false ? `<button class="gm-btn small ol-copy" data-act="olCopyBuild" data-car="${esc(r.car)}" data-build="${esc(r.build)}" data-nick="${esc(r.nickname)}" data-nav aria-label="${translateText("follow_the_assembly_of", { v3: esc(r.nickname) })}" title="${translateText("putting_this_assembly_into_my_only", { v4: esc((c && c.id === r.car && c.name) || r.car) })}">🔧<span> ${translateText("try_it")}</span></button>` : ''}</span></li>`;
+            <span class="ol-acts">${r.ghostOk === false ? `<span class="ol-noghost" title="${translateText("this_person_s_server_ghost_is")}">${designIcon('ghost','👻',15)}✕</span>` : `<button class="gm-btn small ol-ghost" data-act="olGhost" data-coach="records.ghost" data-pid="${esc(r.player_id)}" data-car="${esc(r.car)}" data-nick="${esc(r.nickname)}" data-nav aria-label="${translateText("running_like_ghost", { v3: esc(r.nickname) })}" title="${translateText("time_attack_with_a_car_like")}">${designIcon('ghost','👻',15)}<span> ${translateText("race_ghost")}</span></button>`}${r.stock === false ? `<button class="gm-btn small ol-copy" data-act="olCopyBuild" data-car="${esc(r.car)}" data-build="${esc(r.build)}" data-nick="${esc(r.nickname)}" data-nav aria-label="${translateText("follow_the_assembly_of", { v3: esc(r.nickname) })}" title="${translateText("putting_this_assembly_into_my_only", { v4: esc((c && c.id === r.car && c.name) || r.car) })}">${designIcon('wrench','🔧',15)}<span> ${translateText("try_it")}</span></button>` : ''}</span></li>`;
         })
         .join('')}</ol>`;
     } catch (err) {
@@ -1487,7 +1487,7 @@ ${translateText("press_to_change_the_name")}`;
     const coachFeat = firstCoach && feats.find((f) => f.coach === firstCoach);
     const el = document.createElement('div');
     el.className = 'gx-news' + (feats.length ? ' fg-news' : '');
-    el.innerHTML = `<div class="gx-newsbox" role="dialog" aria-modal="true"><div class="gx-burst">🎉</div><h3>${featOnly ? translateText("a_new_feature_is_open") : giftOnly ? translateText("i_got_a_new_part") : translateText("achieved_lv", { v0: n.to })}</h3>
+    el.innerHTML = `<div class="gx-newsbox" role="dialog" aria-modal="true"><div class="gx-burst">${designIcon('award','🎉',30)}</div><h3>${featOnly ? translateText("a_new_feature_is_open") : giftOnly ? translateText("i_got_a_new_part") : translateText("achieved_lv", { v0: n.to })}</h3>
       ${feats.length ? `${featOnly ? '' : `<p class="fg-sub">${translateText("a_new_feature_has_been_opened")}</p>`}<ul class="fg-feats">${feats.map((f) => `<li><i>${esc(f.icon)}</i><span>${esc(f.name)}<small>${esc(f.desc)}</small></span></li>`).join('')}</ul>` : ''}
       ${items.length ? `<p>${translateText("newly_opened")}</p><ul>${items.join('')}</ul>` : featOnly ? '' : `<p>${translateText("if_you_keep_running_the_new")}</p>`}
       ${feats.some(f => f.id === 'upgrade') && !parts.ownedParts().length ? `<p>${translateText("buy_a_part_first")}</p>` : ''}
@@ -1588,7 +1588,7 @@ ${translateText("press_to_change_the_name")}`;
     if (!n) { gate.markSeenAll(false); return false; }
     const el = document.createElement('div');
     el.className = 'gx-news fg-news';
-    el.innerHTML = `<div class="gx-newsbox" role="dialog" aria-modal="true"><div class="gx-burst">🎓</div><h3>${translateText("new_guides_available", { v0: n })}</h3>
+    el.innerHTML = `<div class="gx-newsbox" role="dialog" aria-modal="true"><div class="gx-burst">${designIcon('academy','🎓',30)}</div><h3>${translateText("new_guides_available", { v0: n })}</h3>
       <p>${translateText("tell_us_about_functions_such_as")}</p>
       <div class="gx-newsbtns"><button class="gm-btn primary" data-fg="see">${translateText("look")}</button><button class="gm-btn" data-fg="skip">${translateText("skip_all")}</button></div></div>`;
     const done = (see) => {
@@ -2031,7 +2031,7 @@ ${translateText("press_to_change_the_name")}`;
   let toastT = 0;
   function toast(text) {
     const t = $('#hToast');
-    t.textContent = text;
+    iconMessage(t, text);
     t.classList.add('on');
     clearTimeout(toastT);
     toastT = setTimeout(() => t.classList.remove('on'), 2600);

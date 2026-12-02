@@ -1,3 +1,4 @@
+import { designIcon } from './ui/icons.js';
 import { t } from './i18n.js';
 // 터치 조작 (휴대폰·태블릿). input.js가 read()에 섞음 → main.js는 몰라도 됨
 //   - 왼쪽: 조향 (끌기 패드 = 처음 닿은 곳에서 옆으로 끈 만큼 아날로그 / 버튼 = ◀ ▶)
@@ -91,13 +92,13 @@ function blocked() {
 
 export function touchButtons() {
   return `
-    <div class="tc-steerbtns"><button type="button" class="tc-btn tc-left" data-touch-key="left" data-hold="left" aria-label="${t("steering_to_the_left")}">◀</button><button type="button" class="tc-btn tc-right" data-touch-key="right" data-hold="right" aria-label="${t("steering_to_the_right")}">▶</button></div>
-    <button type="button" class="tc-btn tc-gas" data-touch-key="throttle" data-hold="throttle" aria-label="${t("acceleration")}"><b>▲</b><small>${t("acceleration")}</small></button>
-    <button type="button" class="tc-btn tc-brake" data-touch-key="brake" data-hold="brake" aria-label="${t("brake")}"><b>▼</b><small class="lb">${t("brake")}</small></button>
-    <button type="button" class="tc-btn tc-climb" data-touch-key="climb" data-hold="climb" aria-label="${t("rising")}"><b>⬆</b><small>${t("rising")}</small></button>
-    <button type="button" class="tc-btn tc-dive" data-touch-key="dive" data-hold="dive" aria-label="${t("descent_2")}"><b>⬇</b><small>${t("descent_2")}</small></button>
-    <div class="tc-small"><button type="button" class="tc-btn tc-mini" data-touch-key="respawn" data-tap="respawn" aria-label="${t("return_to_the_road")}">↺<small>${t("comeback")}</small></button><button type="button" class="tc-btn tc-mini tc-cam" data-touch-key="camView" data-tap="camView" aria-label="${t("change_the_point_of_view")}">👁<small>${t("point_of_view")}</small></button></div>
-    <button type="button" class="tc-btn tc-mini tc-menu" data-touch-key="menu" data-tap="menu" aria-label="${t("menu_2")}">☰<small>${t("menu_2")}</small></button>`;
+    <div class="tc-steerbtns"><button type="button" class="tc-btn tc-left" data-touch-key="left" data-hold="left" aria-label="${t("steering_to_the_left")}">${designIcon('arrowLeft', '◀', 19)}</button><button type="button" class="tc-btn tc-right" data-touch-key="right" data-hold="right" aria-label="${t("steering_to_the_right")}">${designIcon('arrowRight', '▶', 19)}</button></div>
+    <button type="button" class="tc-btn tc-gas" data-touch-key="throttle" data-hold="throttle" aria-label="${t("acceleration")}"><b>${designIcon('arrowUp', '▲', 20)}</b><small>${t("acceleration")}</small></button>
+    <button type="button" class="tc-btn tc-brake" data-touch-key="brake" data-hold="brake" aria-label="${t("brake")}"><b>${designIcon('brake', '▼', 20)}</b><small class="lb">${t("brake")}</small></button>
+    <button type="button" class="tc-btn tc-climb" data-touch-key="climb" data-hold="climb" aria-label="${t("rising")}"><b>${designIcon('arrowUp', '⬆', 20)}</b><small>${t("rising")}</small></button>
+    <button type="button" class="tc-btn tc-dive" data-touch-key="dive" data-hold="dive" aria-label="${t("descent_2")}"><b>${designIcon('arrowDown', '⬇', 20)}</b><small>${t("descent_2")}</small></button>
+    <div class="tc-small"><button type="button" class="tc-btn tc-mini" data-touch-key="respawn" data-tap="respawn" aria-label="${t("return_to_the_road")}">${designIcon('restart', '↺', 16)}<small>${t("comeback")}</small></button><button type="button" class="tc-btn tc-mini tc-cam" data-touch-key="camView" data-tap="camView" aria-label="${t("change_the_point_of_view")}">${designIcon('eye', '👁', 16)}<small>${t("point_of_view")}</small></button></div>
+    <button type="button" class="tc-btn tc-mini tc-menu" data-touch-key="menu" data-tap="menu" aria-label="${t("menu_2")}">${designIcon('menu', '☰', 16)}<small>${t("menu_2")}</small></button>`;
 }
 
 const layoutKey = 'gimmick.touchLayout';

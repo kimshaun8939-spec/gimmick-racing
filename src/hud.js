@@ -1,5 +1,5 @@
 import { t as translateText, displayCarName, displayMessage, getLanguage, formatGridSubtitle, formatTime } from './i18n.js';
-import { designB, designIcon, icon, iconLabel } from './ui/icons.js';
+import { designB, designIcon, icon, iconLabel, iconMessage } from './ui/icons.js';
 import { keybinds } from './keybinds.js';
 import { playUiSfx } from './uiSfx.js';
 import { touchWanted } from './touch.js';
@@ -556,7 +556,7 @@ export function createHud(track, mobile = false) {
       bigTimer = seconds;
     },
     toast(text) {
-      el.toast.textContent = text;
+      iconMessage(el.toast, text);
       el.toast.style.opacity = 1;
       toastTimer = 1.8;
     },
@@ -620,7 +620,11 @@ export function createHud(track, mobile = false) {
       // 최고 기록 = 완주 시간 (여러 바퀴면 모든 바퀴 합)으로 판단 (사용자 요청 2026-11-10)
       const diff = info.prevRace ? total - info.prevRace : 0;
       const diffTxt = translateText("s_2", { v0: diff >= 0 ? '+' : '−', v1: Math.abs(diff).toFixed(3) });
-      if (canCompare && info.newRace) badges.push(`<span class="badge record-chip">${translateText("new_best_record")}</span>`);
+      if (canCompare && info.newRace) {
+        const label = translateText("new_best_record");
+        const text = designB ? `${designIcon('trophy', '', 14)} ${iconLabel(label)}` : label;
+        badges.push(`<span class="badge record-chip">${text}</span>`);
+      }
       // 부품 조립 (부품 조립 1차 ⑤): 같은 맵 기록이면 조립과 상관없이 비교, 비교 기록의 조립이 이번과 다르면 그 조립(또는 '순정')을 같이 적음
       const bld = info.build && !info.build.stock ? info.build : null;
       const prevB = info.prevBuild && info.build && info.prevBuild.sig !== info.build.sig ? ` · ${info.prevBuild.stock ? translateText("stock") : '🔧 ' + esc(info.prevBuild.label || info.prevBuild.short)}` : '';
@@ -662,7 +666,7 @@ export function createHud(track, mobile = false) {
       try { rw = info.meta ? prepareRewards(info.meta, { carId: route.get('car') || 'f1', room: route.has('room') }) : null; } catch (err) { console.warn(translateText("reward_band"), err); }
       el.results.innerHTML = `<div class="res res-dashboard${standHtml || ch ? ' wide has-rivals' : ''}${ch && ch.final ? ' final' : ''}${info.newRace ? ' new-record' : info.newLap ? ' new-lap' : ''}">
         <div class="res-head">
-        <div class="res-identity"><div class="res-title"><span class="flag">${info.position === 1 || (ch && ch.final) ? designIcon('trophy', '🏆', 30) : designIcon('flag', '🏁', 30)}</span><h2>${title}</h2></div><div class="who">${esc(info.map || '')}${info.car ? ' · ' + esc(displayCarName(info.car)) : ''} · ${modeName}${bld ? ` <span class="res-build" title="${translateText("parts_assembly_2", { v0: esc(bld.summary).replace(/"/g, '&quot;') })}" style="display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;margin-left:4px;padding:0 8px;border-radius:999px;font-size:.86em;line-height:1.6;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16)">🔧 ${esc(bld.label || bld.short)}</span>` : ''}${academy.top() ? licenseChip(academy.top(), 20) : ''}</div></div>
+        <div class="res-identity"><div class="res-title"><span class="flag">${info.position === 1 || (ch && ch.final) ? designIcon('trophy', '🏆', 30) : designIcon('flag', '🏁', 30)}</span><h2>${title}</h2></div><div class="who">${esc(info.map || '')}${info.car ? ' · ' + esc(displayCarName(info.car)) : ''} · ${modeName}${bld ? ` <span class="res-build" title="${translateText("parts_assembly_2", { v0: esc(bld.summary).replace(/"/g, '&quot;') })}" style="display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;margin-left:4px;padding:0 8px;border-radius:999px;font-size:.86em;line-height:1.6;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16)">${designIcon('wrench', '🔧', 14)} ${esc(bld.label || bld.short)}</span>` : ''}${academy.top() ? licenseChip(academy.top(), 20) : ''}</div></div>
         <div class="res-clock"><small>${translateText("finish_time")}</small><div class="total">${fmtTime(total)}</div></div>
         <div class="badges">${badges.join('')}</div>
         <div class="online" data-online>${route.get('mode') === 'item' ? translateText("power_up_race_records_do_not") : ''}</div>

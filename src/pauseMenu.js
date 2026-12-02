@@ -1,3 +1,4 @@
+import { designIcon } from './ui/icons.js';
 import { t, displayCarName } from './i18n.js';
 // ESC 메뉴 (일시정지): 계속하기 / 다시 시작 / 설정 / 조작법 / 차 바꾸기 / 맵 바꾸기 / 홈으로
 //   열려 있는 동안 게임은 멈춤 (main.js가 isOpen을 보고 물리·시간·출발 신호를 멈추고 소리를 줄임)
@@ -26,17 +27,17 @@ export function createPauseMenu(o) {
         <div class="h-panel pm-info"></div>
         <div class="pm-welcome"></div>
         <div class="pm-list">
-          <button class="gm-btn primary" data-act="resume" data-nav><span class="pm-icon" aria-hidden="true">▶</span><span class="pm-label">${t("resume")}<small>${t("back_to_the_race")}</small></span><kbd>Esc</kbd></button>
-          <button class="gm-btn" data-act="restart" data-nav><span class="pm-icon" aria-hidden="true">↻</span><span class="pm-label">${t("restart")}<small>${t("new_from_the_starting_line")}</small></span></button>
-          <button class="gm-btn" data-act="photo" data-nav hidden><span class="pm-icon" aria-hidden="true">◉</span><span class="pm-label">${t("photo_mode")}<small>${t("a_picture_of_the_stopped_scene")}</small></span></button>
+          <button class="gm-btn primary" data-act="resume" data-nav><span class="pm-icon" aria-hidden="true">${designIcon('play', '▶', 18)}</span><span class="pm-label">${t("resume")}<small>${t("back_to_the_race")}</small></span><kbd>Esc</kbd></button>
+          <button class="gm-btn" data-act="restart" data-nav><span class="pm-icon" aria-hidden="true">${designIcon('restart', '↻', 18)}</span><span class="pm-label">${t("restart")}<small>${t("new_from_the_starting_line")}</small></span></button>
+          <button class="gm-btn" data-act="photo" data-nav hidden><span class="pm-icon" aria-hidden="true">${designIcon('camera', '◉', 18)}</span><span class="pm-label">${t("photo_mode")}<small>${t("a_picture_of_the_stopped_scene")}</small></span></button>
           
-          <button class="gm-btn" data-act="settings" data-nav><span class="pm-icon" aria-hidden="true">⚙</span><span class="pm-label">${t("settings")}<small>${t("sound_screen_driving_help")}</small></span></button>
-          <button class="gm-btn" data-act="keys" data-nav><span class="pm-icon" aria-hidden="true">⌨</span><span class="pm-label"><span>${t("changing_the_control_key")}</span><small>${t("keyboard_gamepad")}</small></span></button>
-          <button class="gm-btn" data-act="controls" data-nav><span class="pm-icon" aria-hidden="true">?</span><span class="pm-label">${t("controls")}<small>${t("learn_to_drive_and_transform")}</small></span></button>
+          <button class="gm-btn" data-act="settings" data-nav><span class="pm-icon" aria-hidden="true">${designIcon('settings', '⚙', 18)}</span><span class="pm-label">${t("settings")}<small>${t("sound_screen_driving_help")}</small></span></button>
+          <button class="gm-btn" data-act="keys" data-nav><span class="pm-icon" aria-hidden="true">${designIcon('keyboard', '⌨', 18)}</span><span class="pm-label"><span>${t("changing_the_control_key")}</span><small>${t("keyboard_gamepad")}</small></span></button>
+          <button class="gm-btn" data-act="controls" data-nav><span class="pm-icon" aria-hidden="true">${designIcon('help', '?', 18)}</span><span class="pm-label">${t("controls")}<small>${t("learn_to_drive_and_transform")}</small></span></button>
           
-          <button class="gm-btn" data-act="car" data-nav><span class="pm-icon" aria-hidden="true">🏎</span><span class="pm-label">${t("change_the_car")}<small>${t("depart_by_another_car")}</small></span></button>
-          <button class="gm-btn" data-act="map" data-nav><span class="pm-icon" aria-hidden="true">◈</span><span class="pm-label">${t("change_the_map")}<small>${t("choose_a_new_course")}</small></span></button>
-          <button class="gm-btn danger" data-act="home" data-nav><span class="pm-icon" aria-hidden="true">⌂</span><span class="pm-label">${t("home_4")}<small>${t("getting_out_of_the_race")}</small></span></button>
+          <button class="gm-btn" data-act="car" data-nav><span class="pm-icon" aria-hidden="true">${designIcon('car', '🏎', 18)}</span><span class="pm-label">${t("change_the_car")}<small>${t("depart_by_another_car")}</small></span></button>
+          <button class="gm-btn" data-act="map" data-nav><span class="pm-icon" aria-hidden="true">${designIcon('map', '◈', 18)}</span><span class="pm-label">${t("change_the_map")}<small>${t("choose_a_new_course")}</small></span></button>
+          <button class="gm-btn danger" data-act="home" data-nav><span class="pm-icon" aria-hidden="true">${designIcon('home', '⌂', 18)}</span><span class="pm-label">${t("home_4")}<small>${t("getting_out_of_the_race")}</small></span></button>
         </div>
       </div>
       <div class="h-panel pm-page">
@@ -58,7 +59,7 @@ export function createPauseMenu(o) {
   function renderKeysShortcut() {
     const mobile = touchMode();
     const shortcut = root.querySelector('[data-act="keys"]');
-    shortcut.querySelector('.pm-icon').textContent = mobile ? '✥' : '⌨';
+    shortcut.querySelector('.pm-icon').innerHTML = mobile ? designIcon('touch', '✥', 18) : designIcon('keyboard', '⌨', 18);
     shortcut.querySelector('.pm-label > span').textContent = t(mobile ? 'touch_edit_title' : 'changing_the_control_key');
     shortcut.querySelector('small').textContent = t(mobile ? 'touch' : 'keyboard_gamepad');
   }

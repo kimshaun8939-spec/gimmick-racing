@@ -1,4 +1,5 @@
 import { t as translateText } from './i18n.js';
+import { designIcon } from './ui/icons.js';
 import { createTyres } from './tyres.js';
 import { createPitLane } from './pitLane.js';
 import { createPitStops } from './pitStop.js';
@@ -44,7 +45,7 @@ export function createRaceWeekend({rules, track, scenery, scene, car, model, che
   const dialog = document.createElement('section');
   dialog.className = 'rw-dialog';
   dialog.hidden = true;
-  dialog.innerHTML = `<div class="rw-score"><h2>${translateText("preliminary_results")}</h2><p></p><ol></ol><button type="button" class="gm-btn primary">${translateText("go_to_the_grid")}</button></div>`;
+  dialog.innerHTML = `<div class="rw-score"><h2>${designIcon('clock','',19)}${translateText("preliminary_results")}</h2><p></p><ol></ol><button type="button" class="gm-btn primary">${translateText("go_to_the_grid")}</button></div>`;
   document.body.append(dialog);
   const heading = dialog.querySelector('p');
   const list = dialog.querySelector('ol');

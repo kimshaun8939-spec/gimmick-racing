@@ -1,3 +1,4 @@
+import { designIcon } from './ui/icons.js';
 import { t } from './i18n.js';
 // 차고 비교: 실제 설정에서 계산한 공통 100점 지표. 물리/해금/외형 데이터는 변경하지 않음.
 import { statScore } from './carRoster.js';
@@ -23,8 +24,8 @@ export function createCarCompare({ host, cars, classOf, isOpen, onPick, onVisibi
  const carOf = id => cars.find(c=>c.id===id);
  const save = () => { try { localStorage.setItem(KEY,JSON.stringify(ids)); } catch {} };
  const btn = (action,text,extra='') => '<button type="button" class="gm-btn" data-nav data-cp="'+action+'" '+extra+'>'+text+'</button>';
- function photo(c) { const url=thumbUrl(c.id); return '<span class="cp-photo" data-photo="'+c.id+'">'+(url?'<img src="'+url+'" alt="'+esc(c.name)+'" draggable="false">':'<span class="cp-placeholder">🏎</span>')+'</span>'; }
- function badge(c) { const k=classOf(c.class); return '<span class="cp-class" style="--cc:'+esc(k?.color||'#b4c4df')+'">'+esc(k?.name?.replace(/^[ABC]\s*/, '')||t("vehicle"))+'</span>'+(isOpen(c.id)?'':'<span class="cp-lock">🔒 Lv.'+c.unlockLevel+'</span>'); }
+ function photo(c) { const url=thumbUrl(c.id); return '<span class="cp-photo" data-photo="'+c.id+'">'+(url?'<img src="'+url+'" alt="'+esc(c.name)+'" draggable="false">':'<span class="cp-placeholder">'+designIcon('car','🏎',28)+'</span>')+'</span>'; }
+ function badge(c) { const k=classOf(c.class); return '<span class="cp-class" style="--cc:'+esc(k?.color||'#b4c4df')+'">'+esc(k?.name?.replace(/^[ABC]\s*/, '')||t("vehicle"))+'</span>'+(isOpen(c.id)?'':'<span class="cp-lock">'+designIcon('lock','🔒',13)+' Lv.'+c.unlockLevel+'</span>'); }
  function updateThumb(id,url) { if(!overlay)return; for(const box of overlay.querySelectorAll('[data-photo="'+id+'"]')) { box.innerHTML='<img src="'+url+'" alt="'+esc(carOf(id)?.name)+'" draggable="false">'; } }
  function photos(list) { job?.cancel(); job=loadCarThumbs(list,{first:ids[0],channel:'compare',onThumb:updateThumb}); job.done.catch(()=>{}); }
  function focus(sel) { panel.querySelector(sel)?.focus({preventScroll:true}); }

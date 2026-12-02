@@ -1,3 +1,4 @@
+import { designB, designIcon } from './ui/icons.js';
 import { t, formatNumber } from './i18n.js';
 import { medalIcon, MEDAL_NAMES, medalTime } from './medals.js';
 // 결과 화면 '보상 띠' + '레벨 업 카드' (rewards1, 2026-11-15, 점검 .debug/agents/rewards-review.md 제안 A·C)
@@ -54,16 +55,16 @@ function paintArt(it) {
   return `<svg class="rw-svg" viewBox="0 0 120 60" aria-hidden="true"><ellipse cx="60" cy="50" rx="46" ry="5" fill="#000" opacity=".35"/><path d="M12 42c0-7 6-11 14-12l14-10h34l16 10c10 1 18 5 18 12v4H12z" fill="${esc(body)}" stroke="#ffffff55" stroke-width="1.2"/><path d="M44 22h28l10 8H38z" fill="#0d1a2c" opacity=".75"/><path d="M14 38h92" stroke="${esc(acc)}" stroke-width="3"/><circle cx="32" cy="46" r="7" fill="#15181e" stroke="#ccd" stroke-width="2"/><circle cx="90" cy="46" r="7" fill="#15181e" stroke="#ccd" stroke-width="2"/></svg>`;
 }
 function tierArt(it) {
-  return `<span class="rw-tierart" style="--tc:${esc(it.color || '#ffd24a')}">${esc(it.icon || '🏅')}</span>`;
+  return `<span class="rw-tierart" style="--tc:${esc(it.color || '#ffd24a')}">${designIcon('award', esc(it.icon || '🏅'), 28)}</span>`;
 }
 /** 그림 칸 HTML. 차·코스튬은 사진 자리(data-rw-thumb)만 두고 mountRewards가 carThumbs로 채움 */
 function artHtml(it) {
-  if (!it) return '<span class="rw-emoji">🏁</span>';
+  if (!it) return `<span class="rw-emoji">${designIcon('flag', '🏁', 26)}</span>`;
   if (it.kind === 'part') return partArt(it);
   if (it.kind === 'paint') return paintArt(it);
   if (it.kind === 'tier') return tierArt(it);
   const thumb = it.kind === 'car' ? it.id : `${it.carId}@${it.id}`;
-  return `<span class="rw-thumb" data-rw-thumb="${esc(thumb)}" data-rw-car="${esc(it.carId || it.id)}" data-rw-costume="${esc(it.kind === 'costume' ? it.id : '')}"><span class="rw-emoji">${it.kind === 'car' ? '🚗' : '✦'}</span></span>`;
+  return `<span class="rw-thumb" data-rw-thumb="${esc(thumb)}" data-rw-car="${esc(it.carId || it.id)}" data-rw-costume="${esc(it.kind === 'costume' ? it.id : '')}"><span class="rw-emoji">${it.kind === 'car' ? designIcon('car', '🚗', 26) : designIcon('custom', '✦', 26)}</span></span>`;
 }
 const KIND_LABEL = { car: t("new_car"), part: t("part"), paint: t("color_2"), costume: t("livery"), tier: t("tier") };
 /** 가격 글: 아이콘 + 숫자 (재화 3종, upgradeD2) */
@@ -125,7 +126,7 @@ export function rewardBandHtml(m) {
   const bp = m.max ? 100 : m.levelUp ? 0 : pct(b.pct), ap = m.max ? 100 : pct(a.pct); // 최고 레벨이면 막대가 꽉 찬 채로
   const left = m.max ? t("top_level") : `${t("xp_to_the_next_level", { v0: n(a.have), v1: n(a.need) })} <b>${n(a.need - a.have)} XP</b>${m.toNext && m.toNext.races ? ` <em>${t("approximately_version", { v0: m.toNext.races })}</em>` : ''}`;
   const xp = `<div class="rw-xp">
-    <div class="rw-lvrow"><span class="rw-tierico" style="--tc:${esc(a.color)}" data-rw-ico>${esc(a.icon)}</span><b class="rw-lv">Lv.<span data-rw-lv>${a.level}</span></b><small class="rw-tier" data-rw-tier style="color:${esc(a.color)}">${esc(a.title)}</small>${m.levelUp ? `<em class="rw-stamp on">${t("level_up_2")}</em>` : ''}
+    <div class="rw-lvrow"><span class="rw-tierico" style="--tc:${esc(a.color)}" data-rw-ico>${designIcon('award', esc(a.icon), 17)}</span><b class="rw-lv">Lv.<span data-rw-lv>${a.level}</span></b><small class="rw-tier" data-rw-tier style="color:${esc(a.color)}">${esc(a.title)}</small>${m.levelUp ? `<em class="rw-stamp on">${t("level_up_2")}</em>` : ''}
       <strong class="rw-gain">+<span data-rw-count="${m.gained}">${n(m.gained)}</span> XP</strong></div>
     <div class="rw-bar" role="progressbar" aria-label="${t("next_level_experience")}" aria-valuemin="0" aria-valuemax="${a.need}" aria-valuenow="${Math.min(a.have, a.need)}">
       <i class="rw-old" style="width:${bp}%"></i><i class="rw-new" style="left:${bp}%;width:${Math.max(0, ap - bp)}%"></i></div>
@@ -146,7 +147,7 @@ export function rewardBandHtml(m) {
       <div class="rw-art rw-k-${main.kind}">${artHtml(main)}</div>
       <div class="rw-ntext"><small>${t("next_reward")} <b>Lv.${m.next.level}</b>${when ? ` · ${when}` : ''}</small><b class="rw-nname">${main.kind === 'costume' && !main.mine ? esc(main.carName) + ' · ' : ''}${esc(main.name)}</b><span>${esc(KIND_LABEL[main.kind])}${main.kind === 'part' ? ' · ' + esc(main.slotName) : ''}${more ? ` ${t("outside")} ` + rest.length + `${t("dog_3")} ` + esc(more) : ''}${esc(mineTxt)}</span></div></div>`;
   } else {
-    next = `<div class="rw-next rw-done"><div class="rw-art"><span class="rw-emoji">🏁</span></div><div class="rw-ntext"><small>${t("next_reward_2")}</small><b class="rw-nname">${t("achieve_all_level_rewards")}</b><span>${t("buy_tea_parts_and_decorating_in")}</span></div></div>`;
+    next = `<div class="rw-next rw-done"><div class="rw-art"><span class="rw-emoji">${designIcon('flag', '🏁', 26)}</span></div><div class="rw-ntext"><small>${t("next_reward_2")}</small><b class="rw-nname">${t("achieve_all_level_rewards")}</b><span>${t("buy_tea_parts_and_decorating_in")}</span></div></div>`;
   }
   return `${m.medal?'<div class="ms-result-medal">'+medalIcon(m.medal.tier)+MEDAL_NAMES[m.medal.tier-1]+t("medal_achieved")+(m.medal.next?` ${t("next_3")} `+MEDAL_NAMES[m.medal.tier]+' '+medalTime(m.medal.next):` ${t("all_medals_were_collected")}`)+'</div>':''}<section class="rw-band${m.levelUp ? ' lvup' : ''}${m.max ? ' max' : ''}" data-rw-band aria-label="${t("rewards_for_this_edition")}">${xp}${coin}${next}</section>`;
 }
@@ -185,7 +186,7 @@ export function levelUpHtml(m) {
   const shown = tiles.slice(0, 4), more = tiles.slice(4);
   const nextTxt = m.next ? t("next_reward_lv", { v0: m.next.level }) : '';
   return `<section class="rw-levelup" aria-label="${t("level_up_3")}">
-    <header><span class="rw-burst" aria-hidden="true">🎉</span><div><b>${t("achieved_lv_2", { v0: m.after.level })}</b><small>${tiles.length ? t("newly_opened") : t("no_new_rewards_at_this_level") + (nextTxt ? ' · ' + nextTxt : '')}</small></div>${CUR_KINDS.some((k) => m.lvBonus[k] > 0) ? `<span class="rw-lvbonus"><small>${t("level_up_bonus")}</small>${rewardChipsHtml(m.lvBonus, { size: 15 })}</span>` : ''}${tier ? `<span class="rw-tierup" style="--tc:${esc(tier.color)}">${t("promotion", { v1: esc(tier.icon), v2: esc(tier.name) })}</span>` : ''}</header>
+    <header><span class="rw-burst" aria-hidden="true">${designIcon('award','🎉',24)}</span><div><b>${t("achieved_lv_2", { v0: m.after.level })}</b><small>${tiles.length ? t("newly_opened") : t("no_new_rewards_at_this_level") + (nextTxt ? ' · ' + nextTxt : '')}</small></div>${CUR_KINDS.some((k) => m.lvBonus[k] > 0) ? `<span class="rw-lvbonus"><small>${t("level_up_bonus")}</small>${rewardChipsHtml(m.lvBonus, { size: 15 })}</span>` : ''}${tier ? `<span class="rw-tierup" style="--tc:${esc(tier.color)}">${t("promotion", { v1: esc(tier.icon), v2: esc(tier.name) })}</span>` : ''}</header>
     ${shown.length ? `<div class="rw-tiles" style="--n:${shown.length}">${shown.map((x) => tile(x, m)).join('')}</div>` : ''}
     ${more.length ? `<details class="rw-more"><summary>${t("more_2", { v0: more.length })}</summary><div class="rw-tiles small" style="--n:4">${more.map((x) => tile(x, m)).join('')}</div></details>` : ''}
     ${gifts}</section>`;
@@ -195,7 +196,7 @@ export function levelUpHtml(m) {
 export function rewardDetailsHtml(r) {
   if (!r) return '';
   const achieved = (r.achievements || []).map((id) => ACHIEVEMENTS.find((a) => a.id === id)).filter(Boolean).sort((a, b) => b.tier - a.tier);
-  const row = (a) => '<span class="rw-arow">' + ['', '🥉', '🥈', '🥇'][a.tier] + ' <span class="rw-an">' + esc(a.name) + '</span> <b class="mt-cur-row">' + rewardChipsHtml(a.reward || { pit: a.coins }, { size: 13 }) + ' +' + a.xp + ' XP</b></span>';
+  const row = (a) => '<span class="rw-arow">' + designIcon('award',['', '🥉', '🥈', '🥇'][a.tier],17) + ' <span class="rw-an">' + esc(a.name) + '</span> <b class="mt-cur-row">' + rewardChipsHtml(a.reward || { pit: a.coins }, { size: 13 }) + ' +' + a.xp + ' XP</b></span>';
   const bar = (v, g, label) => '<div class="mt-bar" role="progressbar" aria-label="' + esc(label) + '" aria-valuemin="0" aria-valuemax="' + g + '" aria-valuenow="' + Math.min(g, Math.floor(v)) + '"><i style="width:' + Math.min(100, (100 * v) / g) + '%"></i></div>';
   const goals = r.goals || [], progress = r.progress || [];
   const top = achieved.length
@@ -206,7 +207,7 @@ export function rewardDetailsHtml(r) {
     (goals.length ? '<p class="mt-result-goals">✓ ' + goals.map((g) => esc(g.name)).join(' · ') + '</p>' : '') +
     (r.title ? '<div class="mt-result-title">✦ ' + esc(r.title) + '</div>' : '') + prog +
     `<details class="res-detail"><summary>${t("compensation_history")} <span class="mt-cur-row">` + rewardChipsHtml(r.gain || { pit: r.coins }, { size: 13 }) + '</span></summary><div class="mt-result-breakdown">' + linesHtml(r) + `<div class="mt-line"><span>XP</span><span>${t("completion_3")}` + n(r.raceXp) + ` ${t("achievements_and_goals_3")}` + n(r.xp) + '</span></div></div></details>' +
-    (isOpen('goals') ? `<a class="mt-result-link" href="?menu=achievements">${t("achievements_and_goals_4")}</a>` : '<span class="mt-result-link">🔒 Lv.' + levelOf('goals') + `${t("open_to")}</span>`) + '</section>';
+    (isOpen('goals') ? `<a class="mt-result-link" href="?menu=achievements">${t("achievements_and_goals_4")}</a>` : '<span class="mt-result-link">'+designIcon('lock','🔒',14)+' Lv.' + levelOf('goals') + `${t("open_to")}</span>`) + '</section>';
 }
 
 // ───────── 움직임·사진·바로 가기 ─────────
@@ -239,7 +240,7 @@ function animate(root, m) {
   }
   // 레벨 업: 이번 판 전 레벨에서 끝까지 찼다가 'Lv.n!' 도장 → 새 레벨 막대가 다시 참
   stamp?.classList.remove('on');
-  lv.textContent = b.level; tier.textContent = b.title; tier.style.color = b.color; ico.textContent = b.icon; ico.style.setProperty('--tc', b.color);
+  lv.textContent = b.level; tier.textContent = b.title; tier.style.color = b.color; if (designB) ico.innerHTML = designIcon('award', '', 17); else ico.textContent = b.icon; ico.style.setProperty('--tc', b.color);
   set(old, null, bp); set(nw, bp, 0);
   void nw.offsetWidth;
   set(nw, bp, 100 - bp, 'width .75s cubic-bezier(.4,.1,.6,1) .25s');
@@ -247,7 +248,7 @@ function animate(root, m) {
     if (!band.isConnected) return;
     band.classList.add('flash');
     stamp?.classList.add('on');
-    lv.textContent = a.level; tier.textContent = a.title; tier.style.color = a.color; ico.textContent = a.icon; ico.style.setProperty('--tc', a.color);
+    lv.textContent = a.level; tier.textContent = a.title; tier.style.color = a.color; if (designB) ico.innerHTML = designIcon('award', '', 17); else ico.textContent = a.icon; ico.style.setProperty('--tc', a.color);
     set(old, null, 0); set(nw, 0, 0);
     void nw.offsetWidth;
     set(nw, 0, ap, 'width .7s cubic-bezier(.2,.8,.2,1) .15s');

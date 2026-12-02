@@ -1,3 +1,4 @@
+import { designB, designIcon, iconLabel } from './ui/icons.js';
 import { t as translateText, canonicalCarName, displayCarName, formatNumber } from './i18n.js';
 // 온라인 멀티플레이 로비 (방 만들기 · 코드로 참가 · 차/맵 고르기 · 준비 · 채팅 · 출발)
 //   openLobby({ map, car, join, room, host, onClose })
@@ -13,6 +14,10 @@ import { loadMaps, loadRoster, sampleOutline, drawTrackThumb, getLast, setLast }
 import { enterView, enterList, shareView, tabDirection } from './viewFx.js';
 
 const MAX_PLAYERS = 8;
+const lobbyLabel = (name, key) => {
+  const label = translateText(key);
+  return designB ? `${designIcon(name, '', 14)} ${iconLabel(label)}` : label;
+};
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const lookColors = (look) => {
   if (typeof look === 'string') return [look, '#ffffff'];
@@ -68,7 +73,7 @@ export async function openLobby(opts = {}) {
   el.innerHTML = `
     <div class="lb-bg"></div>
     <div class="lb-top">
-      <div class="lb-title"><span class="globe">🌐</span><div><b>${translateText("online_multiplayer")}</b><small>${opts.room ? translateText("one_more_plate_in_the_same") : translateText("create_a_room_share_an_invitation")}</small></div></div>
+      <div class="lb-title"><span class="globe">${designIcon('globe', '🌐', 26)}</span><div><b>${translateText("online_multiplayer")}</b><small>${opts.room ? translateText("one_more_plate_in_the_same") : translateText("create_a_room_share_an_invitation")}</small></div></div>
       <button class="gm-btn small" data-act="close">${translateText("close_2")} <kbd>Esc</kbd></button>
     </div>
     <div class="lb-view" data-view="entry"></div>
@@ -101,13 +106,13 @@ export async function openLobby(opts = {}) {
         <div class="lb-field"><span>${translateText("my_car")}</span><div class="lb-cars" id="lbCars"></div></div>
       </section>
       <section class="lb-card lb-big create">
-        <div class="ic">🏁</div>
+        <div class="ic">${designIcon('flag', '🏁', 26)}</div>
         <h3>${translateText("create_room")}</h3>
         <p>${translateText("there_is_a_room_code_send")}</p>
         <button class="gm-btn primary" data-act="create" data-coach="lobby.create">${translateText("create_room")} <kbd>Enter</kbd></button>
       </section>
       <section class="lb-card lb-big join">
-        <div class="ic">🔑</div>
+        <div class="ic">${designIcon('key', '🔑', 26)}</div>
         <h3>${translateText("join_with_code")}</h3>
         <p>${translateText("enter_the_4_digit_room_code")}</p>
         <div class="lb-code-in"><input id="lbCode" maxlength="6" placeholder="K7Q2" autocomplete="off" spellcheck="false"><button class="gm-btn" data-act="join" data-coach="lobby.join">${translateText("join")}</button></div>
@@ -163,7 +168,7 @@ export async function openLobby(opts = {}) {
         if (!unlocked(c.id)) {
           const L = lockInfo(c.id);
           const price = L.price ? `${currencyIcon('pit', 12)} ${formatNumber(L.price)}` : '';
-          return `<button class="lb-car locked" data-lockcar="${esc(c.id)}" aria-disabled="true" title="${esc(L.tip)}" aria-label="${esc(c.name + ' · ' + L.tip)}" style="--cc:${esc((k && k.color) || '#ffcf3f')};opacity:${L.buy ? '.72' : '.5'};cursor:not-allowed"><span class="pic" style="filter:grayscale(1) brightness(.6)">${picHtml(c.id)}${k ? `<i class="cl">${esc(k.id)}</i>` : ''}</span><b>${esc(c.name)}</b><small style="color:${L.buy ? '#ffc98a' : '#ffd27a'};display:inline-flex;align-items:center;gap:3px;white-space:nowrap">🔒 ${L.buy ? price || translateText("locked_3") : L.lv ? 'Lv.' + L.lv + (price ? ' · ' + price : '') : translateText("locked_3")}</small></button>`;
+          return `<button class="lb-car locked" data-lockcar="${esc(c.id)}" aria-disabled="true" title="${esc(L.tip)}" aria-label="${esc(c.name + ' · ' + L.tip)}" style="--cc:${esc((k && k.color) || '#ffcf3f')};opacity:${L.buy ? '.72' : '.5'};cursor:not-allowed"><span class="pic" style="filter:grayscale(1) brightness(.6)">${picHtml(c.id)}${k ? `<i class="cl">${esc(k.id)}</i>` : ''}</span><b>${esc(c.name)}</b><small style="color:${L.buy ? '#ffc98a' : '#ffd27a'};display:inline-flex;align-items:center;gap:3px;white-space:nowrap">${designIcon('lock', '🔒', 13)} ${L.buy ? price || translateText("locked_3") : L.lv ? 'Lv.' + L.lv + (price ? ' · ' + price : '') : translateText("locked_3")}</small></button>`;
         }
         return `<button class="lb-car${c.id === carId ? ' on' : ''}" data-car="${esc(c.id)}" title="${esc(c.desc || c.tag || '')}" style="--cc:${esc((k && k.color) || '#ffcf3f')}"><span class="pic">${picHtml(c.id)}${k ? `<i class="cl">${esc(k.id)}</i>` : ''}<span class="chk">✓</span></span><b>${esc(c.name)}</b><small>${esc(tag)}</small></button>`;
       })
@@ -553,12 +558,12 @@ export async function openLobby(opts = {}) {
         <section class="lb-card lb-codecard">
           <div class="lbl">${translateText("room_code")}</div>
           <div class="code" data-act="copyCode" title="${translateText("press_to_copy")}"></div>
-          <div class="link"><input readonly id="lbLink"><button class="gm-btn small primary" data-act="copyLink">${translateText("copy_the_invitation_link")}</button></div>
-          <div class="share-row"><button class="gm-btn small" data-act="share" id="lbShare">${translateText("share")}</button><small>${translateText("the_friend_who_received_the_link")}</small></div>
+          <div class="link"><input readonly id="lbLink"><button class="gm-btn small primary" data-act="copyLink">${lobbyLabel('link', 'copy_the_invitation_link')}</button></div>
+          <div class="share-row"><button class="gm-btn small" data-act="share" id="lbShare">${lobbyLabel('share', 'share')}</button><small>${translateText("the_friend_who_received_the_link")}</small></div>
         </section>
         <section class="lb-card lb-players"><h3>${translateText("player")} <span id="lbCount"></span></h3><div class="list" id="lbPlayers"></div></section>
         <section class="lb-card lb-maps"><h3 id="lbMapTitle">${translateText("map")}</h3><div class="grid" id="lbMaps"></div><div class="lb-bots" id="lbMode"></div><p class="lb-modehelp" id="lbModeHelp"></p><div class="lb-bots" id="lbBots"></div></section>
-        <section class="lb-card lb-mycar"><h3>${translateText("my_car")} <button class="gm-btn small" data-act="rename">${translateText("change_your_name_3")}</button></h3><div class="lb-cars" id="lbCars2"></div></section>
+        <section class="lb-card lb-mycar"><h3>${translateText("my_car")} <button class="gm-btn small" data-act="rename">${lobbyLabel('user', 'change_your_name_3')}</button></h3><div class="lb-cars" id="lbCars2"></div></section>
         <section class="lb-card lb-chat"><h3>${translateText("chatting")}</h3><div class="log" id="lbChat"></div><form id="lbChatForm"><input id="lbChatIn" maxlength="80" placeholder="${translateText("enter_after_entering_the_message")}" autocomplete="off"><button class="gm-btn small">${translateText("send")}</button></form></section>
         </div><div class="lb-bar"><button class="gm-btn danger" data-act="leave">${translateText("leave_the_room")}</button><span class="status" id="lbStatus"></span><button class="gm-btn primary" id="lbMain"></button></div>
       </div>`;
@@ -598,7 +603,7 @@ export async function openLobby(opts = {}) {
           const pingCls = p.host ? '' : p.ping > 180 ? 'bad' : p.ping > 90 ? 'mid' : 'good';
           return `<div class="lb-pl${me ? ' me' : ''}" style="animation-delay:${i * 0.04}s">
             <span class="sw" style="--a:${esc(a)};--b:${esc(b)}">${picHtml(p.car)}</span>
-            <div class="who"><b>${p.host ? '👑 ' : ''}${esc(p.name)}${me ? ` <em>${translateText("you_2")}</em>` : ''}</b><small>${esc(displayCarName(p.carName || p.car))}</small></div>
+            <div class="who"><b>${p.host ? designIcon('crown', '👑', 14) + ' ' : ''}${esc(p.name)}${me ? ` <em>${translateText("you_2")}</em>` : ''}</b><small>${esc(displayCarName(p.carName || p.car))}</small></div>
             <span class="ping ${pingCls}">${ping}</span>
             <span class="rd ${p.ready ? 'on' : ''}">${p.host ? translateText("the_boss") : p.ready ? translateText("ready") : translateText("coming_soon")}</span>
             ${s.isHost && !p.host ? `<button class="gm-btn small kick" data-act="kick" data-pid="${esc(p.pid)}" title="${translateText("export")}">✕</button>` : ''}

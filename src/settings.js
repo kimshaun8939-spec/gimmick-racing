@@ -1,3 +1,4 @@
+import { designIcon, legacyIcon, designB } from './ui/icons.js';
 import { getLanguage, setLanguage, t } from './i18n.js';
 // 설정: 홈 화면과 ESC 메뉴가 같이 쓰는 설정 저장소 + 설정 화면(패널) 만들기
 //   - 브라우저(localStorage 'gimmick.settings')에 저장되고, 바꾸면 바로 게임에 적용됨 (onChange로 알림)
@@ -316,7 +317,7 @@ function createCoachSettings(root, opts) {
     list.innerHTML = gate.COACHES.map((c) => {
       const open = gate.isOpen(c.feature), wait = gate.WAITING_COACHES.has(c.id);
       const s = st[c.id] === 'done' ? t("this_guide") : st[c.id] === 'skipped' ? t("skip") : t("haven_t_seen_it_yet");
-      return `<div class="fg-item" role="listitem"><span>${c.icon} ${c.name}<small>Lv.${c.level} · ${open ? (wait ? t("preparing_the_screen") : s) : t("still_locked")}</small></span><button class="gm-btn small" data-nav data-coach-replay="${c.id}" ${open && !wait ? '' : 'disabled'}>${open ? (wait ? t("coming_soon") : t("replay_2")) : `🔒 Lv.${c.level}`}</button></div>`;
+      return `<div class="fg-item" role="listitem"><span>${legacyIcon(c.icon, 'help', 15)} ${c.name}<small>Lv.${c.level} · ${open ? (wait ? t("preparing_the_screen") : s) : t("still_locked")}</small></span><button class="gm-btn small" data-nav data-coach-replay="${c.id}" ${open && !wait ? '' : 'disabled'}>${open ? (wait ? t("coming_soon") : t("replay_2")) : `🔒 Lv.${c.level}`}</button></div>`;
     }).join('');
     note.textContent = gate.gateActive() ? t("now_lv_when_the_level_goes", { v0: gate.gateLevel() }) : t("all_functions_are_open_now_test");
   }
@@ -370,9 +371,9 @@ export function createSettingsPanel(opts = {}) {
   const wrap = document.createElement('div');
   wrap.className = 'gm-setwrap';
   wrap.innerHTML = `<div class="gm-set-tabs" role="tablist">
-      <button class="gm-tab on" data-tab="general" data-nav role="tab">${t("general")}</button>
-      <button class="gm-tab" data-tab="keys" data-nav role="tab"><span class="gm-keys-label">${t("key_bindings")}</span><span class="badge" hidden>!</span></button>
-      <button class="gm-tab" data-tab="pad" data-nav role="tab">${t("gamepad")}<span class="dot" hidden></span></button>
+      <button class="gm-tab on" data-tab="general" data-nav role="tab">${designIcon('settings', '', 15)}${t("general")}</button>
+      <button class="gm-tab" data-tab="keys" data-nav role="tab"><span class="gm-keys-label">${designIcon('keyboard', '', 15)}${t("key_bindings")}</span><span class="badge" hidden>!</span></button>
+      <button class="gm-tab" data-tab="pad" data-nav role="tab">${designIcon('pad', '', 15)}${t("gamepad")}<span class="dot" hidden></span></button>
     </div>`;
   const root = document.createElement('div');
   root.className = 'gm-settings';
@@ -431,7 +432,7 @@ export function createSettingsPanel(opts = {}) {
   const touchPanel = document.createElement('div');
   touchPanel.className = 'te-entry';
   touchPanel.hidden = true;
-  touchPanel.innerHTML = `<p>${t('touch_edit_entry')}</p><button type="button" class="gm-btn" data-nav data-touch-edit>${t('touch_edit_title')}</button>`;
+  touchPanel.innerHTML = `<p>${t('touch_edit_entry')}</p><button type="button" class="gm-btn" data-nav data-touch-edit>${designIcon('touch', '', 15)}${t('touch_edit_title')}</button>`;
   touchPanel.querySelector('button').addEventListener('click', openTouchEditor);
   wrap.appendChild(touchPanel);
   const padPanel = createPadPanel({ sound: uiSound });
@@ -583,7 +584,8 @@ export function createSettingsPanel(opts = {}) {
           b.classList.toggle('fg-optlock', !!lock);
           b.title = lock ? t("open_in", { v0: lock }) : '';
           const l = d.options[+b.dataset.i][1];
-          b.textContent = lock ? `🔒 ${l}` : l;
+          b.textContent = lock && !designB ? `🔒 ${l}` : l;
+          if (lock && designB) b.insertAdjacentHTML('afterbegin', designIcon('lock', '', 13));
         });
       }
     }
@@ -667,22 +669,22 @@ export function createControlsPage(opts = {}) {
       ${row(K('throttle'), t("acceleration"), t("press_and_hold_the_pedal_slowly"))}
       ${row(K('brake'), t("break_reverse"), t("press_while_standing_to_go_back"))}
       ${row(slotKeys('left', 'right'), t("change_direction"), t("the_faster_the_handle_the_less"))}
-      ${row('🧪', t("new_driving_sense_test"), t("setting_driving_helping_the_front_wheel"))}
+      ${row(designIcon('settings', '🧪', 16), t("new_driving_sense_test"), t("setting_driving_helping_the_front_wheel"))}
       ${actionVisible('booster') ? row(K('booster'), t("use_of_items"), t("write_items_in_power_up_races")) : ''}
     </section>
     <section><h3>${t("race")}</h3>
       ${row('<span class="gm-lights"><i></i><i></i><i></i><i></i><i></i></span>', t("starting_lights"), t("the_moment_5_red_lights_go", { v0: K('throttle') }))}
-      ${row('💨', t("slipstream"), t("if_you_stick_right_behind_the"))}
-      ${row('🧲', t("tow_assist"), t("it_automatically_accelerates_when_the_car"))}
+      ${row(designIcon('wind', '💨', 16), t("slipstream"), t("if_you_stick_right_behind_the"))}
+      ${row(designIcon('magnet', '🧲', 16), t("tow_assist"), t("it_automatically_accelerates_when_the_car"))}
       ${row(K('respawn'), t("return_to_the_road"), t("when_you_get_off_the_road"))}
       ${row(K('restart'), t("redo_on_the_result_screen"))}
       ${row(K('menu'), t("menu_pause"), t("set_up_restart_home"))}
     </section>
     <section><h3>${t("automatic_transformation_mode")}</h3>
-      ${row('🚗', t("normal_2"), t("normal_mode"))}
-      ${row('🔥', t("acceleration"), t("if_the_steering_wheel_is_over"))}
-      ${row('🚤', t("ship"), t("auto_on_water"))}
-      ${row('✈️', t("flight_2"), t("automatic_take_off_rise_descending_turning", { v0: K('climb'), v1: K('dive'), v2: slotKeys('left', 'right'), v3: K('throttle') }))}
+      ${row(designIcon('car', '🚗', 16), t("normal_2"), t("normal_mode"))}
+      ${row(designIcon('bolt', '🔥', 16), t("acceleration"), t("if_the_steering_wheel_is_over"))}
+      ${row(designIcon('boat', '🚤', 16), t("ship"), t("auto_on_water"))}
+      ${row(designIcon('plane', '✈️', 16), t("flight_2"), t("automatic_take_off_rise_descending_turning", { v0: K('climb'), v1: K('dive'), v2: slotKeys('left', 'right'), v3: K('throttle') }))}
     </section>
     <section><h3>${t("other_than_that")}</h3>
       ${row(K('gearbox'), t("auto_manual_shifting"), `${t("manual_2")} ` + k1('shiftUp') + ` ${t("raised")} ` + k1('shiftDown') + ` ${t("fall")}`)}

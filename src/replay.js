@@ -1,3 +1,4 @@
+import { designIcon, designB } from './ui/icons.js';
 import { t as translateText } from './i18n.js';
 // 레이스를 초당 최대 15번 기록하고, 물리를 멈춘 뒤 기록 사이를 이어 재생한다.
 import * as THREE from 'three';
@@ -11,7 +12,7 @@ const MAX_FRAMES = HZ * 60 * 15; // 15분
 const F = 13; // 차 한 대 값 수: 위치3 · 앞3 · 위3 · 속도 · 핸들 · 상태 비트 · 액셀
 const MODES = ['normal', 'accel', 'boat', 'fly'];
 const CAMS = ['tv', 'chase', 'onboard'];
-const CAM_NAME = { tv: '📺 TV', chase: translateText("follow_up_2"), onboard: translateText("first_person") };
+const CAM_NAME = { tv: designB ? 'TV' : '📺 TV', chase: translateText("follow_up_2"), onboard: translateText("first_person") };
 const SPEEDS = [1, 2, .5, .25];
 
 /**
@@ -211,7 +212,7 @@ export function createReplay(o) {
     const root = document.getElementById('results');
     bar = document.createElement('div');
     bar.id = 'rpBar';
-    bar.innerHTML = `<div class="rp-top"><b>${translateText("replay_3")}</b><span class="rp-car"></span><span class="rp-shot"></span><span class="rp-time"></span></div>
+    bar.innerHTML = `<div class="rp-top"><b>${designIcon('play','',16)}${translateText("replay_3")}</b><span class="rp-car"></span><span class="rp-shot"></span><span class="rp-time"></span></div>
       <div class="rp-btns">
         <button class="gm-btn small" data-rp="back" title="${translateText("5_seconds_back")}">${translateText("5_seconds")}</button>
         <button class="gm-btn small primary" data-rp="play" title="${translateText("play_pause_space")}"></button>

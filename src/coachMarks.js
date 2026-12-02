@@ -1,3 +1,4 @@
+import { legacyIcon } from './ui/icons.js';
 import { t } from './i18n.js';
 // 코치 마크 안내 (작업 C, 2026-11-15, 설계 .debug/design/upgrade-design.md 8.3)
 //   새 기능이 열리면 화면을 어둡게 하고 눌러야 할 버튼만 구멍을 뚫어 빛나게 + 말풍선. 그 버튼만 눌림.
@@ -166,7 +167,7 @@ export function lockTip(anchor, featureId, { onRace, host = document.body } = {}
   el.className = 'cm-tip';
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', t("locked", { v0: f.name }));
-  el.innerHTML = `<b>${t("open_on_lv", { v0: r.level, v1: r.races ? ` ${t("about_version", { v0: r.races })}` : '' })}</b><p>${escH(f.icon)} ${escH(f.name)} · ${escH(f.desc)}</p><div class="cm-tipbtns">${onRace ? `<button class="gm-btn primary small" data-cm="race">${t("lace_now")}</button>` : ''}<button class="gm-btn small" data-cm="close">${t("close")}</button></div>`;
+  el.innerHTML = `<b>${t("open_on_lv", { v0: r.level, v1: r.races ? ` ${t("about_version", { v0: r.races })}` : '' })}</b><p>${legacyIcon(escH(f.icon), 'help', 16)} ${escH(f.name)} · ${escH(f.desc)}</p><div class="cm-tipbtns">${onRace ? `<button class="gm-btn primary small" data-cm="race">${t("lace_now")}</button>` : ''}<button class="gm-btn small" data-cm="close">${t("close")}</button></div>`;
   host.appendChild(el);
   tipEl = el;
   // 자리: 버튼 아래(안 되면 위), 화면 안
