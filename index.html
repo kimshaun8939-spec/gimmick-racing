@@ -27,7 +27,8 @@
     (() => {
       let saved;
       try { saved = localStorage.getItem("gimmick.lang"); } catch {}
-      const lang = saved === "ko" || saved === "en" ? saved : navigator.language && !/^ko(?:-|$)/i.test(navigator.language) ? "en" : "ko";
+      let picked; try { picked = localStorage.getItem("gimmick.langPicked") === "1"; } catch {}
+      const lang = saved === "en" && picked ? "en" : "ko"; // 기본 한국어, 영어는 설정에서 고른 사람만
       document.documentElement.lang = lang;
       window.__earlyText = (ko, en) => lang === "en" ? en : ko;
       document.querySelector('meta[name="apple-mobile-web-app-title"]').content = window.__earlyText("트랜스폼 레이서", "Transform Racer");

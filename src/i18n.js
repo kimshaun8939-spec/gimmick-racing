@@ -10,13 +10,15 @@ function preferredLanguage() {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (Object.hasOwn(dictionaries, saved)) return saved;
   } catch {}
-  const browserLanguage = globalThis.navigator?.language;
-  return browserLanguage && !/^ko(?:-|$)/i.test(browserLanguage) ? 'en' : 'ko';
+  // 기본은 한국어 (2026-12-02, 사용자 요청). 영어는 설정에서 직접 고를 때만
+  return 'ko';
 }
 
+// 예전에는 브라우저 언어가 한국어가 아니면 처음에 영어로 정해 저장했음 → 직접 고른 표시가 없으면 한 번 한국어로 되돌림
+try {
+  if (localStorage.getItem(STORAGE_KEY) === 'en' && localStorage.getItem('gimmick.langPicked') !== '1') localStorage.setItem(STORAGE_KEY, 'ko');
+} catch {}
 let current = preferredLanguage();
-
-try { localStorage.setItem(STORAGE_KEY, current); } catch {}
 
 function applyDocumentLanguage() {
   if (typeof document !== 'undefined') document.documentElement.lang = current;
@@ -31,7 +33,7 @@ export function getLanguage() {
 export function setLanguage(language) {
   if (!Object.hasOwn(dictionaries, language) || language === current) return false;
   current = language;
-  try { localStorage.setItem(STORAGE_KEY, language); } catch {}
+  try { localStorage.setItem(STORAGE_KEY, language); localStorage.setItem('gimmick.langPicked', '1'); } catch {}
   applyDocumentLanguage();
   globalThis.window?.dispatchEvent(new CustomEvent('gimmick:language', { detail: { language } }));
   return true;
