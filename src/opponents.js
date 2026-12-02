@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { createCarModel } from './carModel.js';
 import { graphicsTier } from './settings.js';
-import { reducedGraphics } from './gfxConfig.js';
+import { mobileGraphics, reducedGraphics } from './gfxConfig.js';
 import { compactCarModel } from './lodCar.js';
 import { batchLocal } from './staticBatch.js'; // 차 부품 묶어 그리기 (렉 줄이기)
 
@@ -17,6 +17,9 @@ const FULL_DIST = 120; // 이 거리(m) 안에서만 자세한 모델 (밖은 �
 const COMPACT_DIST = 36;
 const HIDE_DIST = 900; // 이보다 멀면 안 그림 (안개 너머)
 const TAG_DIST = 260; // 이름표가 보이는 거리
+const REMOTE_BUFFER_MS = 125;
+const REMOTE_EXTRAPOLATE_MS = 75;
+const REMOTE_TAG_INTERVAL_MS = 125;
 // 그림자 줄이기 (렉 줄이기 2, 2026-11-11): 봇 차 한 대가 그림자를 30~40조각으로 따로 그렸음 (봇 6대 = 그림자만 그림 호출 약 200)
 //   멀리 있는 차는 작은 부품(거울·흡입구·작은 날개 등)의 그림자를 끔. 차체·바퀴처럼 큰 것만 그림자를 남김
 //   [거리 m, 남길 부품의 겉넓이 m²]: 20 m 안은 전부, 20~45 m는 0.8 m² 이상, 그 밖은 4 m² 이상 (차체 큰 판·바퀴)
@@ -49,7 +52,7 @@ function shadowTierOf(d) {
 }
 /** 차 모델의 그림자 단계 적용 (tier 0 = 원래대로 전부) */
 function applyShadowTier(root, tier) {
-  const minArea = SHADOW_TIERS[tier][1];
+  const minArea = SHADOW_TIERS[tier]?.[1] ?? Infinity;
   root.traverse((o) => {
     if (!o.isMesh) return;
     let cs0 = _shadow0.get(o);
@@ -60,7 +63,7 @@ function applyShadowTier(root, tier) {
       return;
     }
     const sc = o.scale.x * o.scale.y * o.scale.z; // 부품 크기 (보통 1)
-    o.castShadow = geoArea(o.geometry) * Math.abs(sc) ** (2 / 3) >= minArea;
+    o.castShadow = minArea !== Infinity && geoArea(o.geometry) * Math.abs(sc) ** (2 / 3) >= minArea;
   });
 }
 
@@ -115,13 +118,13 @@ function nameTag(color) {
   const spr = new THREE.Sprite(mat);
   spr.scale.set(0.2, 0.05, 1);
   spr.renderOrder = 5;
-  let last = '';
+  let lastText, lastSub;
   return {
     sprite: spr,
     set(text, sub) {
-      const key = text + '|' + sub;
-      if (key === last) return;
-      last = key;
+      if (text === lastText && sub === lastSub) return;
+      lastText = text;
+      lastSub = sub;
       // 2026-11-14 사용자 요청 '이름표가 너무 큼 → 양 끝 반원·작게·반투명': 글자 길이에 맞춘 알약 모양, 배경 반투명, 왼쪽 색은 점
       const g = c.getContext('2d');
       g.clearRect(0, 0, 256, 64);
@@ -166,6 +169,25 @@ function nameTag(color) {
   };
 }
 
+function recordRemoteView(entry, state) {
+  if (!state.pos) return;
+  const samples = entry.renderSamples;
+  const last = samples.at(-1);
+  let time = Math.min(entry.recvT, state.displayTime ?? entry.recvT);
+  if (last) {
+    const elapsed = Math.max(1, time - last.time);
+    const a = last.state.pos, b = state.pos;
+    const distanceSq = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+    // 복귀로 건너뛴 구간을 보간하면 차가 도로나 벽을 가로질러 보인다.
+    if (distanceSq > (5 + 0.12 * Math.min(250, elapsed)) ** 2) {
+      samples.length = 0;
+      entry.renderSnap = true;
+    } else time = last.time + elapsed;
+  }
+  samples.push({ time, state });
+  if (samples.length > 8) samples.shift();
+}
+
 // 이동 거리로 바퀴 각도를 맞춰 프레임 수가 달라도 같은 만큼 굴러요.
 const gridWheels = new WeakMap();
 export function syncGridModel(model, view, dt, time) {
@@ -192,6 +214,8 @@ export function createOpponents(scene, gridDisplayView) {
   const _m = new THREE.Matrix4();
   const _x = new THREE.Vector3();
   const _tagPoint = new THREE.Vector3();
+  const previousRenderPos = new THREE.Vector3();
+  const tags = [], placed = [];
 
   function attachCompact(entry) {
     entry.compact = compactCarModel(entry.model);
@@ -217,7 +241,7 @@ export function createOpponents(scene, gridDisplayView) {
     entry.proxy = proxy;
     entry.tag = tag;
     entry.lod = 'full';
-    if (entry.isBot && reducedGraphics()) attachCompact(entry);
+    if ((entry.isBot || (entry.remote && mobileGraphics)) && reducedGraphics()) attachCompact(entry);
   }
 
   function add(opts, extra = {}) {
@@ -236,6 +260,13 @@ export function createOpponents(scene, gridDisplayView) {
       speed: 0, lateral: 0, recvT: 0, target: null, position: 0,
       ...extra,
     };
+    if (entry.remote) {
+      entry.renderSamples = [];
+      // 모드와 변신 형태는 차 외곽 계산과 같은 값을 읽고, 표시 위치와 방향만 따로 둔다.
+      entry.renderView = Object.assign(Object.create(entry.view), {
+        pos: new THREE.Vector3(), fwd: new THREE.Vector3(), up: new THREE.Vector3(), vel: new THREE.Vector3(),
+      });
+    }
     makeVisual(entry);
     entries.push(entry);
     for (const fn of changeFns) fn('add', entry);
@@ -259,6 +290,7 @@ export function createOpponents(scene, gridDisplayView) {
         }
         entry.target = state;
         entry.recvT = performance.now();
+        if (entry.remote) recordRemoteView(entry, state);
         if (first && state.pos) {
           v.pos.fromArray(state.pos);
           if (state.fwd) v.fwd.fromArray(state.fwd);
@@ -330,34 +362,108 @@ export function createOpponents(scene, gridDisplayView) {
     const f = s.fwd || [0, 0, 1];
     const sp = s.speed || 0;
     _x.set(tx + f[0] * sp * lag, ty + f[1] * sp * lag, tz + f[2] * sp * lag);
+    const mix = 1 - Math.exp(-12 * dt);
     if (v.pos.distanceToSquared(_x) > 40 * 40) v.pos.copy(_x); // 순간이동(복귀 등)
-    else v.pos.lerp(_x, 1 - Math.exp(-12 * dt));
-    if (s.fwd) v.fwd.lerp(_x.fromArray(s.fwd), 1 - Math.exp(-12 * dt)).normalize();
-    if (s.up) v.up.lerp(_x.fromArray(s.up), 1 - Math.exp(-12 * dt)).normalize();
+    else v.pos.lerp(_x, mix);
+    if (s.fwd) v.fwd.lerp(_x.fromArray(s.fwd), mix).normalize();
+    if (s.up) v.up.lerp(_x.fromArray(s.up), mix).normalize();
     v.forwardSpeed = v.speed = sp;
     v.thr = sp > 1 ? 1 : 0;
     v.vel.copy(v.fwd).multiplyScalar(sp);
+  }
+
+  // 화면만 조금 늦춰 두 위치 사이를 그린다. 봇과 충돌은 기존 위치를 사용한다.
+  function renderRemote(e, now) {
+    const samples = e.renderSamples;
+    if (!samples.length) return e.view;
+    const displayAt = now - REMOTE_BUFFER_MS;
+    while (samples.length > 1 && samples[1].time <= displayAt) samples.shift();
+    const a = samples[0], b = samples[1];
+    const s = a.state;
+    const v = e.renderView;
+    previousRenderPos.copy(v.pos);
+    const previousSpeed = Math.max(Math.abs(v.speed), v.vel.length());
+    v.pos.fromArray(s.pos);
+    v.fwd.copy(e.view.fwd);
+    v.up.copy(e.view.up);
+    if (s.fwd) v.fwd.fromArray(s.fwd);
+    if (s.up) v.up.fromArray(s.up);
+    let speed = s.speed || 0;
+    if (s.velocity) v.vel.fromArray(s.velocity);
+    else v.vel.copy(v.fwd).multiplyScalar(speed);
+    if (b) {
+      const mix = Math.max(0, (displayAt - a.time) / (b.time - a.time));
+      const next = b.state;
+      v.pos.lerp(_x.fromArray(next.pos), mix);
+      if (next.fwd) v.fwd.lerp(_x.fromArray(next.fwd), mix);
+      if (next.up) v.up.lerp(_x.fromArray(next.up), mix);
+      if (next.velocity) v.vel.lerp(_x.fromArray(next.velocity), mix);
+      speed += ((next.speed || 0) - speed) * mix;
+    } else {
+      const lag = THREE.MathUtils.clamp(displayAt - a.time, 0, REMOTE_EXTRAPOLATE_MS) / 1000;
+      v.pos.addScaledVector(v.vel, lag);
+    }
+    // 늦게 도착한 위치와 표시 위치의 차이는 정상 주행 중 여러 화면에 나눠 좁힌다.
+    if (e.lastRemoteDraw != null && !e.renderSnap) {
+      const dt = Math.min(0.25, (now - e.lastRemoteDraw) / 1000);
+      const limit = Math.max(previousSpeed, Math.abs(speed), v.vel.length()) * dt * 1.4 + 0.12;
+      const distance = previousRenderPos.distanceTo(v.pos);
+      if (distance > limit) v.pos.lerp(previousRenderPos, 1 - limit / distance);
+    }
+    e.lastRemoteDraw = now;
+    e.renderSnap = false;
+    v.fwd.normalize();
+    v.up.normalize();
+    v.forwardSpeed = v.speed = speed;
+    v.thr = speed > 1 ? 1 : 0;
+    v.flying = !!s.flying;
+    v.grounded = s.grounded ?? !v.flying;
+    return v;
+  }
+
+  function setTag(e, now, labelFn) {
+    if (e.remote && mobileGraphics) {
+      if (now < (e.nextTagUpdate ?? 0)) return;
+      e.nextTagUpdate = now + REMOTE_TAG_INTERVAL_MS;
+    }
+    const [text, sub] = labelFn ? labelFn(e) : [e.name, ''];
+    e.tag.set(text, sub);
+  }
+
+  function placeTags() {
+    placed.length = 0;
+    tags.sort((a, b) => a.d - b.d);
+    for (const tag of tags) {
+      if (placed.some(p => tag.x0 < p.x1 && tag.x1 > p.x0 && tag.y0 < p.y1 && tag.y1 > p.y0)) tag.sprite.visible = false;
+      else placed.push(tag);
+    }
   }
 
   /** 매 화면: 모델 위치·LOD·이름표 */
   function render(dt, elapsed, camera, labelFn) {
     _cam.copy(camera.position);
     camera.updateMatrixWorld();
-    const tags = [];
+    tags.length = 0;
+    let now;
+    const width = innerWidth, height = innerHeight;
     // 화면 높이·시야각에 따라 이름표가 5~9px로 작아지지 않게 실제 픽셀로 맞춤.
-    const tagW = innerHeight <= 500 ? 104 : 116, tagH = tagW / 4; // 2026-11-14 작게 (예전 112/128, 박스는 이름 길이에 맞춤)
-    const tagUnit = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.max(1, innerHeight);
+    const tagW = height <= 500 ? 104 : 116, tagH = tagW / 4; // 2026-11-14 작게 (예전 112/128, 박스는 이름 길이에 맞춤)
+    const tagUnit = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.max(1, height);
     const compact = reducedGraphics();
     const budgetTier = graphicsTier();
     for (const e of entries) {
-      if (e.remote) steerRemote(e, dt);
+      if (e.remote) {
+        steerRemote(e, dt);
+        now ??= performance.now();
+      }
       const gridView = gridDisplayView?.(e.view, e.gridIndex, e.remote && e.target, e.model.normalBounds.front);
-      const v = gridView || e.view;
+      const v = gridView || (e.remote ? renderRemote(e, now) : e.view);
       const d = v.pos.distanceTo(_cam);
       let lod = d > HIDE_DIST ? 'none' : d > FULL_DIST ? 'proxy' : 'full';
       const groundMode = v.mode === 'normal' || v.mode === 'accel';
       const nearLimit = COMPACT_DIST + (e.lod === 'compact' ? -4 : 4);
-      if (lod !== 'none' && compact && e.isBot && groundMode && d > nearLimit) lod = 'compact';
+      const lightRemote = e.remote && mobileGraphics && compact;
+      if (lod !== 'none' && compact && (e.isBot || lightRemote) && groundMode && d > nearLimit) lod = 'compact';
       if (lod !== e.lod) {
         e.model.root.visible = lod === 'full';
         if (lod === 'compact' && !e.compact) attachCompact(e);
@@ -376,6 +482,8 @@ export function createOpponents(scene, gridDisplayView) {
         let tier = shadowTierOf(d);
         if (e.shTier != null && tier !== e.shTier && shadowTierOf(d + (tier > e.shTier ? -2 : 2)) === e.shTier) tier = e.shTier; // 경계에서 2 m 여유 (깜빡임 방지)
         tier = Math.max(budgetTier > 0 || (compact && e.isBot && d > 11) ? 1 : 0, tier);
+        const noShadowTier = SHADOW_TIERS.length;
+        if (lightRemote && d > (e.shTier === noShadowTier ? 22 : 26)) tier = noShadowTier;
         e.shT = (e.shT || 0) - dt;
         if (tier !== e.shTier || e.shT < 0) {
           applyShadowTier(e.model.root, tier);
@@ -396,24 +504,24 @@ export function createOpponents(scene, gridDisplayView) {
         e.tag.sprite.position.copy(v.pos).addScaledVector(v.up, 2.1 + d * 0.006);
         e.tag.sprite.scale.set(tagW * tagUnit, tagH * tagUnit, 1);
         _tagPoint.copy(e.tag.sprite.position).project(camera);
-        const x = (_tagPoint.x + 1) * innerWidth / 2, y = (1 - _tagPoint.y) * innerHeight / 2;
-        if (_tagPoint.z < -1 || _tagPoint.z > 1 || x < 0 || x > innerWidth || y < 0 || y > innerHeight) {
+        const x = (_tagPoint.x + 1) * width / 2, y = (1 - _tagPoint.y) * height / 2;
+        if (_tagPoint.z < -1 || _tagPoint.z > 1 || x < 0 || x > width || y < 0 || y > height) {
           e.tag.sprite.visible = false;
           continue;
         }
-        tags.push({ sprite: e.tag.sprite, d, x0: x - tagW / 2 - 3, x1: x + tagW / 2 + 3, y0: y - tagH / 2 - 3, y1: y + tagH / 2 + 3 });
-        const [text, sub] = labelFn ? labelFn(e) : [e.name, ''];
-        e.tag.set(text, sub);
+        const bounds = e.tagBounds ??= { sprite: e.tag.sprite };
+        bounds.d = d;
+        bounds.x0 = x - tagW / 2 - 3;
+        bounds.x1 = x + tagW / 2 + 3;
+        bounds.y0 = y - tagH / 2 - 3;
+        bounds.y1 = y + tagH / 2 + 3;
+        tags.push(bounds);
+        setTag(e, now, labelFn);
         e.tag.sprite.material.opacity = 0.88 * Math.min(1, (TAG_DIST - d) / 60);
       }
     }
     // 가까운 차를 우선. 겹치는 이름표만 숨기고 차에서 떨어진 자리로 옮기지는 않음.
-    const placed = [];
-    tags.sort((a, b) => a.d - b.d);
-    for (const tag of tags) {
-      if (placed.some(p => tag.x0 < p.x1 && tag.x1 > p.x0 && tag.y0 < p.y1 && tag.y1 > p.y0)) tag.sprite.visible = false;
-      else placed.push(tag);
-    }
+    placeTags();
   }
 
   return {

@@ -232,7 +232,8 @@ export function createHud(track, mobile = false) {
     if(document.body.classList.contains('noMinimap')) return;
     if (mobile) {
       const now = performance.now();
-      if (now >= lastMapDraw && now - lastMapDraw < 1000 / 30 - 1) return;
+      const hz = window.game?.net ? 20 : 30;
+      if (now >= lastMapDraw && now - lastMapDraw < 1000 / hz - 1) return;
       lastMapDraw = now;
     }
     centerX=pos.x+Math.sin(yaw)*65;

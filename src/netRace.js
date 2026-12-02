@@ -119,13 +119,14 @@ export async function startNetRace(game, params) {
     if (!pl || !s.p) return;
     if (Number.isFinite(s.seq) && s.seq <= pl.last?.seq) return;
     pl.last = s;
-    pl.lastAt = performance.now();
-    const age = hostClockReady() && Number.isFinite(s.ts) ? Math.max(0, (nowHost() - s.ts) / 1000) : 0;
+    const hasTime = hostClockReady() && Number.isFinite(s.ts);
+    const age = hasTime ? Math.max(0, (nowHost() - s.ts) / 1000) : 0;
     if (pl.opp)
       pl.opp.set({
         pos: s.p, fwd: s.f, up: s.u, speed: s.v, lap: s.l, progress: s.pr, finished: !!s.fin, finishTime: s.ft ?? null, bestLap: s.bl ?? null,
         mode: s.m, form: s.fo || null, flying: !!s.fl, grounded: s.g === undefined ? !s.fl : !!s.g,
         velocity: s.dv, raceTime: race.clock - age, sampleTime: s.ts,
+        displayTime: hasTime ? s.ts - (isHost ? 0 : net.link.clock.offset) : undefined,
       });
   }
 
@@ -160,6 +161,7 @@ export async function startNetRace(game, params) {
   let stateSeq = 0;
   function myState() {
     const c = game.car;
+    const finished = race.phase === 'finished';
     return {
       t: 's',
       id: pid,
@@ -170,14 +172,14 @@ export async function startNetRace(game, params) {
       u: [r3(c.up.x), r3(c.up.y), r3(c.up.z)],
       v: r2(c.forwardSpeed || 0),
       dv: [r2(c.vel.x + (c.cNudge?.x || 0)), r2(c.vel.y), r2(c.vel.z + (c.cNudge?.z || 0))],
-      g: c.grounded ? 1 : 0,
+      g: c.grounded === !c.flying ? undefined : c.grounded ? 1 : 0,
       l: Math.min(race.lap, totalLaps()),
       pr: r3(myProgress()),
       m: c.mode,
-      fo: c.form || 0,
-      fl: c.flying ? 1 : 0,
-      fin: race.phase === 'finished' ? 1 : 0,
-      ft: race.phase === 'finished' ? r2(totalTime()) : undefined,
+      fo: c.form || undefined,
+      fl: c.flying ? 1 : undefined,
+      fin: finished ? 1 : undefined,
+      ft: finished ? r2(totalTime()) : undefined,
       bl: Number.isFinite(race.best) ? r2(race.best) : undefined,
     };
   }
@@ -190,11 +192,10 @@ export async function startNetRace(game, params) {
     if (!game.car) return;
     // 5명 이상이면 1초에 15번으로 줄임 (방장이 모두에게 전달하므로 방장 인터넷 부담이 사람 수의 제곱으로 늘어남)
     const skip = net.players.size >= 4 && ++sendN % 4 === 0;
-    const s = skip ? null : myState();
-    if (!s) {
-      /* 이번엔 건너뜀 */
-    } else if (isHost && net.hub) net.hub.fast(s);
-    else if (net.link && net.link.open) net.link.fast(s);
+    if (!skip) {
+      if (isHost && net.hub && net.players.size) net.hub.fast(myState());
+      else if (net.link?.open) net.link.fast(myState());
+    }
     // 완주 → 기록 보내기 (한 번)
     if (race.phase === 'finished' && !sentFinish && net.started) {
       sentFinish = true;
@@ -280,7 +281,7 @@ export async function startNetRace(game, params) {
             if (!net.started && expectedPids().every((x) => net.players.has(x))) setTimeout(() => hostStart(false), 600); // 다 모임 → 출발
           },
           onFast(p, msg) {
-            if (msg.t !== 's') return;
+            if (msg?.t !== 's') return;
             msg.id = p;
             applyState(p, msg);
             net.hub.fast(msg, p); // 다른 사람에게 전달
@@ -332,7 +333,7 @@ export async function startNetRace(game, params) {
           else if (m.t === 'item') itemMsg(m, m.id);
         },
         onFast(m) {
-          if (m.t === 's' && m.id !== pid) applyState(m.id, m);
+          if (m?.t === 's' && m.id !== pid) applyState(m.id, m);
         },
         onPing(rtt) {
           net.ping = rtt;
@@ -450,6 +451,11 @@ function createUi(net, { roster, isHost, onStartNow, onLobby, onHome }) {
     </div>`;
   document.body.appendChild(root);
   const $ = (s) => root.querySelector(s);
+  const badge = $('.nr-badge'), count = $('.nr-badge .cnt'), ping = $('.nr-badge .ping');
+  const wait = $('.nr-wait'), status = $('.nr-wait .st'), list = $('.nr-wait .list'), countdown = $('.nr-wait .cd');
+  const resultRows = $('.nr-res .rows');
+  const ownName = netName();
+  let lastCount, lastPing, lastList, lastCountdown, lastResultRows;
   const onClick = (e) => {
     const a = e.target.closest('[data-a]');
     const em = e.target.closest('[data-e]');
@@ -471,21 +477,36 @@ function createUi(net, { roster, isHost, onStartNow, onLobby, onHome }) {
   root.addEventListener('click', onClick);
 
   // 6~0 키 = 이모티콘 (조작키와 겹치지 않는 숫자)
-  addEventListener('keydown', (e) => {
+  const onKeydown = (e) => {
     const i = ['Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0'].indexOf(e.code);
     if (i >= 0 && !e.repeat && net.emote && !(e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) net.emote(EMOTES[i]);
-  });
+  };
+  addEventListener('keydown', onKeydown);
 
   // 레이스 담당의 결과 화면(#results)이 떠 있으면 내 결과 카드는 접고, 아래에 "로비로" 버튼 줄만 보임 (📋로 펼침)
   // 오른쪽 위 접속 표시·알림은 미니맵 바로 아래에 (미니맵을 끄면 메뉴 버튼 아래)
+  const mm = document.getElementById('minimap');
+  let lastTop;
   const place = () => {
-    const mm = document.getElementById('minimap');
-    const r = mm && mm.getClientRects().length && getComputedStyle(mm).display !== 'none' ? mm.getBoundingClientRect() : null;
+    const r = mm?.getBoundingClientRect();
     const top = (r && r.height > 20 ? r.bottom : 54) + 8;
-    root.style.setProperty('--nr-top', `${Math.round(top)}px`);
+    const px = Math.round(top);
+    if (px !== lastTop) root.style.setProperty('--nr-top', `${lastTop = px}px`);
   };
-  setInterval(() => {
-    const r = document.querySelector('#results.on');
+  let mobileLayout = document.body.classList.contains('touch-on');
+  const resize = new ResizeObserver(place);
+  if (mm) resize.observe(mm);
+  addEventListener('resize', place);
+  let cdAt = 0;
+  let resOpen = false;
+  let refreshT = 0;
+  const resultTimer = setInterval(() => {
+    const touch = document.body.classList.contains('touch-on');
+    if (touch !== mobileLayout) {
+      mobileLayout = touch;
+      place();
+    }
+    const r = resOpen && document.querySelector('#results.on');
     root.classList.toggle('docked', !!r && resOpen);
     const main = r && r.querySelector('.ra-main');
     if (main && resOpen && !main.classList.contains('nr-inline-actions')) {
@@ -496,60 +517,71 @@ function createUi(net, { roster, isHost, onStartNow, onLobby, onHome }) {
     }
     root.classList.toggle('embedded', !!main && resOpen);
     root.classList.toggle('replaying', document.body.classList.contains('replaying'));
-    place();
   }, 300);
   place();
-  let cdAt = 0;
-  let resOpen = false;
-  let refreshT = 0;
+  function dispose() {
+    resize.disconnect();
+    clearInterval(resultTimer);
+    removeEventListener('resize', place);
+    removeEventListener('keydown', onKeydown);
+  }
+  addEventListener('pagehide', dispose, { once: true });
   const ui = {
-    status(t, bad) {
-      const s = $('.nr-wait .st');
-      if (t) s.textContent = t;
-      s.classList.toggle('bad', !!bad);
-      if (bad) toast('⚠️ ' + t);
+    status(text, bad) {
+      if (text) status.textContent = text;
+      status.classList.toggle('bad', !!bad);
+      if (bad) toast('⚠️ ' + text);
       ui.refresh();
     },
     toast,
     refresh() {
       const n = net.players.size + 1;
-      $('.nr-badge .cnt').textContent = t("name_2", { v0: n });
-      $('.nr-badge .ping').textContent = isHost ? t("the_boss") : net.link ? `${Math.round(net.ping)} ms` : t("cut_off");
-      $('.nr-badge').classList.toggle('bad', !isHost && !net.link);
+      const countText = t("name_2", { v0: n });
+      const pingText = isHost ? t("the_boss") : net.link ? `${Math.round(net.ping)} ms` : t("cut_off");
+      if (countText !== lastCount) count.textContent = lastCount = countText;
+      if (pingText !== lastPing) ping.textContent = lastPing = pingText;
+      badge.classList.toggle('bad', !isHost && !net.link);
       // 대기 목록
-      if ($('.nr-wait').classList.contains('on')) {
-        const rows = [`<div class="pl ok"><i>✓</i>${esc(netName(net))} <small>${t("you_2")}</small></div>`];
+      if (wait.classList.contains('on')) {
+        const rows = [`<div class="pl ok"><i>✓</i>${esc(ownName)} <small>${t("you_2")}</small></div>`];
         for (const pl of net.players.values()) rows.push(`<div class="pl ok"><i>✓</i>${esc(pl.name)} <small>${esc(displayCarName(pl.carName || ''))}</small></div>`);
         // 로비에 있었지만 아직 연결 안 된 사람
         for (const p of roster) if (p.pid !== net.pid && !net.players.has(p.pid)) rows.push(`<div class="pl wait"><i>⏳</i>${esc(p.name)} <small>${t("calling")}</small></div>`);
-        $('.nr-wait .list').innerHTML = rows.join('');
-        if (!net.started && !$('.nr-wait .st').classList.contains('bad') && !$('.nr-wait .st').dataset.fixed) {
-          $('.nr-wait .st').textContent = isHost ? t("waiting_for_another_player_connected_to", { v0: n }) : net.link ? t("waiting_for_the_departure_signal_of") : $('.nr-wait .st').textContent;
+        const html = rows.join('');
+        if (html !== lastList) list.innerHTML = lastList = html;
+        if (!net.started && !status.classList.contains('bad') && !status.dataset.fixed) {
+          const text = isHost ? t("waiting_for_another_player_connected_to", { v0: n }) : net.link ? t("waiting_for_the_departure_signal_of") : status.textContent;
+          if (text !== status.textContent) status.textContent = text;
         }
       }
       if (resOpen) renderResults();
     },
     countdown(at) {
       cdAt = at;
-      $('.nr-wait .st').textContent = t("everyone_got_together_the_start_signal");
-      $('.nr-wait .st').dataset.fixed = '1';
+      status.textContent = t("everyone_got_together_the_start_signal");
+      status.dataset.fixed = '1';
       const b = $('[data-a=now]');
       if (b) b.remove();
     },
     started() {
       cdAt = 0;
-      $('.nr-wait').classList.remove('on');
+      wait.classList.remove('on');
       toast(t("people_depart_together", { v0: net.players.size + 1 }));
     },
     frame(dt) {
-      if (cdAt && net) {
+      if (cdAt) {
         const left = Math.max(0, (cdAt - (net.isHost ? performance.now() : net.link ? net.link.hostNow() : performance.now())) / 1000);
-        $('.nr-wait .cd').textContent = left > 0 ? t("seconds_until_the_start_signal", { v0: left.toFixed(1) }) : '';
+        const value = left > 0 ? left.toFixed(1) : '';
+        if (value !== lastCountdown) {
+          lastCountdown = value;
+          countdown.textContent = value ? t("seconds_until_the_start_signal", { v0: value }) : '';
+        }
       }
+      if (!resOpen) return;
       refreshT += dt;
       if (refreshT > 0.5) {
         refreshT = 0;
-        if (resOpen) renderResults();
+        renderResults();
       }
     },
     showResults() {
@@ -560,7 +592,7 @@ function createUi(net, { roster, isHost, onStartNow, onLobby, onHome }) {
     hideResults() {
       resOpen = false;
       $('.nr-res').classList.remove('on');
-      $('.nr-wait').classList.remove('on');
+      wait.classList.remove('on');
     },
     emote(pl, e) {
       if (!pl) return;
@@ -584,7 +616,7 @@ function createUi(net, { roster, isHost, onStartNow, onLobby, onHome }) {
   function renderResults() {
     const rows = net.standings();
     const lead = rows.find((r) => r.finished);
-    $('.nr-res .rows').innerHTML = rows
+    const html = rows
       .map((r, i) => {
         const pos = i + 1;
         const medal = r.finished ? ['🥇', '🥈', '🥉'][i] || `${pos}` : `${pos}`;
@@ -594,6 +626,7 @@ function createUi(net, { roster, isHost, onStartNow, onLobby, onHome }) {
         return `<div class="row${r.me ? ' me' : ''}${r.finished ? '' : ' run'}"><span class="pos">${medal}</span><span class="nm"><b>${esc(r.name)}${r.me ? ` ${t("you_2")}` : ''}</b><small>${esc(displayCarName(r.carName || ''))}</small></span>${right}</div>`;
       })
       .join('');
+    if (html !== lastResultRows) resultRows.innerHTML = lastResultRows = html;
   }
   return ui;
 }

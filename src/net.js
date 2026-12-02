@@ -463,7 +463,10 @@ class LocalConn extends Emitter {
     Object.assign(this, { _peer: peer, peer: other, cid, label, open: false });
   }
   send(data) {
-    if (this.open) chan().postMessage({ k: 'd', to: this.peer, cid: this.cid, data: JSON.parse(JSON.stringify(data)) });
+    if (!this.open) return;
+    // BroadcastChannel이 위치 패킷을 복사하므로 로컬 레이스에서는 JSON 왕복을 생략한다.
+    const state = data?.t === 's' || (data?.t === 'fast-fallback' && data.data?.t === 's');
+    chan().postMessage({ k: 'd', to: this.peer, cid: this.cid, data: state ? data : JSON.parse(JSON.stringify(data)) });
   }
   close() {
     if (!this._peer.conns.has(this.cid)) return;
