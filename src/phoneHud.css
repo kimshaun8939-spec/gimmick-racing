@@ -1,0 +1,21 @@
+/* 휴대폰(낮은 가로 화면·좁은 세로 화면)에서 주행 중 팝업을 작게 (2026-12-02, 사용자 "핸드폰은 화면이 작아서 팝업을 작게")
+   랩 완료 띠·가운데 알림·랩 요약·에이펙스/코너 알림·업적 알림·경험치 칩·순위 변화. PC·아이패드는 그대로 */
+@media (max-height: 520px) and (orientation: landscape), (max-width: 600px) and (orientation: portrait) {
+  #banner { top: 54px !important; padding: 4px 16px 5px !important; border-radius: 8px !important; }
+  #banner b { font-size: 16px !important; letter-spacing: .02em !important; }
+  #banner.final b { font-size: 19px !important; }
+  #banner span { font-size: 10.5px !important; }
+  #banner.fastest { top: 88px !important; }
+  #toast { font-size: 17px !important; top: 17% !important; }
+  #lapSum { top: calc(17% + 26px) !important; font-size: 11px !important; gap: 4px !important; }
+  #lapSum .sx { font-size: 10px !important; padding: 1px 5px !important; }
+  #bigText { font-size: 54px !important; }
+  #posFlash { font-size: 13px !important; }
+  body .apex-notice, body.touch-on .apex-notice { font-size: 14px !important; top: 20% !important; }
+  body .corner-notice { font-size: 10.5px !important; top: calc(20% + 22px) !important; padding: 3px 8px !important; }
+  body .mt-notice { top: 64px !important; right: 10px !important; padding: 7px 12px 7px 9px !important; gap: 8px !important; max-width: min(240px, calc(100vw - 20px)) !important; }
+  body .mt-notice-medal { font-size: 20px !important; }
+  body .mt-notice b { font-size: 12px !important; line-height: 1.4 !important; }
+  body .mt-notice small, body .mt-notice em { font-size: 8.5px !important; }
+  body #xpPill { transform: scale(.8) !important; transform-origin: top right !important; }
+}

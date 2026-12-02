@@ -41,13 +41,24 @@ try {
           const files = (ver.files || []).filter(f => !String(f).replace(/^\.\//, '').startsWith('src/vendor/'));
           say(t("loading_update", { done: 0, total: formatNumber(files.length) }));
           progress?.style.setProperty('--wheel-progress', 0);
-          const loaded = await Promise.all(files.map(async f => {
-            let ok = false;
-            try { ok = (await fetch(f, { cache: 'reload', signal: AbortSignal.timeout(20000) })).ok; } catch {}
-            done++;
-            say(t("loading_update", { done: formatNumber(done), total: formatNumber(files.length) }));
-            progress?.style.setProperty('--wheel-progress', Math.round(done / Math.max(1, files.length) * 100));
-            return ok;
+          // 2026-12-02: 460개를 한꺼번에 받으면 아이패드·약한 와이파이에서 몇 개가 실패함 → 6개씩 나눠 받고, 실패한 파일은 3번까지 다시 받음
+          const getOne = async (f) => {
+            for (let tries = 0; tries < 4; tries++) {
+              try { if ((await fetch(f, { cache: 'reload', signal: AbortSignal.timeout(20000) })).ok) return true; } catch {}
+              await new Promise(r => setTimeout(r, 400 * (tries + 1)));
+            }
+            return false;
+          };
+          const loaded = new Array(files.length);
+          let next = 0;
+          await Promise.all(Array.from({ length: Math.min(6, files.length) }, async () => {
+            while (next < files.length) {
+              const i = next++;
+              loaded[i] = await getOne(files[i]);
+              done++;
+              say(t("loading_update", { done: formatNumber(done), total: formatNumber(files.length) }));
+              progress?.style.setProperty('--wheel-progress', Math.round(done / Math.max(1, files.length) * 100));
+            }
           }));
           if (!loaded.every(Boolean)) throw new Error(t("i_didn_t_get_all_the"));
         }
