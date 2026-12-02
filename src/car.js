@@ -29,6 +29,7 @@ const NOSPIN = !(typeof location !== 'undefined' && new URLSearchParams(location
 // spin2 (2026-11-25, 사용자 장면 파일: 브레이크·액셀 뗌·다시 밟기 + 끝까지 꺾기에서 꼬리가 12~17°까지 흘러 머리가 초당 40~50° 돎 = '스핀처럼'):
 //   미끄럼각 상한을 '지금 회전을 따라가는 데 필요한 각 × needMul + slipExtra'로 낮춤 (car.json spin2). &spin2=0 = 예전(nospin 한계만)
 const SPIN2 = NOSPIN && !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('spin2') === '0');
+const RUB_YAW_TAU = 0.065;
 const _q = new THREE.Quaternion();
 const _v = new THREE.Vector3();
 
@@ -247,6 +248,7 @@ export class Car {
     this.hitT = this.hitTurn = 0;
     this._impactGrip = this._recoverOn = false;
     this._departSpeed = 0;
+    this._rubAt = -Infinity;
     this._wallNormal = null;
     this._wallAt = -Infinity;
     this.jumpStall = 0; // 부정 출발로 시동 꺼진 남은 시간
@@ -770,7 +772,7 @@ export class Car {
 
   // 속도별 조향비는 기존 코너 성능에 맞춤. 차 길이 약 65%를 축간거리로 쓴다.
   // yaw = v/L * tan(delta) * cos(beta), beta = atan(lr/L * tan(delta)).
-  feel2Turn(dt, want, v, f) {
+  feel2Turn(dt, want, v, f, rubExit) {
     const F = this.cfg.feel2;
     if (!this._feel2Wheelbase) {
       const b = this.hitbox;
@@ -782,7 +784,7 @@ export class Car {
     const beta = Math.atan(F.rearFraction * Math.tan(delta));
     const target = v / L * Math.sign(f || 1) * Math.tan(delta) * Math.cos(beta);
     const fast = THREE.MathUtils.clamp(v / this.cfg.maxSpeed, 0, 1);
-    const tau = THREE.MathUtils.lerp(F.yawLow, F.yawHigh, fast);
+    const tau = rubExit ? RUB_YAW_TAU : THREE.MathUtils.lerp(F.yawLow, F.yawHigh, fast);
     this.yawRate += (target - this.yawRate) * (1 - Math.exp(-dt / tau));
     this.feel2Delta = delta;
     // 저속에서는 뒷바퀴 쪽 회전축. 고속에서는 각도가 작아져 자연 미끄러짐을 남긴다.
@@ -997,10 +999,16 @@ export class Car {
     const rearCap = lat * tire.rearGrip * (1 + tire.loadShift * this.load) * (1 - tire.wheelspinSlide * rearSpinK * this.wheelspin) * (1 - (tire.capShare ?? 0.5) * Math.min(0.6, powerSlide + (tire.liftOff ?? 0.4) * this.liftOff));
     const NS = NOSPIN ? cfg.nospin || {} : null;
     const slip0 = this.slip; // nospin: 이 스텝 시작 때 미끄럼각 (이보다, 그리고 한계보다 더 커지는 회전은 막음)
+    // 옆 차에서 벗어나려고 깊게 꺾으면 기존 코너 조향이 풀리기를 기다리지 않는다.
+    // 접지·미끄럼각 한계와 벽에서의 회복은 그대로 적용한다.
+    const rubExit = !wallSlide && !this._impactGrip && f > 12 && this.simT - this._rubAt < 0.22 &&
+      Math.abs(c.steer) >= 0.95 && c.steer * (c.steer - this.steerIn) > 0.18 &&
+      c.steer * this.right.dot(this._rubNormal) > 0.55;
+    const steer = rubExit ? c.steer : this.steerIn;
     let turn;
     this.understeer = 0;
     {
-      let want = this.steerIn * cfg.steerRate * speedK * highK * Math.sign(f || 1);
+      let want = steer * cfg.steerRate * speedK * highK * Math.sign(f || 1);
       // 앞바퀴 한계: 무게가 뒤로 쏠리면(가속 중) 앞이 가벼워져 덜 돎 → 언더스티어
       //   앞바퀴 굴림(fwd)은 헛돌면 앞이 더 밀림 (frontSpinK)
       //   앞바퀴 굴림은 코너에서 힘을 많이 쓰면 앞이 옆으로 덜 버팀 (tire.powerPush, 토크 언더스티어)
@@ -1019,8 +1027,8 @@ export class Car {
       }
       // 차체는 무게가 있어서 회전도 서서히 붙음
       // 빠를수록 차체가 묵직하게 늦게 돎
-      const yawResp = tire.yawResponse * (1 - (tire.yawResponseHighSpeed || 0) * fastK);
-      if (feel2) turn = this.feel2Turn(dt, want, vNow, f);
+      const yawResp = rubExit ? 1 / RUB_YAW_TAU : tire.yawResponse * (1 - (tire.yawResponseHighSpeed || 0) * fastK);
+      if (feel2) turn = this.feel2Turn(dt, want, vNow, f, rubExit);
       else {
         this.yawRate = THREE.MathUtils.lerp(this.yawRate, want, 1 - Math.exp(-yawResp * dt));
         turn = this.yawRate;

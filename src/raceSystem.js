@@ -461,6 +461,11 @@ export async function createRaceSystem(o) {
     }
     return out;
   }
+  function noteRub(c, normal, sign) {
+    if (!c.grounded || c.flying || c.up.y < 0.7) return;
+    (c._rubNormal ??= new THREE.Vector3()).copy(normal).multiplyScalar(sign);
+    c._rubAt = c.simT;
+  }
   const RF = NOSPIN && QS.get('rearfix') !== '0' ? CC.rearFix : null; // 2026-12-02 기본 켬 (&rearfix=0 = 예전)
   const _rearDir = new THREE.Vector3(), _rearGap = new THREE.Vector3();
   const rearPairs = RF ? new Map() : null;
@@ -532,7 +537,7 @@ export async function createRaceSystem(o) {
   }
   function softContact(a, b, bStatic, share, sideHit, depth) {
     velN(a, _va);
-    if (bStatic) _vb.copy(b.fwd).multiplyScalar(b.speed || 0);
+    if (bStatic) _vb.copy(b.vel);
     else velN(b, _vb);
     const rel = _va.dot(_n) - _vb.dot(_n);
     let rear = null, closing = 0;
@@ -568,6 +573,8 @@ export async function createRaceSystem(o) {
     if (!bStatic) b.pos.addScaledVector(_n, -separate * (1 - share));
     const sa0 = a.speed, sb0 = b.speed || 0;
     if (sideHit) {
+      noteRub(a, _n, 1);
+      if (!bStatic) noteRub(b, _n, -1);
       // 나란히 비빔: 앞 속도는 두 차 모두 아주 조금만 (contact.scrub, 닿은 스텝마다)
       const keep = 1 - (CC.scrub ?? SIDE_SCRUB);
       a.speed *= keep;
@@ -582,7 +589,7 @@ export async function createRaceSystem(o) {
       //   나란히·비스듬히 파고든 경우는 옆으로만 밀어냄 (예전엔 비스듬히 밀면 두 차 모두 스텝마다 앞 속도를 잃어 0.3초에 20~35 km/h 느려졌음)
       const par = Math.abs(a.fwd.x * b.fwd.x + a.fwd.z * b.fwd.z) > 0.8;
       let nf;
-      if (C2 && !bStatic) {
+      if (C2) {
         // contact2: 두 차 진행 방향의 평균 기준 (예전엔 a = 늘 플레이어 기준)
         const fa = flatDir(a, _fa), ax = fa.x, az = fa.z, fb = flatDir(b, _fa), sg = Math.sign(ax * fb.x + az * fb.z) || 1;
         const mx = ax + fb.x * sg, mz = az + fb.z * sg, ml = Math.hypot(mx, mz) || 1;
@@ -946,7 +953,7 @@ export async function createRaceSystem(o) {
         else b.chkT = b.slowT = b.offT = b.wrongT = 0;
       } else b.lateral = bc.trackInfo ? bc.trackInfo.lateral : 0;
     }
-    // 차끼리 충돌 (플레이어 + 봇), 온라인 상대는 움직이지 않는 벽처럼 (내 차만 밀림)
+    // 차끼리 충돌. 온라인 상대는 화면 보간과 분리된, 현재 물리 시각의 위치를 쓴다.
     // 완주한 봇은 (천천히 돌며 길을 막으므로) 다른 차와 부딪히지 않음
     let bodyCount = 1, bodiesChanged = stepBodies[0] !== car;
     for (const b of bots) if (!b.finished) { if (stepBodies[bodyCount] !== b.car) bodiesChanged = true; bodyCount++; }
@@ -957,22 +964,28 @@ export async function createRaceSystem(o) {
     const bodies = stepBodies;
     rearPairs?.clear();
     for(const c of bodies)c._hitboxPeers=bodies;
+    const remotes = stepRemotes;
+    remotes.length = 0;
     for (const e of opponents.entries) if (e.remote && e.target) {
-      e.view.look=e.look;e.view._hitboxPeers=bodies;
-      e.view.hitboxProgress=e.target.accelProgress??e.target.accelP;advanceHitbox(e.view,dt);
+      const progress = e.target.accelProgress ?? e.target.accelP;
+      e.view._hitboxPeers = bodies;
+      e.view.hitboxProgress = progress;
+      advanceHitbox(e.view, dt);
+      const pose = opponents.sampleRemote(e, time);
+      if (!pose) continue;
+      pose._hitboxPeers = bodies;
+      pose.hitboxProgress = progress;
+      advanceHitbox(pose, dt);
+      e.lateral = track.nearest(pose.pos).lateral;
+      remotes.push(pose);
     }
     if (NOSPIN) for (const c of bodies) applyNudge(c, dt);
     for (let i = 0; i < bodies.length; i++) for (let k = i + 1; k < bodies.length; k++) collide(bodies[i], bodies[k], false);
-    for (const e of opponents.entries) {
-      if (!e.remote || !e.target) continue;
-      e.lateral = track.nearest(e.view.pos).lateral; // 봇이 온라인 상대도 피하게
-      e.view.look = e.look;
-      collide(car, e.view, true);
-      for (const b of bots) collide(b.car, e.view, true);
+    for (const pose of remotes) {
+      collide(car, pose, true);
+      for (const b of bots) collide(b.car, pose, true);
     }
     // hitbox2: 3대 이상 연쇄 접촉도 같은 스텝 안에 풀기. 속도/요/잔여 밀림은 재적용하지 않음.
-    const remotes=stepRemotes; remotes.length=0;
-    for(const e of opponents.entries)if(e.remote&&e.target)remotes.push(e.view);
     for(let pass=0;pass<128;pass++) {
       let remaining=0;
       const separate=(a,b,staticB)=>{

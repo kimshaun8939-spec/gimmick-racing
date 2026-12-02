@@ -228,6 +228,7 @@ export function createOpponents(scene, gridDisplayView) {
       look: opts.look || '#4fc3ff',
       color: lookColor(opts.look),
       remote: !!opts.remote,
+      collision: opts.remote ? fakeCar() : null,
       isBot: !!extra.car,
       car: extra.car || null, // 봇: 진짜 Car (물리)
       view: extra.car || fakeCar(), // 모델이 읽는 상태
@@ -244,7 +245,18 @@ export function createOpponents(scene, gridDisplayView) {
       set(state) {
         if (!state) return;
         const v = entry.view;
-        const first = !entry.target;
+        const previous = entry.target;
+        const first = !previous;
+        entry.collisionTurn = 0;
+        const interval = (state.sampleTime - previous?.sampleTime) / 1000;
+        if (entry.remote && state.fwd && previous?.fwd && state.pos && previous.pos && interval > 0 && interval <= 0.25) {
+          const [x, y, z] = state.pos, [px, py, pz] = previous.pos;
+          const [fx, , fz] = state.fwd, [qx, , qz] = previous.fwd;
+          // 복귀로 위치가 크게 바뀌면 이전 차 방향으로 예측하지 않는다.
+          if (Math.hypot(x - px, y - py, z - pz) < 0.75 + 100 * interval) {
+            entry.collisionTurn = THREE.MathUtils.clamp(Math.atan2(qz * fx - qx * fz, qx * fx + qz * fz) / interval, -1.5, 1.5);
+          }
+        }
         entry.target = state;
         entry.recvT = performance.now();
         if (first && state.pos) {
@@ -280,6 +292,32 @@ export function createOpponents(scene, gridDisplayView) {
       },
     };
     return handle;
+  }
+
+  // 화면에서 부드럽게 뒤따르는 위치와 별개로, 물리 스텝 시각의 상대 차를 계산한다.
+  const predictionVelocity = new THREE.Vector3();
+  function sampleRemote(entry, time) {
+    const s = entry.target, v = entry.collision;
+    if (!s?.pos) return null;
+    const age = Number.isFinite(s.raceTime) ? time - s.raceTime : (performance.now() - entry.recvT) / 1000;
+    if (age > 0.35) return null;
+    const lag = THREE.MathUtils.clamp(age, 0, 0.18);
+    v.look = entry.look;
+    v.pos.fromArray(s.pos);
+    v.fwd.fromArray(s.fwd || [0, 0, 1]).normalize();
+    v.up.fromArray(s.up || [0, 1, 0]).normalize();
+    v.speed = s.speed || 0;
+    if (s.velocity) v.vel.fromArray(s.velocity);
+    else v.vel.copy(v.fwd).multiplyScalar(v.speed);
+    v.mode = s.mode || 'normal';
+    v.form = s.form || null;
+    v.flying = !!s.flying;
+    v.grounded = s.grounded ?? !v.flying;
+    const turn = v.grounded ? entry.collisionTurn * lag : 0;
+    v.pos.addScaledVector(predictionVelocity.copy(v.vel).applyAxisAngle(v.up, turn / 2), lag);
+    v.vel.applyAxisAngle(v.up, turn);
+    v.fwd.applyAxisAngle(v.up, turn);
+    return v;
   }
 
   /** 온라인 상대: 받은 상태 쪽으로 부드럽게 (조금 앞을 예측해서 늦게 보이지 않게) */
@@ -388,5 +426,6 @@ export function createOpponents(scene, gridDisplayView) {
       changeFns.push(fn);
     },
     render,
+    sampleRemote,
   };
 }

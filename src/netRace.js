@@ -117,12 +117,15 @@ export async function startNetRace(game, params) {
   function applyState(id, s) {
     const pl = net.players.get(id);
     if (!pl || !s.p) return;
+    if (Number.isFinite(s.seq) && s.seq <= pl.last?.seq) return;
     pl.last = s;
     pl.lastAt = performance.now();
+    const age = hostClockReady() && Number.isFinite(s.ts) ? Math.max(0, (nowHost() - s.ts) / 1000) : 0;
     if (pl.opp)
       pl.opp.set({
         pos: s.p, fwd: s.f, up: s.u, speed: s.v, lap: s.l, progress: s.pr, finished: !!s.fin, finishTime: s.ft ?? null, bestLap: s.bl ?? null,
-        mode: s.m, form: s.fo || null, flying: !!s.fl,
+        mode: s.m, form: s.fo || null, flying: !!s.fl, grounded: s.g === undefined ? !s.fl : !!s.g,
+        velocity: s.dv, raceTime: race.clock - age, sampleTime: s.ts,
       });
   }
 
@@ -154,16 +157,20 @@ export async function startNetRace(game, params) {
     if (race.nextCp === 0 && t > 0.5) t -= 1; // 출발선 바로 뒤(지난 바퀴 끝부분)
     return Math.max(0, Math.min(laps, (race.lap - 1) + t));
   }
+  let stateSeq = 0;
   function myState() {
     const c = game.car;
     return {
       t: 's',
       id: pid,
-      ts: Math.round(nowHost()),
+      seq: ++stateSeq,
+      ts: hostClockReady() ? Math.round(nowHost()) : undefined,
       p: [r2(c.pos.x), r2(c.pos.y), r2(c.pos.z)],
       f: [r3(c.fwd.x), r3(c.fwd.y), r3(c.fwd.z)],
       u: [r3(c.up.x), r3(c.up.y), r3(c.up.z)],
       v: r2(c.forwardSpeed || 0),
+      dv: [r2(c.vel.x + (c.cNudge?.x || 0)), r2(c.vel.y), r2(c.vel.z + (c.cNudge?.z || 0))],
+      g: c.grounded ? 1 : 0,
       l: Math.min(race.lap, totalLaps()),
       pr: r3(myProgress()),
       m: c.mode,
@@ -175,6 +182,7 @@ export async function startNetRace(game, params) {
     };
   }
   const totalTime = () => race.lapTimes.reduce((a, b) => a + b, 0);
+  const hostClockReady = () => isHost || !!net.link?.clock.samples.length;
   const nowHost = () => (isHost ? performance.now() : net.link ? net.link.hostNow() : performance.now());
   let sentFinish = false;
   let sendN = 0;
