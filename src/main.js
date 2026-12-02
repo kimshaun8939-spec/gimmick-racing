@@ -223,8 +223,18 @@ const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 3000);
 const postFx = gfx2 ? (await import('./postFx.js')).createPostFx(renderer, scene, camera, () => settings.get('quality'), mapName) : null;
 const drawScene = () => postFx && gfxEnabled(mapName) && !(settings.get('quality') === 'auto' && autoRes.postOff) ? postFx.render() : renderer.render(scene, camera);
 
+// 아이패드 같은 4:3 화면: 세로 시야각을 그대로 두면 옆이 잘려 차가 크게 보임 → 16:10 기준 가로 시야를 지킴 (2026-12-02, 사용자 아이패드 사진)
+//   아이폰·아이패드 앱 모드(상태 표시줄 반투명)에서는 화면 높이가 위 여백만큼 짧게 잡혀 아래에 띠가 생김 → 캔버스 실제 크기로
+const WIDE_ASPECT = 1.6; // 16:10 노트북·16:9 모니터는 그대로, 그보다 네모난 화면(아이패드 4:3 등)만
+function fovForAspect(f) {
+  const a = camera.aspect;
+  if (!(a > 0) || a >= WIDE_ASPECT) return f;
+  const k = WIDE_ASPECT / Math.max(a, 1.2);
+  return Math.min(f + 22, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(f) / 2) * k)));
+}
 function resize() {
-  const w = innerWidth, h = innerHeight;
+  const cv = renderer.domElement;
+  const w = innerWidth, h = Math.max(innerHeight, cv.clientHeight || 0);
   renderer.setSize(w, h, false);
   postFx?.resize();
   camera.aspect = w / h;
@@ -1199,7 +1209,7 @@ function updateCamera(dt) {
   const boosting = car.boostTime > 0 || car.form === 'spike' || car.itemBoostT > 0;
   cam.boostK = THREE.MathUtils.lerp(cam.boostK, boosting ? 1 : 0, 1 - Math.exp(-(boosting ? 5 : 2) * dt));
   const targetFov = CAM.fovBase + camViews.fovAdd + (CAM.fovSpeed * cam.sk + CAM.fovBooster * cam.boostK) * camViews.fovSpeedK; // 시점마다 시야 조금씩 (1인칭은 빠를 때 덜 넓어짐)
-  camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-CAM.fovRate * dt));
+  camera.fov = THREE.MathUtils.lerp(camera.fov, fovForAspect(targetFov), 1 - Math.exp(-CAM.fovRate * dt));
   camera.updateProjectionMatrix();
   // 시점 (camViews.js): 보닛·운전석이면 카메라를 차에 붙임. 그리드 소개·결과 화면·튜토리얼 시범·테스트 카메라에서는 기본 시점
   const tut = window.game && window.game.tutorial;
