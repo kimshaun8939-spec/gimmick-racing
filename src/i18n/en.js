@@ -3797,5 +3797,17 @@ export default {
   "your_own_assembly": "Your own assembly",
   "your_own_garage": "Your own garage",
   "your_racing_progress": "Your racing progress",
-  "your_shards_open_shop": "Your shards · Open shop"
+  "your_shards_open_shop": "Your shards · Open shop",
+  "touch_edit_entry": "Change the position, size, and opacity of the buttons you use while racing.",
+  "touch_edit_title": "Edit Touch Buttons",
+  "touch_pedal_help": "Hold ▲ to accelerate and ▼ to brake.",
+  "touch_quick_help": "Use 👁 to change the view, ↺ to return to the track, and ☰ to pause.",
+  "touch_line_help": "Green means accelerate, yellow means lift off, and red means brake.",
+  "touch_steer_help": "Adjust how strongly the car responds to steering input.",
+  "touch_settings_note": "General settings apply immediately. Save your touch layout in the editor.",
+  "touch_edit_hint": "Drag a button to move it. Select a button to change its size and opacity.",
+  "touch_edit_opacity": "Opacity",
+  "touch_edit_reset": "Reset",
+  "touch_edit_conflict": "Buttons overlap. Move to an open spot or make the button smaller.",
+  "touch_edit_save_error": "Couldn't save the layout. Check your browser storage."
 };

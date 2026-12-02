@@ -1,4 +1,4 @@
-﻿/* hudlayout: 경기 화면 전용. 홈·차고 공용 스타일은 변경하지 않는다. */
+/* hudlayout: 경기 화면 전용. 홈·차고 공용 스타일은 변경하지 않는다. */
 body { --hl-map:196px; --hl-record:232px; --hl-edge:16px; }
 body #leftCol, body.touch-on #leftCol { left:auto!important; right:calc(var(--hl-edge) + var(--hl-map) + 12px); top:var(--hl-edge)!important; width:var(--hl-record)!important; transform:none; }
 body #minimap, body.touch-on #minimap { box-sizing:border-box; right:var(--hl-edge); top:var(--hl-edge); width:var(--hl-map); height:var(--hl-map); padding:8px; border-radius:18px; }
@@ -71,7 +71,6 @@ body.noMinimap #leftCol { right:var(--hl-edge); }
 }
 /* 2차: 출발 신호·알림과 오른쪽 기록 칸 사이 간격을 확보. */
 body #xpPill { top:calc(var(--hl-edge) + var(--hl-map) + 12px)!important; right:var(--hl-edge)!important; left:auto!important; transform:none!important; }
-body.touch-on #touchCtl [data-tap="menu"] { display:none; }
 @media(max-width:600px) {
  body #startLights,body.touch-on #startLights { top:var(--hl-edge); left:auto; right:var(--hl-edge); transform:none; }
  body #xpPill { top:220px!important; }
@@ -118,7 +117,7 @@ body #tutorial.acad .tut-card.ac-short-frame > .tut-top,
 body #tutorial.acad .tut-card.ac-short-frame > .tut-btns { flex-shrink:0; }
 body #tutorial.acad .tut-card.ac-short-frame > .tut-btns { position:static!important; }
 /* 복귀·시점은 가로에서 순위와 기록 사이, 세로에서 미니맵 아래에 둬요. */
-body.touch-on {
+html.touch-mode body {
  --hl-touch-left: max(var(--hl-edge), env(safe-area-inset-left));
  --hl-touch-top: max(var(--hl-edge), env(safe-area-inset-top));
  --hl-touch-right: max(var(--hl-edge), env(safe-area-inset-right));
@@ -128,24 +127,23 @@ body.touch-on #raceBox { left:var(--hl-touch-left); }
 body.touch-on #minimap { right:var(--hl-touch-right); top:var(--hl-touch-top); }
 body.touch-on #leftCol { right:calc(var(--hl-touch-right) + var(--hl-map) + 12px); top:var(--hl-touch-top)!important; }
 body.touch-on.noMinimap #leftCol { right:var(--hl-touch-right); }
-body.touch-on #touchCtl .tc-small {
+html.touch-mode :is(#touchCtl, .te-preview) .tc-small {
  top:calc(var(--hl-touch-top) + 56px); bottom:auto; left:calc(var(--hl-touch-left) + 218px);
  right:auto; flex-direction:row; gap:6px;
 }
-body.touch-on #touchCtl .tc-small .tc-cam { position:static!important; }
 @media(max-width:600px) {
  body.touch-on #minimap { top:max(72px, calc(env(safe-area-inset-top) + 56px)); }
  body.touch-on #leftCol { top:max(72px, calc(env(safe-area-inset-top) + 56px))!important; }
  body.touch-on #startLights { top:var(--hl-touch-top); right:var(--hl-touch-right); }
  body.touch-on #speedBox { top:max(280px, calc(env(safe-area-inset-top) + 250px)); }
- body.touch-on #touchCtl .tc-small { top:max(216px, calc(env(safe-area-inset-top) + 200px)); right:calc(var(--hl-touch-right) + 98px); left:auto; }
+ html.touch-mode :is(#touchCtl, .te-preview) .tc-small { top:max(216px, calc(env(safe-area-inset-top) + 200px)); right:calc(var(--hl-touch-right) + 98px); left:auto; }
 }
 @media(max-width:600px) and (orientation:portrait) {
  body.touch-on .nr-hints { top:auto; bottom:calc(max(12px, env(safe-area-inset-bottom)) + 120px); }
 }
 @media(max-height:450px) and (min-width:601px) {
  body.touch-on #startLights { left:calc(var(--hl-touch-left) + 165px); top:var(--hl-touch-top); }
- body.touch-on #touchCtl .tc-small { left:calc(var(--hl-touch-left) + 178px); }
+ html.touch-mode :is(#touchCtl, .te-preview) .tc-small { left:calc(var(--hl-touch-left) + 178px); }
  body.touch-on #flyGauge,body.touch-on #flyGauge.on { right:180px!important; }
  body.touch-on #topLeft:has(#ghostDelta.on) #best { display:block; }
 }

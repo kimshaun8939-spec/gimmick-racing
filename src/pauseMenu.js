@@ -7,6 +7,8 @@ import { fmtTime } from './records.js';
 import { actionsFor } from './keybinds.js';
 import { pad, padKbd } from './gamepad.js';
 import { enterView, reducedMotion } from './viewFx.js';
+import { touchMode } from './touch.js';
+import { openTouchEditor } from './touchEdit.js';
 
 /**
  * @param {object} o
@@ -29,7 +31,7 @@ export function createPauseMenu(o) {
           <button class="gm-btn" data-act="photo" data-nav hidden><span class="pm-icon" aria-hidden="true">◉</span><span class="pm-label">${t("photo_mode")}<small>${t("a_picture_of_the_stopped_scene")}</small></span></button>
           
           <button class="gm-btn" data-act="settings" data-nav><span class="pm-icon" aria-hidden="true">⚙</span><span class="pm-label">${t("settings")}<small>${t("sound_screen_driving_help")}</small></span></button>
-          <button class="gm-btn" data-act="keys" data-nav><span class="pm-icon" aria-hidden="true">⌨</span><span class="pm-label">${t("changing_the_control_key")}<small>${t("keyboard_gamepad")}</small></span></button>
+          <button class="gm-btn" data-act="keys" data-nav><span class="pm-icon" aria-hidden="true">⌨</span><span class="pm-label"><span>${t("changing_the_control_key")}</span><small>${t("keyboard_gamepad")}</small></span></button>
           <button class="gm-btn" data-act="controls" data-nav><span class="pm-icon" aria-hidden="true">?</span><span class="pm-label">${t("controls")}<small>${t("learn_to_drive_and_transform")}</small></span></button>
           
           <button class="gm-btn" data-act="car" data-nav><span class="pm-icon" aria-hidden="true">🏎</span><span class="pm-label">${t("change_the_car")}<small>${t("depart_by_another_car")}</small></span></button>
@@ -53,7 +55,17 @@ export function createPauseMenu(o) {
   let open = false, page = null;
   let closeTimer;
 
+  function renderKeysShortcut() {
+    const mobile = touchMode();
+    const shortcut = root.querySelector('[data-act="keys"]');
+    shortcut.querySelector('.pm-icon').textContent = mobile ? '✥' : '⌨';
+    shortcut.querySelector('.pm-label > span').textContent = t(mobile ? 'touch_edit_title' : 'changing_the_control_key');
+    shortcut.querySelector('small').textContent = t(mobile ? 'touch' : 'keyboard_gamepad');
+  }
+  window.addEventListener('gimmick:control-device', renderKeysShortcut);
+
   function renderInfo() {
+    renderKeysShortcut();
     const i = o.getInfo();
     root.classList.toggle('pm-online', !!i.online);
     const resumeKey = root.querySelector('[data-act="resume"] kbd');
@@ -88,8 +100,8 @@ export function createPauseMenu(o) {
     side.querySelectorAll('[data-act]').forEach((b) => b.classList.toggle('cur', b.dataset.act === name));
     closePageBtn.style.display = name ? '' : 'none';
     if (name === 'settings' || name === 'keys') {
-      pageTitle.textContent = name === 'keys' ? t("operation_key") : t("settings");
-      setPanel.showTab(name === 'keys' ? (pad.usingPad() ? 'pad' : 'keys') : 'general', false); // 패드로 연 거면 게임패드 탭
+      pageTitle.textContent = t(name === 'keys' ? touchMode() ? 'touch_edit_title' : 'operation_key' : 'settings');
+      setPanel.showTab(name === 'keys' ? (!touchMode() && pad.usingPad() ? 'pad' : 'keys') : 'general', false);
       pageBody.appendChild(setPanel.el);
       setPanel.refresh();
     } else if (name === 'controls') {
@@ -144,6 +156,7 @@ export function createPauseMenu(o) {
       uiSound('select');
       const first = pageBody.querySelector('[data-nav]');
       if (first && page) first.focus({ preventScroll: true });
+      if (name === 'keys' && page === name && touchMode()) openTouchEditor();
     } else if (name === 'closePage') {
       const back = side.querySelector(`[data-act="${page}"]`);
       showPage(null);

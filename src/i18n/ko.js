@@ -3797,5 +3797,17 @@ export default {
   "your_own_assembly": "나만의 조립",
   "your_own_garage": "나만의 차고",
   "your_racing_progress": "나의 드라이버 여정",
-  "your_shards_open_shop": "내 조각 · 상점 열기"
+  "your_shards_open_shop": "내 조각 · 상점 열기",
+  "touch_edit_entry": "레이스에서 쓰는 버튼의 위치, 크기, 투명도를 바꿀 수 있어요.",
+  "touch_edit_title": "터치 버튼 편집",
+  "touch_pedal_help": "▲를 눌러 가속하고, ▼를 눌러 감속해요.",
+  "touch_quick_help": "👁은 시점 바꾸기, ↺는 도로로 복귀, ☰는 일시정지예요.",
+  "touch_line_help": "초록은 가속, 노랑은 가속을 멈추기, 빨강은 브레이크예요.",
+  "touch_steer_help": "조향 입력에 차가 얼마나 크게 반응할지 바꿔요.",
+  "touch_settings_note": "일반 설정은 바로 적용돼요. 터치 버튼 배치는 편집 화면에서 저장해요.",
+  "touch_edit_hint": "버튼을 끌어 옮기고, 고른 버튼의 크기와 투명도를 바꿔요.",
+  "touch_edit_opacity": "투명도",
+  "touch_edit_reset": "기본값으로",
+  "touch_edit_conflict": "버튼이 겹쳐요. 빈 자리로 옮기거나 크기를 줄여 주세요.",
+  "touch_edit_save_error": "배치를 저장할 수 없어요. 브라우저 저장 공간을 확인해 주세요."
 };

@@ -7,7 +7,8 @@ import { getLanguage, setLanguage, t } from './i18n.js';
 import { setMix } from './audioMix.js';
 import { keybinds, PRESETS, createKeybindPanel, codeLabel, actionVisible } from './keybinds.js';
 import { pad, createPadPanel } from './gamepad.js';
-import { touchWanted, touchSteeringCue, touchSteeringHint } from './touch.js';
+import { syncTouchMode, touchMode, touchSteeringCue, touchSteeringHint } from './touch.js';
+import { openTouchEditor } from './touchEdit.js';
 import { enterView, finishViewTransition, tabDirection } from './viewFx.js';
 
 const KEY = 'gimmick.settings';
@@ -189,6 +190,9 @@ function createStore() {
 }
 
 export const settings = createStore();
+// 이 모듈과 touch.js가 서로 설정을 쓰므로 가져오기를 마친 뒤에 적용해요.
+queueMicrotask(syncTouchMode);
+settings.onChange(key => { if (key === 'touchCtl') syncTouchMode(); });
 const syncMenuMotion = () => document.documentElement.classList.toggle('menu-reduce-motion', settings.get('reducedMotion'));
 syncMenuMotion();
 settings.onChange(key => {
@@ -367,7 +371,7 @@ export function createSettingsPanel(opts = {}) {
   wrap.className = 'gm-setwrap';
   wrap.innerHTML = `<div class="gm-set-tabs" role="tablist">
       <button class="gm-tab on" data-tab="general" data-nav role="tab">${t("general")}</button>
-      <button class="gm-tab" data-tab="keys" data-nav role="tab">${t("key_bindings")}<span class="badge" hidden>!</span></button>
+      <button class="gm-tab" data-tab="keys" data-nav role="tab"><span class="gm-keys-label">${t("key_bindings")}</span><span class="badge" hidden>!</span></button>
       <button class="gm-tab" data-tab="pad" data-nav role="tab">${t("gamepad")}<span class="dot" hidden></span></button>
     </div>`;
   const root = document.createElement('div');
@@ -393,7 +397,7 @@ export function createSettingsPanel(opts = {}) {
   root.prepend(categories);
   let visibleSettingPage = settingPages[0][0];
   function showSettingPage(id, motion = true) {
-    const page = settingPages.find(p => p[0] === id) || settingPages[0];
+    const page = settingPages.find(p => p[0] === id && (id !== 'touch' || touchMode())) || settingPages[0];
     categories.querySelectorAll('button').forEach(b => { const on = b.dataset.settingPage === page[0]; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
     root.querySelectorAll('.gm-set-group').forEach(g => { g.hidden = !page[2].includes(g.dataset.settingGroup); });
     root.closest('.scroll')?.scrollTo(0,0);
@@ -424,6 +428,12 @@ export function createSettingsPanel(opts = {}) {
   const keyPanel = createKeybindPanel({ sound: uiSound });
   keyPanel.el.hidden = true;
   wrap.appendChild(keyPanel.el);
+  const touchPanel = document.createElement('div');
+  touchPanel.className = 'te-entry';
+  touchPanel.hidden = true;
+  touchPanel.innerHTML = `<p>${t('touch_edit_entry')}</p><button type="button" class="gm-btn" data-nav data-touch-edit>${t('touch_edit_title')}</button>`;
+  touchPanel.querySelector('button').addEventListener('click', openTouchEditor);
+  wrap.appendChild(touchPanel);
   const padPanel = createPadPanel({ sound: uiSound });
   padPanel.el.hidden = true;
   wrap.appendChild(padPanel.el);
@@ -436,14 +446,16 @@ export function createSettingsPanel(opts = {}) {
     const previous = tab;
     tab = name === 'keys' || name === 'pad' ? name : 'general';
     root.hidden = tab !== 'general';
-    keyPanel.el.hidden = tab !== 'keys';
+    const mobile = touchMode();
+    keyPanel.el.hidden = tab !== 'keys' || mobile;
+    touchPanel.hidden = tab !== 'keys' || !mobile;
     padPanel.el.hidden = tab !== 'pad';
     wrap.querySelectorAll('.gm-tab').forEach((b) => {
       const on = b.dataset.tab === tab;
       b.classList.toggle('on', on);
       b.setAttribute('aria-selected', String(on));
     });
-    if (motion && tab !== previous) enterView({ general: root, keys: keyPanel.el, pad: padPanel.el }[tab],
+    if (motion && tab !== previous) enterView({ general: root, keys: mobile ? touchPanel : keyPanel.el, pad: padPanel.el }[tab],
       tabDirection(['general', 'keys', 'pad'], previous, tab), { distance: 12 });
   }
   wrap.querySelector('.gm-set-tabs').addEventListener('click', (e) => {
@@ -451,13 +463,14 @@ export function createSettingsPanel(opts = {}) {
     if (!b) return;
     if (b.dataset.tab !== tab) uiSound('toggle');
     showTab(b.dataset.tab);
+    if (b.dataset.tab === 'keys' && touchMode()) openTouchEditor();
   });
   // 겹치는 키가 있으면 조작키 탭에 빨간 점
-  const keyBadge = () => (wrap.querySelector('.gm-tab .badge').hidden = !keybinds.ACTIONS.some((a) => keybinds.conflictsOf(a.id).length));
+  const keyBadge = () => (wrap.querySelector('.gm-tab .badge').hidden = touchMode() || !keybinds.ACTIONS.some((a) => keybinds.conflictsOf(a.id).length));
   keyBadge();
   const offKeys = keybinds.onChange(() => {
     keyBadge();
-    for (const { d, row } of rows) if (typeof d.desc === 'function') row.querySelector('.gm-set-label small').textContent = d.desc();
+    if (!touchMode()) refreshDescriptions(false);
   });
   const rows = [];
   let group = null, groupEl = null;
@@ -527,6 +540,31 @@ export function createSettingsPanel(opts = {}) {
   const padGroups = [...padPanel.el.querySelectorAll('.kb-group')];
   compactSectionTabs(padPanel.el, [[t("sensitivity_and_vibration"),[padPanel.settingsEl]],[t("driving_and_flying"),padGroups.slice(0,2)],[t("shifting_and_lace"),padGroups.slice(2,4)],[t("help_screen"),padGroups.slice(4)]], t("pad_settings_bundle"));
 
+  function refreshDescriptions(mobile) {
+    const mobileDescriptions = { racingLine: 'touch_line_help', steerSens: 'touch_steer_help' };
+    for (const { d, row } of rows) {
+      if (d.key === 'steerRamp') row.hidden = mobile;
+      if (typeof d.desc !== 'function' && d.key !== 'steerSens') continue;
+      const desc = row.querySelector('.gm-set-label small');
+      const normal = typeof d.desc === 'function' ? d.desc() : d.desc;
+      const mobileKey = mobileDescriptions[d.key];
+      desc.textContent = mobile ? (mobileKey ? t(mobileKey) : '') : normal;
+      desc.hidden = !desc.textContent;
+    }
+  }
+  function refreshDevice() {
+    const mobile = touchMode();
+    categories.querySelector('[data-setting-page="touch"]').hidden = !mobile;
+    wrap.querySelector('.gm-keys-label').textContent = t(mobile ? 'touch_edit_title' : 'key_bindings');
+    foot.querySelector(':scope > span').textContent = t(mobile ? 'touch_settings_note' : 'it_is_saved_immediately_after_changing');
+    keyBadge();
+    refreshDescriptions(mobile);
+    showSettingPage(visibleSettingPage, false);
+    showTab(tab, false);
+  }
+  refreshDevice();
+  window.addEventListener('gimmick:control-device', refreshDevice);
+
   function refresh() {
     for (const { d, ctl } of rows) {
       const v = getValue(d.key);
@@ -593,6 +631,7 @@ export function createSettingsPanel(opts = {}) {
       coachBox.destroy();
       offKeys();
       offPad();
+      window.removeEventListener('gimmick:control-device', refreshDevice);
       keyPanel.destroy();
       padPanel.destroy();
     },
@@ -611,15 +650,19 @@ export function createControlsPage(opts = {}) {
     [0, 1].flatMap((slot) => ids.map((id) => keybinds.get(id)[slot]).filter(Boolean)).map((c) => `<kbd>${codeLabel(c)}</kbd>`).join('') || `<kbd class="none">${t("none")}</kbd>`;
   const row = (keys, what, sub = '') => `<div class="gm-ctl-row"><div class="gm-keys">${keys}</div><div><b>${what}</b>${sub ? `<small>${sub}</small>` : ''}</div></div>`;
   function render() {
-    const touchSec = touchWanted()
-      ? `<section class="gm-touchctl"><h3>${t("touch_controls")}</h3>
-      ${row('<kbd>' + touchSteeringCue() + '</kbd>', t("steering"), touchSteeringHint() + ` ${t("settings_you_can_change_the_steering")}`)}
-      ${row('<kbd>▲</kbd><kbd>▼</kbd>', t("acceleration_break_2"), t("big_button_in_the_lower_right"))}
-      ${row('<kbd>⬆</kbd><kbd>⬇</kbd>', t("ascending_falling"), t("buttons_only_appear_on_airplanes"))}
-      ${row('<kbd>👁</kbd><kbd>↺</kbd><kbd>☰</kbd>', t("vision_return_menu"), t("small_button_on_the_right"))}
-      </section>`
-      : '';
-    el.innerHTML = `${touchSec}
+    if (touchMode()) {
+      const touchRow = (icon, what, sub) => row(`<span class="te-token">${icon}</span>`, t(what), sub);
+      el.innerHTML = `<section class="gm-touchctl"><h3>${t('touch_controls')}</h3>
+        ${touchRow(touchSteeringCue(), 'steering', touchSteeringHint())}
+        ${touchRow('▲ ▼', 'acceleration_break_2', t('touch_pedal_help'))}
+        ${touchRow('⬆ ⬇', 'ascending_falling', t('buttons_only_appear_on_airplanes'))}
+        ${touchRow('👁 ↺ ☰', 'vision_return_menu', t('touch_quick_help'))}
+        ${opts.onEditKeys ? `<button type="button" class="gm-btn small" data-nav data-editkeys>${t('touch_edit_title')}</button>` : ''}
+      </section>`;
+      el.querySelector('[data-editkeys]')?.addEventListener('click', opts.onEditKeys);
+      return;
+    }
+    el.innerHTML = `
     <section><h3>${t("basic_driving", { v1: PRESETS.find(p => p.id === keybinds.preset())?.name || t("my_settings") })}</h3>
       ${row(K('throttle'), t("acceleration"), t("press_and_hold_the_pedal_slowly"))}
       ${row(K('brake'), t("break_reverse"), t("press_while_standing_to_go_back"))}
@@ -657,8 +700,7 @@ export function createControlsPage(opts = {}) {
     </section>
     <p class="gm-tip">${t("if_you_quickly_rub_the_red")} <b>${t("apex_bonus")}</b>${t("your_car_becomes_a_boat_on", { v29: opts.onEditKeys ? `<button class="gm-btn small" data-nav data-editkeys>${t("change_the_control_key")}</button>` : '', v30: keybinds.preset() === 'custom' ? ` <span class="gm-custom">${t("see_it_in_my_settings")}</span>` : '' })}</p>`;
     const sections = [...el.querySelectorAll(':scope > section')];
-    const touch = sections[0]?.classList.contains('gm-touchctl') ? sections.shift() : null;
-    compactSectionTabs(el, [...(touch ? [[t("touch"),[touch]]] : []), [t("driving_and_race"),sections.slice(0,2)],[t("transformation_and_screen"),sections.slice(2,4)],[t("gamepad"),sections.slice(4)]], t("bundle_of_controls"));
+    compactSectionTabs(el, [[t("driving_and_race"),sections.slice(0,2)],[t("transformation_and_screen"),sections.slice(2,4)],[t("gamepad"),sections.slice(4)]], t("bundle_of_controls"));
     const b = el.querySelector('[data-editkeys]');
     if (b) b.addEventListener('click', () => opts.onEditKeys());
   }
@@ -666,6 +708,8 @@ export function createControlsPage(opts = {}) {
   keybinds.onChange(render);
   pad.onChange(render);
   pad.onConnect(render);
+  window.addEventListener('gimmick:control-device', render);
+  settings.onChange(key => { if (key === 'touchSteer' && touchMode()) render(); });
   return el;
 }
 
@@ -753,5 +797,5 @@ export function confirmDialog(title, text, okLabel = t("confirmation"), cancelLa
 
 /** 지금 이 창이 입력을 받는 확인 창을 띄우고 있는지 */
 export function dialogOpen() {
-  return !!document.querySelector('.gm-confirm');
+  return !!document.querySelector('.gm-confirm, .te-dialog[open]');
 }

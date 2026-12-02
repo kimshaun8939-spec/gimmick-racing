@@ -12,16 +12,24 @@ const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 // 휴대폰·태블릿 = 주 입력이 손가락 (pointer: coarse). 터치 화면 노트북은 마우스가 주 입력이라 아님 →
 // 그래도 화면을 손가락으로 실제로 만지면 그때부터 버튼을 보여 줌
 let touchSeen = false;
-try {
-  window.addEventListener('pointerdown', (e) => e.pointerType === 'touch' && (touchSeen = true), { capture: true, passive: true });
-} catch {}
-export const isTouchDevice = () => {
-  try {
-    return touchSeen || matchMedia('(pointer: coarse)').matches;
-  } catch {
-    return false;
-  }
-};
+const coarsePointer = matchMedia('(pointer: coarse)');
+export const isTouchDevice = () => touchSeen || coarsePointer.matches;
+export const touchMode = () => isTouchDevice() || settings.get('touchCtl') === 'on';
+
+export function syncTouchMode() {
+  const mobile = touchMode();
+  const classes = document.documentElement.classList;
+  if (classes.contains('touch-mode') === mobile) return;
+  classes.toggle('touch-mode', mobile);
+  window.dispatchEvent(new Event('gimmick:control-device'));
+}
+
+coarsePointer.addEventListener('change', syncTouchMode);
+window.addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'touch' || touchSeen) return;
+  touchSeen = true;
+  syncTouchMode();
+}, { capture: true, passive: true });
 
 const state = { steer: 0, throttle: 0, brake: 0, climb: false, dive: false };
 const actionListeners = new Set();
@@ -51,8 +59,9 @@ function vibrate() {
 // PC에서 한 번 만진 뒤 키보드로 돌아오면 터치 HUD가 계속 남지 않게 함.
 // capture로 메뉴가 키를 막기 전에 처리. 휴대폰·태블릿과 강제 켜기 설정은 유지.
 window.addEventListener('keydown', (e) => {
-  if (!e.isTrusted || e.gmPad || !touchSeen || matchMedia('(pointer: coarse)').matches) return;
+  if (!e.isTrusted || e.gmPad || !touchSeen || coarsePointer.matches || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
   touchSeen = false;
+  syncTouchMode();
   lastTouchUse = 0;
   releaseAll();
   update();
@@ -67,18 +76,152 @@ function sendEsc() {
 
 /** 켜져야 하나 (설정 + 기기) */
 export function touchWanted() {
-  const v = settings.values.touchCtl || 'auto';
-  return v === 'on' || (v === 'auto' && isTouchDevice());
+  return settings.get('touchCtl') !== 'off' && touchMode();
 }
 
 /** 화면 위 버튼들을 지금 보여 줘야 하나 (메뉴·결과·확인 창·튜토리얼 설명 중에는 숨김) */
 function blocked() {
   const q = (s) => document.querySelector(s);
-  if (q('#pauseMenu.on') || q('#results.on') || q('.gm-confirm') || q('#lobby')) return true;
+  if (q('#pauseMenu.on') || q('#results.on') || q('.gm-confirm, .te-dialog[open]') || q('#lobby') || document.body.classList.contains('replaying')) return true;
   const g = window.game;
   if (g && g.tutorial && ['card', 'demo'].includes(g.tutorial.phase)) return true;
   const ld = q('#loading');
   return !!(ld && !ld.classList.contains('out'));
+}
+
+export function touchButtons() {
+  return `
+    <div class="tc-steerbtns"><button type="button" class="tc-btn tc-left" data-touch-key="left" data-hold="left" aria-label="${t("steering_to_the_left")}">◀</button><button type="button" class="tc-btn tc-right" data-touch-key="right" data-hold="right" aria-label="${t("steering_to_the_right")}">▶</button></div>
+    <button type="button" class="tc-btn tc-gas" data-touch-key="throttle" data-hold="throttle" aria-label="${t("acceleration")}"><b>▲</b><small>${t("acceleration")}</small></button>
+    <button type="button" class="tc-btn tc-brake" data-touch-key="brake" data-hold="brake" aria-label="${t("brake")}"><b>▼</b><small class="lb">${t("brake")}</small></button>
+    <button type="button" class="tc-btn tc-climb" data-touch-key="climb" data-hold="climb" aria-label="${t("rising")}"><b>⬆</b><small>${t("rising")}</small></button>
+    <button type="button" class="tc-btn tc-dive" data-touch-key="dive" data-hold="dive" aria-label="${t("descent_2")}"><b>⬇</b><small>${t("descent_2")}</small></button>
+    <div class="tc-small"><button type="button" class="tc-btn tc-mini" data-touch-key="respawn" data-tap="respawn" aria-label="${t("return_to_the_road")}">↺<small>${t("comeback")}</small></button><button type="button" class="tc-btn tc-mini tc-cam" data-touch-key="camView" data-tap="camView" aria-label="${t("change_the_point_of_view")}">👁<small>${t("point_of_view")}</small></button></div>
+    <button type="button" class="tc-btn tc-mini tc-menu" data-touch-key="menu" data-tap="menu" aria-label="${t("menu_2")}">☰<small>${t("menu_2")}</small></button>`;
+}
+
+const layoutKey = 'gimmick.touchLayout';
+const buttonGap = 4;
+function loadLayout() {
+  try {
+    const layout = JSON.parse(localStorage.getItem(layoutKey));
+    return layout && typeof layout === 'object' && !Array.isArray(layout) ? layout : {};
+  } catch { return {}; }
+}
+let savedLayout = loadLayout();
+let layoutVersion = 0;
+
+export function readTouchLayout() {
+  return structuredClone(savedLayout);
+}
+
+export function saveTouchLayout(layout) {
+  try { localStorage.setItem(layoutKey, JSON.stringify(layout)); } catch { return false; }
+  savedLayout = layout;
+  layoutVersion++;
+  update();
+  return true;
+}
+
+export function measureTouchButtons(surface) {
+  surface.classList.remove('tc-placed');
+  surface.classList.add('tc-measure');
+  const rect = surface.getBoundingClientRect();
+  const width = surface.clientWidth, height = surface.clientHeight;
+  const ratio = rect.width / width;
+  const css = getComputedStyle(surface);
+  const bounds = {
+    left: parseFloat(css.paddingLeft), top: parseFloat(css.paddingTop),
+    right: width - parseFloat(css.paddingRight), bottom: height - parseFloat(css.paddingBottom),
+  };
+  const buttons = [...surface.querySelectorAll('[data-touch-key]')].map(el => {
+    const box = el.getBoundingClientRect();
+    return {
+      el, id: el.dataset.touchKey, width: el.offsetWidth, height: el.offsetHeight,
+      x: (box.left + box.width / 2 - rect.left) / ratio,
+      y: (box.top + box.height / 2 - rect.top) / ratio,
+    };
+  });
+  surface.classList.remove('tc-measure');
+  return { width, height, bounds, buttons };
+}
+
+export function fitTouchButton(button, x, y, scale, opacity, bounds) {
+  const fit = Math.min(scale, (bounds.right - bounds.left) / button.width, (bounds.bottom - bounds.top) / button.height);
+  const hw = button.width * fit / 2, hh = button.height * fit / 2;
+  return { x: clamp(x, bounds.left + hw, bounds.right - hw), y: clamp(y, bounds.top + hh, bounds.bottom - hh), scale, fit, opacity, hw, hh };
+}
+
+export function touchButtonsOverlap(a, b) {
+  return Math.abs(a.x - b.x) + 0.01 < a.hw + b.hw + buttonGap
+    && Math.abs(a.y - b.y) + 0.01 < a.hh + b.hh + buttonGap;
+}
+
+// 화면 비율이 바뀌어서 겹치면 가까운 빈 자리로 옮겨요. 저장한 비율은 유지해요.
+function closestFreeSpot(button, placed, bounds) {
+  if (!placed.some(other => touchButtonsOverlap(button, other))) return button;
+  const xs = [button.x, bounds.left + button.hw, bounds.right - button.hw];
+  const ys = [button.y, bounds.top + button.hh, bounds.bottom - button.hh];
+  for (const other of placed) {
+    xs.push(other.x - other.hw - button.hw - buttonGap, other.x + other.hw + button.hw + buttonGap);
+    ys.push(other.y - other.hh - button.hh - buttonGap, other.y + other.hh + button.hh + buttonGap);
+  }
+  let best, distance = Infinity;
+  for (const x of xs) for (const y of ys) {
+    if (x < bounds.left + button.hw || x > bounds.right - button.hw || y < bounds.top + button.hh || y > bounds.bottom - button.hh) continue;
+    const d = (x - button.x) ** 2 + (y - button.y) ** 2;
+    if (d >= distance) continue;
+    const spot = { ...button, x, y };
+    if (placed.some(other => touchButtonsOverlap(spot, other))) continue;
+    best = spot;
+    distance = d;
+  }
+  return best;
+}
+
+const numberIn = (value, fallback, min, max) => Number.isFinite(value) ? clamp(value, min, max) : fallback;
+export function positionTouchButtons(geometry, layout) {
+  const { buttons, bounds, width, height } = geometry;
+  const order = [...buttons].sort((a, b) => Number(!!layout[b.id]) - Number(!!layout[a.id]));
+  const positions = {};
+  for (const button of order) {
+    const pref = layout[button.id] || {};
+    const scale = numberIn(pref.scale, 1, 0.6, 1.6);
+    const opacity = numberIn(pref.opacity, 1, 0.2, 1);
+    const x = numberIn(pref.x, button.x / width, 0, 1) * width;
+    const y = numberIn(pref.y, button.y / height, 0, 1) * height;
+    const placed = Object.values(positions);
+    const spot = closestFreeSpot(fitTouchButton(button, x, y, scale, opacity, bounds), placed, bounds);
+    if (!spot) return gridTouchButtons(geometry, layout);
+    positions[button.id] = { ...spot, scale };
+  }
+  return positions;
+}
+
+// 아주 작은 창에서도 아홉 개가 들어가도록 빈 자리가 없을 때만 칸으로 나눠요.
+function gridTouchButtons({ buttons, bounds }, layout) {
+  const w = (bounds.right - bounds.left) / 3;
+  const h = (bounds.bottom - bounds.top) / 3;
+  return Object.fromEntries(buttons.map((button, i) => {
+    const pref = layout[button.id] || {};
+    const scale = numberIn(pref.scale, 1, 0.6, 1.6);
+    const opacity = numberIn(pref.opacity, 1, 0.2, 1);
+    const x = bounds.left + (i % 3 + 0.5) * w;
+    const y = bounds.top + (Math.floor(i / 3) + 0.5) * h;
+    const fit = Math.min(scale, w * 0.8 / button.width, h * 0.8 / button.height);
+    return [button.id, { ...fitTouchButton(button, x, y, fit, opacity, bounds), scale }];
+  }));
+}
+
+export function drawTouchButtons(surface, geometry, positions) {
+  surface.classList.add('tc-placed');
+  for (const { el, id } of geometry.buttons) {
+    const { x, y, fit, opacity } = positions[id];
+    el.style.setProperty('--tc-x', `${x}px`);
+    el.style.setProperty('--tc-y', `${y}px`);
+    el.style.setProperty('--tc-scale', fit);
+    el.style.setProperty('--tc-opacity', opacity);
+  }
 }
 
 function build() {
@@ -86,12 +229,7 @@ function build() {
   root.id = 'touchCtl';
   root.innerHTML = `
     <div class="tc-zone" data-z="steer"><div class="tc-base"><i class="tc-knob"></i><span class="l">◀</span><span class="r">▶</span></div></div>
-    <div class="tc-steerbtns"><button class="tc-btn tc-left" data-hold="left" aria-label="${t("steering_to_the_left")}">◀</button><button class="tc-btn tc-right" data-hold="right" aria-label="${t("steering_to_the_right")}">▶</button></div>
-    <button class="tc-btn tc-gas" data-hold="throttle" aria-label="${t("acceleration")}"><b>▲</b><small>${t("acceleration")}</small></button>
-    <button class="tc-btn tc-brake" data-hold="brake" aria-label="${t("brake")}"><b>▼</b><small class="lb">${t("brake")}</small></button>
-    <button class="tc-btn tc-climb" data-hold="climb" aria-label="${t("rising")}"><b>⬆</b><small>${t("rising")}</small></button>
-    <button class="tc-btn tc-dive" data-hold="dive" aria-label="${t("descent_2")}"><b>⬇</b><small>${t("descent_2")}</small></button>
-    <div class="tc-small"><button class="tc-btn tc-mini" data-tap="respawn" aria-label="${t("return_to_the_road")}">↺<small>${t("comeback")}</small></button><button class="tc-btn tc-mini" data-tap="menu" aria-label="${t("menu_2")}">☰<small>${t("menu_2")}</small></button><button class="tc-btn tc-mini tc-cam" data-tap="camView" aria-label="${t("change_the_point_of_view")}" style="position:absolute;top:calc(100% + 8px);right:0">👁<small>${t("point_of_view")}</small></button></div>
+    ${touchButtons()}
     <div class="tc-tilt">${t("tilting_steering")}</div>
     <div id="rotateHint"><div class="box"><div class="ph">📱</div><b>${t("please_turn_it_horizontally")}</b><small>${t("the_horizontal_screen_looks_much_better")}</small><button class="gm-btn small" data-rot>${t("i_ll_do_it_vertically")}</button></div></div>`;
   document.body.appendChild(root);
@@ -152,22 +290,18 @@ function build() {
     if (!direction || e.button !== 0) return;
     e.preventDefault();
     lastTouchUse = performance.now();
-    cap(arrows, e.pointerId);
+    cap(e.target.closest('[data-hold]'), e.pointerId);
     steerPointer(e.pointerId, direction);
   });
   arrows.addEventListener('pointermove', (e) => {
     if (!steering.has(e.pointerId)) return;
-    const { left, right, top, bottom } = arrows.getBoundingClientRect();
     const { clientX: x, clientY: y, pointerId: id } = e;
-    const margin = 22;
-    if (x < left - margin || x > right + margin || y < top - margin || y > bottom + margin) {
-      steerPointer(id, null);
-    } else {
-      const leftEnd = left + arrowLeft.offsetWidth;
-      const rightStart = right - arrowRight.offsetWidth;
-      if (x <= leftEnd) steerPointer(id, 'left');
-      else if (x >= rightStart) steerPointer(id, 'right');
-    }
+    const near = (box, margin = 0) => x >= box.left - margin && x <= box.right + margin
+      && y >= box.top - margin && y <= box.bottom + margin;
+    const left = arrowLeft.getBoundingClientRect(), right = arrowRight.getBoundingClientRect();
+    if (near(left)) steerPointer(id, 'left');
+    else if (near(right)) steerPointer(id, 'right');
+    else if (!near(left, 22) && !near(right, 22)) steerPointer(id, null);
   });
   const arrowUp = (e) => {
     if (!steering.has(e.pointerId)) return;
@@ -308,6 +442,7 @@ function frame() {
 const setText = (el, t) => {
   if (el.textContent !== t) el.textContent = t;
 };
+let placedLayout = '';
 function update() {
   if (!root) return;
   const want = touchWanted();
@@ -330,6 +465,16 @@ function update() {
   const g = window.game, car = g && g.car;
   const fly = !!(car && car.mode === 'fly');
   root.classList.toggle('fly', fly);
+  if (show) {
+    const key = `${innerWidth}:${innerHeight}:${root.dataset.size}:${layoutVersion}`;
+    if (placedLayout !== key) {
+      releaseAll();
+      const geometry = measureTouchButtons(root);
+      if (geometry.buttons.some(button => !button.width || !button.height)) return;
+      drawTouchButtons(root, geometry, positionTouchButtons(geometry, savedLayout));
+      placedLayout = key;
+    }
+  }
   setText(root.querySelector('.tc-brake .lb'), fly ? t("deceleration") : t("brake"));
   // 레이스 중 세로 화면 → 돌려 달라는 안내
   root.classList.toggle('racing', !!(g && g.race && !blocked()));

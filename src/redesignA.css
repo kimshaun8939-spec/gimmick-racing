@@ -720,3 +720,13 @@ body:not(:has(#home [data-view="car"].on)) :is(.cm-bubble,.cm-tip) .gm-btn.prima
     overflow-wrap: anywhere;
   }
 }
+
+/* 휴대폰 가로(낮은 화면) 일시정지 메뉴 (2026-12-02, 사용자 사진: '홈으로'가 화면 밖, 가운데 빈칸) */
+@media (max-height: 480px) and (orientation: landscape) {
+  #pauseMenu .pm-side .pm-welcome { height: auto; min-height: 0; padding: 0; }
+  #pauseMenu .pm-side .pm-welcome .big { font-size: 18px; }
+  #pauseMenu .pm-side { gap: 4px; }
+  #pauseMenu .pm-side .pm-list { flex: 0 0 auto; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: 40px; gap: 4px; }
+  #pauseMenu .pm-side .pm-list > .gm-btn { min-height: 40px; padding: 4px 8px; }
+  #pauseMenu .pm-side .pm-list > .gm-btn small { display: none; }
+}
