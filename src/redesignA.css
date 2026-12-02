@@ -730,3 +730,25 @@ body:not(:has(#home [data-view="car"].on)) :is(.cm-bubble,.cm-tip) .gm-btn.prima
   #pauseMenu .pm-side .pm-list > .gm-btn { min-height: 40px; padding: 4px 8px; }
   #pauseMenu .pm-side .pm-list > .gm-btn small { display: none; }
 }
+
+/* 빨간 옆줄·윗줄 장식 없앰 (2026-12-02, 사용자 "디자인에서 옆쪽에 있는 빨간 선 같은 거 다 없애줘").
+   고른 것 표시(선택 테두리)는 그대로. 되돌리려면 이 블록을 지우면 됨 (백업 .debug/redesignA.before-noredbar.css) */
+html body #home .sx-season > header > div,
+html body #home .hm-menu .gm-btn.hx-tile,
+html body #home .rc-mode-detail,
+html body #home#home .mp-info,
+html body #pauseMenu .pm-wrap,
+html body #results .res-dashboard .res-head,
+html body #results .res-dashboard :is(.res-panel,.res-corners,.rw-levelup),
+html body #results .res-dashboard .rc-result-rewards .rw-band,
+html body #lobby#lobby .lb-title .globe,
+html body #loading.ls .ls-card,
+html body:not(:has(#home [data-view="car"].on)) .mt-notice,
+html body:not(:has(#home [data-view="car"].on)) :is(.cm-bubble,.cm-tip,.assist-intro .ai-box),
+html body :is(#topLeft, #minimap, #raceBox, #speedBox),
+html body .h-modetip,
+html body :is(.career-banner, .career-gimmick, .career-result-score) {
+  border-left-width: 1px !important; border-left-color: var(--rc-line, rgba(255,255,255,.12)) !important;
+  border-top-width: 1px !important; border-top-color: var(--rc-line, rgba(255,255,255,.12)) !important;
+}
+html body #home .h-view .head > div { border-left-width: 0 !important; padding-left: 0 !important; }
