@@ -186,7 +186,7 @@ export function positionTouchButtons(geometry, layout) {
   const positions = {};
   for (const button of order) {
     const pref = layout[button.id] || {};
-    const scale = numberIn(pref.scale, 1, 0.6, 1.6);
+    const scale = numberIn(pref.scale, 1, 0.6, 2.5);
     const opacity = numberIn(pref.opacity, 1, 0.2, 1);
     const x = numberIn(pref.x, button.x / width, 0, 1) * width;
     const y = numberIn(pref.y, button.y / height, 0, 1) * height;
@@ -204,7 +204,7 @@ function gridTouchButtons({ buttons, bounds }, layout) {
   const h = (bounds.bottom - bounds.top) / 3;
   return Object.fromEntries(buttons.map((button, i) => {
     const pref = layout[button.id] || {};
-    const scale = numberIn(pref.scale, 1, 0.6, 1.6);
+    const scale = numberIn(pref.scale, 1, 0.6, 2.5);
     const opacity = numberIn(pref.opacity, 1, 0.2, 1);
     const x = bounds.left + (i % 3 + 0.5) * w;
     const y = bounds.top + (Math.floor(i / 3) + 0.5) * h;

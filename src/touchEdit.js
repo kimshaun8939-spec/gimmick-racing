@@ -21,7 +21,7 @@ export function openTouchEditor() {
       <div class="te-stage"><div class="te-frame"><div class="te-preview fly btnsteer">${touchButtons()}</div></div></div>
       <div class="te-tools">
         <strong class="te-selection"></strong>
-        <label>${t('button_size')} <output for="te-size"></output><input id="te-size" type="range" min="60" max="160" step="1"></label>
+        <label>${t('button_size')} <output for="te-size"></output><input id="te-size" type="range" min="60" max="250" step="1"></label>
         <label>${t('touch_edit_opacity')} <output for="te-opacity"></output><input id="te-opacity" type="range" min="20" max="100" step="1"></label>
         <p class="te-status" role="status"></p>
         <footer>
