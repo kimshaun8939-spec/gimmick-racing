@@ -871,7 +871,7 @@ export class Car {
     const drv = cfg.drivetrain || 'rwd';
     const loadT = drv === 'fwd' ? 1 - tire.loadShift * this.load : drv === 'awd' ? 1 + 0.4 * tire.loadShift * this.load : 1 + tire.loadShift * this.load;
     const drvK = drv === 'awd' ? tire.awdTraction ?? 1.12 : 1;
-    const tractionLimit = tire.traction * (1 + df) * loadT * drvK * surfGrip * launchK;
+    const tractionLimit = tire.traction * (1 + df) * loadT * drvK * surfGrip * launchK * (this.tyreTractionGrip ?? 1);
     const rearSpinK = drv === 'fwd' ? 0 : drv === 'awd' ? 0.5 : 1; // 헛돌 때 뒤가 약해지는 비율
     const frontSpinK = drv === 'fwd' ? 0.8 : drv === 'awd' ? 0.3 : 0; // 헛돌 때 앞이 밀리는 비율
     const brakeLimit = tire.brakeGrip * (1 + df) * surfGrip * (this.tyreBrakeGrip ?? 1);
@@ -917,6 +917,7 @@ export class Car {
           drive = tractionLimit * (1 - 0.12 * this.wheelspin);
         } else drive = want;
       }
+      drive *= this.tyreDriveGrip ?? 1;
       if (this.launchSpin > 0 && this.thr > 0) {
         this.wheelspin = Math.max(this.wheelspin, 0.9);
         drive *= 0.45;
@@ -1168,7 +1169,9 @@ export class Car {
     // 타이어 소리 크기 (0~1): 가장 심한 것 하나. 잔디 위에서는 비명 대신 흙 소리(offroadFx)라 줄임
     {
       const sl = Math.max(this.sliding * 0.95, this.understeer * 0.6, this.wheelspin * 0.85, brakeOver * 0.7, this.liftOff * 0.5);
-      this.tyreSlip = sl * (1 - 0.85 * offK) * Math.min(1, vNow / 6) * (this.magnet ? 0.6 : 1);
+      const slip = sl * (1 - 0.85 * offK) * Math.min(1, vNow / 6) * (this.magnet ? 0.6 : 1);
+      if (this.tyreSquealGain > 1) this.tyreWearSlip = slip;
+      this.tyreSlip = Math.min(1, slip * (this.tyreSquealGain ?? 1));
     }
     this.speed = f;
     } // motion

@@ -4,14 +4,16 @@ const clamp = THREE.MathUtils.clamp;
 const smooth = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
 const point = new THREE.Vector3(), aim = new THREE.Vector3(), originalAim = new THREE.Vector3();
 
-export function createPitCrew(lane, model, isMuted, car) {
+export function createPitCrew(lane, model, isMuted, car, bay = lane.box) {
   const group = new THREE.Group();
   lane.group.add(group);
-  group.position.copy(lane.boxPoint);
-  const across = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), lane.forward).normalize();
-  const up = new THREE.Vector3().crossVectors(lane.forward, across).normalize();
-  const visualSide = Math.sign(across.dot(lane.right)) * lane.side;
-  group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(across, up, lane.forward));
+  const frame = lane.at(bay);
+  const boxPoint = lane.guide(bay, bay);
+  group.position.copy(boxPoint);
+  const across = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), frame.tan).normalize();
+  const up = new THREE.Vector3().crossVectors(frame.tan, across).normalize();
+  const visualSide = Math.sign(across.dot(frame.right)) * lane.side;
+  group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(across, up, frame.tan));
   const mat = (color, metalness = .15) => new THREE.MeshStandardMaterial({ color, metalness, roughness: .43 });
   const navy = mat('#13253e'), orange = mat('#ff6b37'), white = mat('#e7ecff');
   const visor = mat('#1a5367', .62), steel = mat('#67849a', .67), rubber = mat('#141822');
@@ -147,10 +149,10 @@ export function createPitCrew(lane, model, isMuted, car) {
     }
     if (camera && active) {
       const blend = (smooth(0, .15, k) - smooth(.89, 1, k));
-      point.copy(lane.boxPoint).addScaledVector(lane.right, -lane.side * (7.2 - k))
-        .addScaledVector(lane.forward, -5.3 + k * 3.3);
+      point.copy(boxPoint).addScaledVector(frame.right, -lane.side * (7.2 - k))
+        .addScaledVector(frame.tan, -5.3 + k * 3.3);
       point.y += 2.45;
-      aim.copy(lane.boxPoint);
+      aim.copy(boxPoint);
       aim.y += .69;
       camera.getWorldDirection(originalAim).multiplyScalar(camera.position.distanceTo(aim)).add(camera.position);
       camera.position.lerp(point, blend);

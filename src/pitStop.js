@@ -1,114 +1,157 @@
-import * as THREE from 'three';
+﻿import * as THREE from 'three';
 
 const clamp = THREE.MathUtils.clamp;
-const stopped = { throttle: 0, brake: 0, steer: 0 };
-const target = new THREE.Vector3();
+const MERGE_START = 4;
+const MERGE_END = 14;
 
 export function createPitStops(lane, config = {}) {
   const duration = config.seconds ?? 2.65;
-  let boxOwner = null;
+  const handoff = lane.exit - 10;
+  const target = new THREE.Vector3();
   const states = new Map();
   const events = [];
   function reset(cars) {
     states.clear();
     events.length = 0;
-    boxOwner = null;
-    for (const car of cars) {
-      const state = { phase: 'road', requested: false, inLane: false, count: 0, time: 0, progress: 0, queued: false };
+    cars.forEach((car, i) => {
+      const state = {phase: 'road', requested: false, inLane: false, count: 0, time: 0, progress: 0,
+        box: lane.boxes[i], serve: false, distance: 0, merging: false, contact: 1,
+        clearance: new Map(), ignored: new Set(), held: new Set()};
       states.set(car, state);
       car.pit = state;
-    }
+    });
   }
   function request(car) {
     const p = states.get(car);
     if (!p || p.phase !== 'road') return false;
     return p.requested = !p.requested;
   }
-  function step(car, input, dt, time, automatic = false, tyres) {
-    const p = states.get(car);
-    if (!p || !car.trackInfo) return input;
-    p.queued = false;
-    const near = car.trackInfo;
-    const s = lane.coord(near.t), speed = Math.abs(car.forwardSpeed);
-    if (p.phase === 'road' && (s < lane.entry - 80 || s > lane.entry + 29)) return input;
-    const delta = lane.at(s).edge - near.lateral;
+  function inCorridor(car, s) {
+    return car.grounded && lane.contains(s, car.trackInfo.lateral) && Math.abs(car.pos.y - lane.at(s).p.y) < 1.6;
+  }
+  function entering(car, s) {
+    return s < lane.wallStart && car.forwardSpeed > 0 && inCorridor(car, s);
+  }
+  function updateContact(car) {
+    const p = car.pit;
+    if (!p || !car.trackInfo) return;
+    if (p.phase !== 'road') {
+      p.contact = 0;
+    } else if (p.merging) {
+      const s = lane.project(car.trackInfo, car.pos);
+      if (s < handoff - 12 || s >= lane.exit + MERGE_END || car.events.includes('respawn')) {
+        p.merging = false;
+        p.contact = 1;
+      } else {
+        p.contact = THREE.MathUtils.smoothstep(s - lane.exit, MERGE_START, MERGE_END);
+      }
+    } else {
+      const near = lane.coord(car.trackInfo.t);
+      // Check the lane position after movement, including the first step across either opening.
+      p.contact = near >= lane.entry - 5 && near <= lane.exit + 5 &&
+        inCorridor(car, lane.project(car.trackInfo, car.pos)) ? 0 : 1;
+    }
+  }
+  function step(car, input, dt, time, approachAutomatically, tyres) {
+    const p = states.get(car), near = car.trackInfo;
+    if (!p || !near) return input;
+    const s = lane.project(near, car.pos);
+    const entered = p.phase === 'road' && entering(car, s);
+    if (p.contact < 1 || entered) {
+      car.draft = car.draftTrain = car.assistDraft = car.tow = car.slingT = car.drs = 0;
+    }
+    if (p.phase === 'road' && (s < lane.approach || s > lane.exit)) return input;
+    const speed = car.forwardSpeed, absSpeed = Math.abs(speed);
+    const at = lane.at(s);
+    const boxDelta = near.lateral - (at.center + 1.52) * lane.side;
     if (p.phase === 'service') {
       p.time = Math.min(duration, p.time + dt + 1e-12);
       p.progress = p.time / duration;
       if (p.time < duration) return null;
       tyres.reset(car);
       p.count++;
+      p.serve = false;
       p.phase = 'exit';
-      events.push({ type: 'end', time, car, stop: p.count });
+      events.push({type: 'end', time, car, stop: p.count});
     }
-
-    // The gate must be crossed from the road in the driving direction.
-    if (p.phase === 'road' && s >= lane.entry + 4 && s <= lane.entry + 29 &&
-        Math.abs(delta) < 2.3 && car.grounded && car.forwardSpeed > 1) {
+    if (entered) {
       p.phase = 'lane';
-      p.time = p.progress = 0;
+      p.serve = true;
       p.requested = false;
-      events.push({ type: 'entry', time, car, stop: p.count + 1 });
+      p.time = p.progress = 0;
+      p.contact = 0;
+      car.cNudge?.set(0, 0, 0);
+      events.push({type: 'entry', time, car, stop: p.count + 1});
     }
-    if ((p.phase === 'lane' || p.phase === 'exit') &&
-        (s < lane.entry - 5 || s > lane.exit + 52 || p.phase === 'lane' && Math.abs(delta) > 5.5)) {
+    if (p.phase !== 'road' && (s < lane.entry - 9 || s >= handoff ||
+        (s > lane.wallStart + 9 && s < lane.wallEnd - 1 && !inCorridor(car, s) && !lane.contains(s, near.lateral, 1.05)))) {
+      p.merging = s >= handoff && s <= lane.exit + MERGE_END;
+      p.requested = approachAutomatically && p.serve;
       p.phase = 'road';
-      if (boxOwner === car) boxOwner = null;
-      events.push({ type: 'exit', time, car, stop: p.count });
+      p.inLane = p.serve = false;
+      events.push({type: 'exit', time, car, stop: p.count});
+      return input;
     }
-    if (p.phase === 'lane' && s > lane.box + 4.5) p.phase = 'exit';
-    p.inLane = p.phase === 'lane' || p.phase === 'exit' && s <= lane.exit - 7;
-    if (boxOwner === car && s > lane.box + 8) boxOwner = null;
-    if (p.phase === 'lane' && Math.abs(s - lane.box) < 3.15 && Math.abs(delta) < 2.30 &&
-        speed < .75 && car.grounded && (!boxOwner || boxOwner === car)) {
-      boxOwner = car;
+    if (p.phase === 'lane' && (s > p.box + 3.4 || !p.serve && s > lane.wallEnd)) {
+      p.serve = false;
+      p.phase = 'exit';
+    }
+    p.inLane = p.phase !== 'road' && s <= lane.endLimit;
+    p.distance = Math.max(0, (p.serve ? p.box : handoff) - s);
+    if (p.phase === 'lane' && p.serve && Math.abs(s - p.box) < 2.6 && Math.abs(boxDelta) < 1.48 &&
+        absSpeed < .76 && car.grounded) {
       p.phase = 'service';
       p.progress = p.time = 0;
       car.vel.set(0, 0, 0);
       car.forwardSpeed = car.speed = car.yawRate = car.slip = car.thr = 0;
-      events.push({ type: 'start', time, car, stop: p.count + 1 });
+      car.fitGear();
+      events.push({type: 'start', time, car, stop: p.count + 1});
       return null;
     }
-    if (automatic && (p.phase !== 'road' || p.requested && s >= lane.entry - 80 && s < lane.entry + 29)) {
-      let stopAt = lane.box + .6;
-      if (boxOwner && boxOwner !== car) stopAt = lane.box - 11;
-      let queueDistance = Infinity;
-      for (const [other, otherState] of states) {
-        if (other === car || !(otherState.inLane || otherState.queued) || !other.trackInfo) continue;
-        const ahead = lane.coord(other.trackInfo.t);
-        if (ahead > s && ahead < lane.box + 9) {
-          queueDistance = Math.min(queueDistance, ahead - s);
-          stopAt = Math.min(stopAt, ahead - 9);
-        }
+
+    const requestedApproach = approachAutomatically && p.phase === 'road' && p.requested && s < lane.wallStart - 6;
+    if (requestedApproach || p.phase !== 'road') {
+      let desired = s < lane.startLimit
+        ? Math.min(lane.approachSpeed, Math.sqrt(lane.limit ** 2 + 15 * Math.max(0, lane.startLimit - s - 5)))
+        : s > lane.endLimit ? Math.min(lane.mergeSpeed, 24 + (s - lane.endLimit) * .52) : lane.limit - .22;
+      const serviceBox = p.serve ? p.box : null;
+      if (serviceBox != null) {
+        const distance = serviceBox + .5 - s;
+        desired = Math.min(desired, Math.max(Math.abs(boxDelta) > .98 && s < serviceBox - 3 ? 1.25 : .48,
+          Math.sqrt(Math.max(0, 10.0 * (distance - 1.05)))));
       }
-      const waiting = stopAt < lane.box;
-      p.queued = p.phase === 'road' && waiting && queueDistance < 22 && Math.abs(delta) < 4;
-      let desired = lane.limit - 1.2;
-      if (p.phase === 'lane' || p.queued) {
-        const distance = stopAt - s;
-        desired = Math.min(desired, Math.sqrt(Math.max(0, 2 * 4.2 * (distance - 1.2))));
-        if (!waiting) {
-          desired = Math.max(Math.abs(delta) > 1.8 ? 2 : .52, desired);
-        }
-      }
-      if (p.phase === 'exit' && s >= lane.exit - 7) desired = 25;
-      const look = s + clamp(4 + speed * .47, 4.2, 16);
-      target.copy(lane.guide(look, look)).sub(car.pos);
+      const look = s + clamp(4.8 + absSpeed * .43, 4.8, 16);
+      target.copy(lane.guide(look, serviceBox)).sub(car.pos);
       const yaw = Math.atan2(target.dot(car.right), target.dot(car.fwd));
-      const error = desired - car.forwardSpeed;
-      input = { ...stopped,
-        steer: clamp(yaw * 2.35, -1, 1),
-        throttle: clamp(.08 + error * .16, 0, 1),
-        // S reverses below 0.5 m/s. A little throttle holds the stopped car instead.
-        brake: speed > .65 ? clamp(-error * .34, 0, 1) : 0 };
-      if (desired === 0 && speed <= .65) input = stopped;
+      const error = desired - speed;
+      input = {
+        steer: requestedApproach && s < lane.entry - 56 ? input.steer : clamp(yaw * 2.65, -1, 1),
+        throttle: clamp(.10 + error * .23, 0, 1),
+        brake: absSpeed > .64 ? clamp(-error * .33, 0, 1) : 0,
+      };
+      if (car.manual && car.shiftTimer <= 0) {
+        const gears = car.gearSpeeds(), engine = car.cfg.engine;
+        if (car.gear < gears.length && car.rpm > engine.redline * engine.autoUp && input.throttle > .2) {
+          input.shiftUp = true;
+        } else if (car.gear > 1 && absSpeed / gears[car.gear - 1] < engine.autoDown && absSpeed / gears[car.gear - 2] < .9) {
+          input.shiftDown = true;
+        }
+      }
     }
     if (p.inLane) {
-      const limited = speed >= lane.limit - .35 ? 0 : clamp((lane.limit - speed) * .32, 0, 1);
-      input = { ...input, throttle: Math.min(input.throttle, limited), brake: Math.max(input.brake || 0, clamp((speed - lane.limit) * .42, 0, 1)),
-        drift: false, booster: false };
+      const cap = s < lane.startLimit
+        ? Math.sqrt(lane.limit ** 2 + 12 * (lane.startLimit - s)) : lane.limit;
+      const limited = absSpeed >= cap - .12 ? 0 : clamp((cap - absSpeed) * .92, 0, 1);
+      if (s >= lane.startLimit && absSpeed > cap) {
+        const factor = cap / absSpeed;
+        car.forwardSpeed *= factor;
+        car.speed *= factor;
+        car.vel.multiplyScalar(factor);
+      }
+      input = {...input, throttle: Math.min(input.throttle, limited),
+        brake: Math.max(input.brake || 0, clamp((absSpeed - cap) * .38, 0, 1)), drift: false, booster: false};
     }
     return input;
   }
-  return { reset, request, step, events, get boxOwner() { return boxOwner; } };
+  return {reset, request, step, updateContact, events};
 }

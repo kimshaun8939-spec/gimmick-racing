@@ -9,9 +9,19 @@
 }
 .rw-action { cursor: pointer; min-height: 36px; color: #c4f5ff; font: inherit; }
 .rw-action:focus-visible, .rw-score button:focus-visible { outline: 2px solid #43ddff; outline-offset: 3px; }
-.rw-tyres { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
-.rw-tyres > span { display: grid; grid-template-columns: repeat(2, 6px); gap: 2px 5px; }
-.rw-tyres i { display: block; width: 6px; height: 9px; background: var(--tyre); border-radius: 2px; }
+.rw-hud.rw-race {
+  top: var(--hl-touch-top, var(--hl-edge, 16px));
+  left: calc(var(--hl-edge, 16px) + 146px);
+  grid-auto-flow: column; align-items: start; gap: 6px; max-width: none;
+}
+body.touch-on .rw-hud.rw-race { left: calc(var(--hl-touch-left, 12px) + 72px); }
+.rw-race .rw-action { order: -1; min-height: 44px; white-space: nowrap; }
+.rw-action[aria-pressed="true"] { color: #092032; background: #8feaff; }
+.rw-race .rw-status { padding-block: 3px; white-space: nowrap; }
+.rw-tyres { display: flex; gap: 4px; font-variant-numeric: tabular-nums; }
+.rw-tyres span { min-width: 3.2em; text-align: center; color: var(--tyre); border-bottom: 2px solid currentColor; }
+.rw-worn { color: #ffc893; margin-top: 1px; }
+.rw-line { display: flex; align-items: baseline; gap: 8px; }
 .rw-dialog {
   position: fixed; z-index: 27; inset: 0; display: grid; align-items: center; justify-items: center;
   padding: 12px; color: #eef8ff; background: #07172665;

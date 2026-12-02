@@ -200,6 +200,8 @@ export async function createRaceSystem(o) {
   }
   let weekendGrid = null;
   const weekend = o.weekend;
+  const pitProtected = c => c?.pit?.contact < 1;
+  const pitContactOff = (a, b) => a.pit?.contact === 0 || b.pit?.contact === 0 || a.pit?.ignored.has(b);
   let mySlot = null; // 온라인: 호스트가 정해 주는 칸
   let gridTotal = null;
   let humanSlots = 0; // 온라인: 앞쪽 칸 0..humans-1은 사람 자리 → 봇은 그 뒤부터
@@ -277,6 +279,8 @@ export async function createRaceSystem(o) {
       if (b.lapsDone >= laps && !b.finished) {
         b.finished = true;
         b.finishTime = time;
+        bc.pit?.held.clear();
+        bc.pit?.ignored.clear();
       }
     }
     b.lap = Math.min(laps, b.lapsDone + 1);
@@ -351,8 +355,45 @@ export async function createRaceSystem(o) {
     }
     return radius;
   }
+  function updatePitContacts(bodies, dt) {
+    for (const c of bodies) {
+      c.pit.ignored.clear();
+      c.pit.held.clear();
+    }
+    for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++) {
+      const a = bodies[i], b = bodies[j], memory = a.pit.clearance;
+      const strength = Math.min(a.pit.contact, b.pit.contact);
+      const clearFor = memory.get(b);
+      if (strength === 1 && clearFor === undefined) continue;
+      if (a.pos.distanceToSquared(b.pos) > (contactRadius(a) + contactRadius(b)) ** 2) {
+        memory.delete(b);
+        continue;
+      }
+      if (clearFor === Infinity && strength > 0) {
+        if (strength === 1) memory.delete(b);
+        continue;
+      }
+      // A pair that was allowed to overlap must first separate on its own.
+      // As the car travels past the exit, the required time apart falls to one clear step.
+      const overlap = obbOverlap(a, b).depth > .0001;
+      const clear = overlap || strength === 0 ? 0 : (clearFor || 0) + dt;
+      if (strength > 0 && !overlap && clear >= (1 - strength) * .12) {
+        if (strength === 1) memory.delete(b);
+        else memory.set(b, Infinity);
+      } else {
+        memory.set(b, clear);
+        a.pit.ignored.add(b);
+        b.pit.ignored.add(a);
+        if (overlap) {
+          a.pit.held.add(b);
+          b.pit.held.add(a);
+        }
+      }
+    }
+  }
   /** a, b = Car (또는 b = 움직이지 않는 상대 모습) */
   function collide(a, b, bStatic) {
+    if (weekend?.lane && pitContactOff(a, b)) return;
     // 각 외형의 실제 크기로 보수적인 구 검사를 먼저 한다. 고정 6m 제한 없음.
     if (a.pos.distanceToSquared(b.pos) > (contactRadius(a)+contactRadius(b))**2) return;
     const contact = obbOverlap(a, b);
@@ -697,10 +738,10 @@ export async function createRaceSystem(o) {
   function draftFor(x) {
     const c = x.view;
     x.slipCand = null;
-    if (!c || (c.mode === 'fly' && c.flying) || Math.abs(c.speed || 0) < DRAFT_V) return 0;
+    if (!c || pitProtected(c) || (c.mode === 'fly' && c.flying) || Math.abs(c.speed || 0) < DRAFT_V) return 0;
     let best = 0;
     for (const y of all()) {
-      if (y === x) continue;
+      if (y === x || pitProtected(y.view) || c.pit?.held.has(y.view)) continue;
       const d = near(x, y);
       if (d < DRAFT_MIN - 1 || d > DRAFT_MAX) continue;
       const dl = Math.abs((y.lateral || 0) - (x.lateral || 0));
@@ -719,6 +760,11 @@ export async function createRaceSystem(o) {
     return best;
   }
   function updateDraft(x, dt, racing) {
+    if (pitProtected(x.view)) {
+      x.draft = x.view.draft = x.slip = x.view.slingT = 0;
+      x.slipCand = x.slipSrc = x._pullSrc = null;
+      return;
+    }
     const want = racing ? draftFor(x) : 0;
     let k = want > (x.draft || 0) ? 3 : 5; // 들어갈 땐 천천히, 빠질 땐 빨리
     // 2026-11-14 사용자 요청 "빠질 때만 잠깐 유지": 앞차 뒤에서 옆으로 빠져 나란히 서는 동안(앞차가 아직 가까이 있음)은
@@ -729,7 +775,7 @@ export async function createRaceSystem(o) {
       if (ps && want < (x.draft || 0)) {
         const d = near(x, ps), dl = Math.abs((ps.lateral || 0) - (x.lateral || 0));
         x._pullT = (x._pullT || 0) + dt;
-        if (d > -3 && d < DRAFT_MAX && dl > DRAFT_LAT * 0.8 && x._pullT < (DC.pullOutHold ?? 1)) k = DC.pullOutK ?? 1.2;
+        if (!pitProtected(ps.view) && d > -3 && d < DRAFT_MAX && dl > DRAFT_LAT * 0.8 && x._pullT < (DC.pullOutHold ?? 1)) k = DC.pullOutK ?? 1.2;
         else if (x._pullT >= (DC.pullOutHold ?? 1)) x._pullSrc = null;
       }
     }
@@ -746,7 +792,7 @@ export async function createRaceSystem(o) {
     const c = x.view, ready = DC.ready ?? 0.9;
     if (x.draft > 0.4) x.slip = Math.min(1, (x.slip || 0) + (dt / (DC.chargeTime ?? 1.6)) * Math.min(1, x.draft / 0.8));
     else if (x.draft < 0.15) {
-      if ((x.slip || 0) >= ready && x.slipSrc && pulledOut(x, x.slipSrc)) {
+      if ((x.slip || 0) >= ready && x.slipSrc && !pitProtected(x.slipSrc.view) && pulledOut(x, x.slipSrc)) {
         c.slingT = DC.slingTime ?? 1.5;
         x.slings = (x.slings || 0) + 1;
         x.slip = 0;
@@ -796,6 +842,7 @@ export async function createRaceSystem(o) {
     // want는 목표 세기, strength는 보간 뒤 실제 세기. 사람/봇 같은 함수를 기록한다.
     const info=x.towInfo||(x.towInfo={}); Object.assign(info,{reason:"active",gLeader:null,gAhead:null,gap:null});
     const zero=reason=>{x.towInfo.reason=reason;return 0;};
+    if (pitProtected(c)) return zero('pit');
     if (!lead || x === lead || x.finished || x.remote || !c || time < (TC.startDelay ?? 8)) return zero(!lead?"noLeader":x===lead?"leader":x.finished?"finished":x.remote?"remote":!c?"noCar":"startDelay");
     if (c.flying || !c.grounded || c.mode === 'fly' || x.offMain) return zero(c.flying?'flying':!c.grounded?'airborne':c.mode==='fly'?'fly':'offMain');
     if (c.surface === 'water' && (TOW_OLD || !(TC.waterGain > 0))) return zero("water");
@@ -841,7 +888,7 @@ export async function createRaceSystem(o) {
       x.towInfo.want = want;
       const cur = x.tow || 0;
       const r = want > cur ? TC.rampIn ?? 1.5 : TC.rampOut ?? 0.5;
-      x.tow = cur + (want - cur) * Math.min(1, dt / Math.max(0.05, r));
+      x.tow = pitProtected(x.view) ? 0 : cur + (want - cur) * Math.min(1, dt / Math.max(0.05, r));
       if (x.tow < 0.01 && want < 0.01) x.tow = 0;
       x.view.tow = x.tow;
       x.towInfo.strength = x.tow;
@@ -915,6 +962,7 @@ export async function createRaceSystem(o) {
         for (let ei = -1; ei < opponents.entries.length; ei++) {
           const e = ei < 0 ? me : opponents.entries[ei];
           if (e === b || (e.finished && !b.finished && !e.isPlayer)) continue; // 완주하고 천천히 도는 봇은 피하지 않음 (부딪힘도 없음)
+          if (pitProtected(bc) || pitProtected(e.view) || bc.pit?.held.has(e.view)) continue;
           const human = e === me || !!e.remote;
           if (e.remote) e.view.look = e.look;
           if (b.offMain || e.offMain) {
@@ -949,8 +997,11 @@ export async function createRaceSystem(o) {
       }
       if (racing) {
         trackBot(b, time);
-        if (!bc.pit || bc.pit.phase === "road" && !bc.pit.queued) checkStuck(b, dt, time);
-        else b.chkT = b.slowT = b.offT = b.wrongT = 0;
+        if (!bc.pit || bc.pit.phase === 'road' && !pitProtected(bc)) checkStuck(b, dt, time);
+        else {
+          b.chkT = b.slowT = b.offT = b.wrongT = 0;
+          b.chkProg = b.progress;
+        }
       } else b.lateral = bc.trackInfo ? bc.trackInfo.lateral : 0;
     }
     // 차끼리 충돌. 온라인 상대는 화면 보간과 분리된, 현재 물리 시각의 위치를 쓴다.
@@ -964,6 +1015,13 @@ export async function createRaceSystem(o) {
     const bodies = stepBodies;
     rearPairs?.clear();
     for(const c of bodies)c._hitboxPeers=bodies;
+    if (weekend?.lane && car.pit) {
+      updatePitContacts(bodies, dt);
+      if (bodies.some(c => pitProtected(c) || c.pit.held.size)) {
+        for (const c of bodies) c._hitboxPeers = pitProtected(c) ? [] :
+          bodies.filter(other => !pitProtected(other) && !c.pit.held.has(other));
+      }
+    }
     const remotes = stepRemotes;
     remotes.length = 0;
     for (const e of opponents.entries) if (e.remote && e.target) {
@@ -979,7 +1037,7 @@ export async function createRaceSystem(o) {
       e.lateral = track.nearest(pose.pos).lateral;
       remotes.push(pose);
     }
-    if (NOSPIN) for (const c of bodies) applyNudge(c, dt);
+    if (NOSPIN) for (const c of bodies) if (!pitProtected(c)) applyNudge(c, dt);
     for (let i = 0; i < bodies.length; i++) for (let k = i + 1; k < bodies.length; k++) collide(bodies[i], bodies[k], false);
     for (const pose of remotes) {
       collide(car, pose, true);
@@ -989,6 +1047,7 @@ export async function createRaceSystem(o) {
     for(let pass=0;pass<128;pass++) {
       let remaining=0;
       const separate=(a,b,staticB)=>{
+        if(weekend?.lane && pitContactOff(a,b))return;
         if(a.pos.distanceToSquared(b.pos)>(contactRadius(a)+contactRadius(b))**2)return;
         const h=obbOverlap(a,b);if(!h.hit||h.depth<.0001)return;
         remaining=Math.max(remaining,h.depth);
@@ -1010,7 +1069,7 @@ export async function createRaceSystem(o) {
       if(remaining<.0001){
         // 레일/벽 보정이 방금 떨어뜨린 다른 쌍을 다시 밀어 붙일 수 있다. 보정 뒤 기준으로 끝낸다.
         let clear=true;
-        const check=(a,b)=>{if(a.pos.distanceToSquared(b.pos)<=(contactRadius(a)+contactRadius(b))**2){const h=obbOverlap(a,b);if(h.hit&&h.depth>=.0001)clear=false;}};
+        const check=(a,b)=>{if(weekend?.lane && pitContactOff(a,b))return;if(a.pos.distanceToSquared(b.pos)<=(contactRadius(a)+contactRadius(b))**2){const h=obbOverlap(a,b);if(h.hit&&h.depth>=.0001)clear=false;}};
         for(let i=0;i<bodies.length;i++)for(let j=i+1;j<bodies.length;j++)check(bodies[i],bodies[j]);
         for(const c of bodies)for(const r of remotes)check(c,r);
         if(clear)break;
@@ -1023,7 +1082,7 @@ export async function createRaceSystem(o) {
       updateDraft(b, dt, racing);
       b.driver.state.realDraft = b.draft; // 봇 운전사는 진짜 슬립스트림만 봄 (추월 판단)
       // 따라잡기(어려움·마스터)의 보이지 않는 슬립스트림: car.assistDraft (예전 세기 그대로, car.json draft.assistDragCut·assistTopGain), 점프 근처·저중력에서는 안 함
-      b.car.assistDraft = RUBBER_BAND && b.cuDraft > 0 && racing && !b.driver.state.calm ? b.cuDraft : 0;
+      b.car.assistDraft = RUBBER_BAND && b.cuDraft > 0 && racing && !pitProtected(b.car) && !b.driver.state.calm ? b.cuDraft : 0;
     }
     updateDraftTrain(me);
     for (const b of bots) updateDraftTrain(b);

@@ -204,6 +204,18 @@
   "steerGripUse": 0.96,
   "steerBrakeRear": 1,
   "_steerGripUse": "steergrip (2026-11-23): 고속 조향 한계 = 지금 옆 접지 한계(tire.lateral × (1 + 다운포스), 노면·가속 모드·경사·무게 이동, 앞·뒤 중 약한 쪽) × 이 값. 1보다 조금 작게 = 핸들을 끝까지 꺾어도 핸들만으로는 안 미끄러짐. steerLat·steerLatDownforce는 &steer=old(예전 방식)에서만 씀. steerBrakeRear(0~1, true=1): 브레이크로 뒤가 가벼워지는 몫을 핸들 한계에 얼마나 넣는지. 1(지금, steergrip 2차 2026-11-24) = 브레이크하며 끝까지 꺾어도 150 km/h 넘으면 꼬리가 안 나감(봇 코스 밖이 예전 수준으로 돌아옴), 저속(60 km/h)은 뒤 접지 작은 후륜 차가 여전히 미끄러짐. 0.5 = 1차 값(브레이크 코너에서 꼬리가 더 나가 봇 코스 밖 +40%), 0 = 넣지 않음",
-  "tyres": { "lifeM": 11000, "lateralLoss": 0.12, "brakeLoss": 0.11 },
+  "tyres": {
+    "wearPerLap": 0.194,
+    "minWearPerLap": 0.15,
+    "lateWear": 0.25,
+    "referenceSeconds": 52,
+    "referenceGain": 2.9,
+    "lateralLoss": 0.28,
+    "brakeLoss": 0.20,
+    "tractionLoss": 0.24,
+    "driveLoss": 0.79,
+    "squealGain": 0.20,
+    "warnHealth": 0.30
+  },
   "pit": { "limitKmh": 80, "seconds": 2.65 }
 }

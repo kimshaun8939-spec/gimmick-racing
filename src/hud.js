@@ -245,7 +245,39 @@ export function createHud(track, mobile = false) {
   trackLayer.height=Math.ceil((maxZ-minZ+40)*cacheScale);
   drawTrackLayer(trackLayer.getContext('2d'));
   paintingCache=false;
-  let lastMapDraw = -Infinity;
+  let lastMapDraw = -Infinity, pitOutline, pitPath;
+  function drawPitLane() {
+    const weekend = window.game?.raceWeekend, lane = weekend?.lane;
+    if (!lane?.visible) return;
+    if (pitOutline !== lane.outline) {
+      pitOutline = lane.outline;
+      pitPath = new Path2D();
+      pitOutline.forEach(({x, z}, i) => i ? pitPath.lineTo(x, z) : pitPath.moveTo(x, z));
+    }
+    g.save();
+    g.setTransform(-scale, 0, 0, -scale, mm.width / 2 + centerX * scale, mm.height / 2 + centerZ * scale);
+    g.strokeStyle = 'rgba(145,220,244,.64)';
+    g.lineWidth = 1.15 / scale;
+    g.setLineDash([5, 4]);
+    g.stroke(pitPath);
+    g.restore();
+    if (!weekend.guideOn || lane.distToEntry(window.game.car.trackInfo?.t ?? 0) > 170) return;
+    const [a, b] = lane.entryArrow.map(p => toMap(p.x, p.z));
+    g.save();
+    g.translate(b[0], b[1]);
+    g.rotate(Math.atan2(b[1] - a[1], b[0] - a[0]));
+    g.fillStyle = '#ffcf69';
+    g.strokeStyle = '#18212e';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(5, 0);
+    g.lineTo(-4, 4);
+    g.lineTo(-4, -4);
+    g.closePath();
+    g.fill();
+    g.stroke();
+    g.restore();
+  }
   function drawMinimap(pos,yaw,readOthers) {
     if(document.body.classList.contains('noMinimap')) return;
     if (mobile) {
@@ -261,6 +293,7 @@ export function createHud(track, mobile = false) {
     const sourceX=(maxX+20-centerX)*cacheScale-sourceWidth/2;
     const sourceY=(maxZ+20-centerZ)*cacheScale-sourceHeight/2;
     g.drawImage(trackLayer,sourceX,sourceY,sourceWidth,sourceHeight,0,0,mm.width,mm.height);
+    drawPitLane();
     drawCars(pos,yaw,readOthers());
   }
   function drawTrackLayer(g) {

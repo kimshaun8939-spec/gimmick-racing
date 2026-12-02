@@ -1,152 +1,146 @@
-import * as THREE from 'three';
+﻿import * as THREE from 'three';
+import { buildPitLaneMesh } from './pitLaneMesh.js';
+import { keepPitClear } from './pitLaneClearance.js';
 
-const down = new THREE.Vector3(0, -1, 0);
-const smooth = x => x * x * (3 - 2 * x);
+const clamp = THREE.MathUtils.clamp;
+const smooth = (a, b, s) => THREE.MathUtils.smoothstep(s, a, b);
 const wrap = t => (t % 1 + 1) % 1;
-const signed = t => wrap(t + .5) - .5;
+const down = new THREE.Vector3(0, -1, 0);
+const HALF = 4;
+const TAPER = 56;
+const SLOW_APPROACH = {gp: 30, autumn: 32, harbor: 35, roadworks: 34, mirage: 31};
 
-export function createPitLane(track, scenery, scene, config = {}, collisionTrack = track) {
-  const limit = (config.limitKmh ?? 80) / 3.6;
+// Signed metres from the finish line. The sign of the side follows track.sampleAt().right.
+const layouts = {
+  starter: [1, -89, 185],
+  glacier: [-1, -89, 180],
+  sea: [1, -87, 181],
+  jungle: [-1, -126, 139],
+  neon: [1, -66, 211],
+  quarry: [1, -68, 228],
+  autumn: [-1, -77, 148],
+  harbor: [-1, -83, 192],
+  reef: [1, -86, 181],
+  blossom: [1, -85, 186],
+  skinight: [-1, -91, 187],
+  rally: [-1, -91, 198],
+  tropic: [-1, -57, 222],
+  castle: [1, -86, 199],
+  roadworks: [-1, -94, 191],
+  mirage: [-1, -67, 145],
+  foundry: [1, -73, 131],
+  moon: [1, -95, 194],
+  gp: [1, 12, 243],
+  volcano: [1, -91, 193],
+};
+
+export function createPitLane(track, scenery, scene, config = {}, collisionTrack = track, map = 'gp', playerModel) {
   const length = track.length;
   if (!length || !track.racingLine) return null;
-  const coord = t => signed(t) * length;
-  const width = (s, i) => s.hw ?? track.halfWidthAt?.(i) ?? (track.width || 16) / 2;
-  function point(s, lateral) {
-    const sample = track.sampleAt(wrap(s / length));
-    const p = sample.pos.clone().addScaledVector(sample.right, lateral);
-    const hit = collisionTrack.castRay(p.clone().addScaledVector(down, -3.5), down, 7);
-    if (!hit || Math.abs(hit.point.y - p.y) > .65 || !['road', 'asphalt', 'runoff', 'kerb', 'ground'].includes(hit.surface)) return null;
-    if (hit.surface === 'ground' && !track.isOnRoad(p, track.nearest(p))) return null;
-    p.y = hit.point.y + .028;
-    return p;
+  const limit = (config.limitKmh ?? 80) / 3.6;
+  map = Object.hasOwn(layouts, map) ? map : 'gp';
+  const [side, entry, exit] = layouts[map];
+  const startLimit = entry + 39, endLimit = exit - 38;
+  const wallStart = entry + TAPER + 3, wallEnd = exit - TAPER - 3;
+  const box = Math.round((wallStart + wallEnd) / 2);
+  const coord = t => (wrap(t + .5) - .5) * length;
+  const distToEntry = t => wrap((entry - coord(t)) / length) * length;
+  const samples = track.samples;
+  const count = samples.length - 1;
+  const width = (s, i) => s.hw ?? track.halfWidthAt?.(i) ?? track.width / 2;
+
+  // Interpolate the existing road frames without changing its sampling or geometry.
+  function road(s) {
+    const f = wrap(s / length) * count, i = Math.floor(f);
+    const a = samples[i], b = samples[i + 1];
+    const k = f - i;
+    const hw = THREE.MathUtils.lerp(width(a, i), width(b, i + 1), k);
+    const pos = a.pos.clone().lerp(b.pos, k);
+    const right = a.right.clone().lerp(b.right, k).setY(0).normalize();
+    const tan = a.tan.clone().lerp(b.tan, k).setY(0).normalize();
+    const bankRight = a.rightB?.clone().lerp(b.rightB, k) ?? right;
+    return { pos, right, tan, hw, bank: bankRight.y * side };
+  }
+  const reference = road(box);
+  const info = track.nearest(reference.pos);
+  const rail = track.railLimit?.({ ...info, lateral: side * reference.hw });
+  const normalGap = rail == null ? 1.65 : Math.max(1.65, rail - reference.hw + .55);
+  const n = Math.ceil((exit - entry) / 2);
+  const step = (exit - entry) / n;
+  const nodes = [];
+  for (let i = 0; i <= n; i++) {
+    const s = entry + i * step;
+    const f = road(s);
+    const split = smooth(entry, entry + TAPER, s) * (1 - smooth(exit - TAPER, exit, s));
+    const center = f.hw - 2.2 + (normalGap + HALF + 2.2) * split;
+    const inner = Math.max(f.hw - .03, center - HALF);
+    const outer = THREE.MathUtils.lerp(f.hw, center + HALF, smooth(entry, entry + 13, s) * (1 - smooth(exit - 13, exit, s)));
+    const edgePoint = f.pos.clone().addScaledVector(f.right, side * (f.hw - .2));
+    const hit = collisionTrack.castRay(edgePoint.clone().setY(edgePoint.y + 2), down, 4);
+    const roadY = hit && hit.normal.y > .6 && Math.abs(hit.point.y - f.pos.y) < 1.6 ? hit.point.y : f.pos.y + (f.hw - .2) * f.bank;
+    nodes.push({ ...f, s, center, inner, outer, roadY });
   }
 
-  const candidates = [];
-  const garages = [];
-  scene.traverse(o => {
-    if (o.name === 'pitBuilding') garages.push(o.getWorldPosition(new THREE.Vector3()));
-  });
-  // Search around the start, favoring straight, wide sections away from the grid.
-  const nearStart = [25, 65, 105, 145, -170, -215, -260, 185, 225, 265];
-  const additional = Array.from({length: 40}, (_, i) => (i % 2 ? -1 : 1) * (24 + Math.floor(i / 2) * 23));
-  for (const start of [...nearStart, ...additional]) {
-    for (const side of [1, -1]) {
-      for (const [offset, span] of [[2.2, 114], [-2.25, 114], [-2.55, 88], [-3.1, 82]]) {
-        const outside = offset > 0;
-        const entry = start, box = start + Math.round(span * .49), exit = start + span;
-        const nodes = [];
-        let penalty = 0;
-        const first = track.sampleAt(wrap(entry / length));
-        const base = first.tan;
-        for (let s = entry; s <= exit; s += 2) {
-          const t = wrap(s / length);
-          const sample = track.sampleAt(t);
-          const n = track.samples?.length || 1;
-          const i = Math.min(n - 1, Math.floor(t * n));
-          const hw = width(sample, i);
-          const edge = side * (hw + offset);
-          const near = { lateral: edge, sample, index: i, t };
-          const rail = track.railLimit?.(near);
-          const heading = sample.tan.dot(base);
-          if (hw < 6.4 || heading < .925 || Math.abs(sample.tan.y) > .15 ||
-              track.isWaterT?.(t) || sample.gap || sample.roll ||
-              typeof rail === 'number' && Math.abs(edge) + 2 > Math.abs(rail)) break;
-          const p = point(s, edge), left = point(s, edge - 1.75), right = point(s, edge + 1.75);
-          if (!p || !left || !right || track.onShortcut?.(p)) break;
-          if (scenery.collidersNear?.(p.x, p.z, 2.6)?.some(c => {
-            if (!Number.isFinite(c.x) || !Number.isFinite(c.z)) return false;
-            return Math.hypot(p.x - c.x, p.z - c.z) < 2.5 + (c.r || c.radius || 0)
-              && (c.y == null || Math.abs(c.y - p.y) < 7);
-          })) break;
-          const line = track.racingLine;
-          const li = Math.min(line.offset.length - 1, Math.floor(t * line.offset.length));
-          const room = side * (edge - line.offset[li]);
-          if (room < 3.6) break;
-          penalty += (1 - heading) * 12 + Math.max(0, 6 - room);
-          nodes.push({ s, edge, p, left, right });
-        }
-        if (nodes.length !== span / 2 + 1) continue;
-        const score = penalty + Math.abs(start) * .14 + (outside ? 0 : 22) + (114 - span) * .85;
-        candidates.push({ entry, box, exit, nodes, side, outside, score });
-      }
-    }
-  }
-  candidates.sort((a, b) => a.score - b.score);
-  const byGarage = lane => garages.some(p => p.distanceTo(lane.nodes[Math.round(lane.nodes.length / 2)].p) < 120);
-  const lane = candidates.find(byGarage) || candidates[0];
-  if (!lane) return null;
-  const { entry, box, exit, nodes, side } = lane;
   function at(s) {
-    const index = THREE.MathUtils.clamp((s - entry) / 2, 0, nodes.length - 1);
-    const a = nodes[Math.floor(index)], b = nodes[Math.min(nodes.length - 1, Math.floor(index) + 1)];
-    return { p: a.p.clone().lerp(b.p, index % 1), edge: THREE.MathUtils.lerp(a.edge, b.edge, index % 1) };
-  }
-  const group = new THREE.Group();
-  group.name = 'weekend-pit-lane';
-  scene.add(group);
-  const blue = new THREE.MeshBasicMaterial({ color: '#39dfff', side: THREE.DoubleSide });
-  const white = new THREE.MeshBasicMaterial({ color: '#f5f7ff', side: THREE.DoubleSide });
-  const paint = new THREE.MeshBasicMaterial({ color: '#106082', transparent: true, opacity: .70, side: THREE.DoubleSide, depthWrite: false });
-  function stripe(s0, s1, x0, x1, material) {
-    const positions = [];
-    for (let s = s0; s < s1; s += 2) {
-      const end = Math.min(s + 2, s1);
-      const a = point(s, at(s).edge + x0), b = point(s, at(s).edge + x1);
-      const c = point(end, at(end).edge + x0), d = point(end, at(end).edge + x1);
-      if (a && b && c && d) for (const v of [a, c, b, b, c, d]) positions.push(v.x, v.y + (material === paint ? .004 : .016), v.z);
+    const f = clamp((s - entry) / step, 0, n);
+    const i = Math.min(n - 1, Math.floor(f)), k = f - i;
+    const a = nodes[i], b = nodes[i + 1];
+    const mix = key => THREE.MathUtils.lerp(a[key], b[key], k);
+    const pos = a.pos.clone().lerp(b.pos, k);
+    const right = a.right.clone().lerp(b.right, k).normalize();
+    const tan = a.tan.clone().lerp(b.tan, k).normalize();
+    const center = mix('center'), hw = mix('hw'), bank = mix('bank'), roadY = mix('roadY');
+    function point(x, height = 0) {
+      const p = pos.clone().addScaledVector(right, side * x);
+      const offset = x - hw;
+      p.y = roadY + clamp(offset, -2.2, 2.2) * bank + clamp(offset / 2.2, 0, 1) * .095 + height;
+      return p;
     }
-    if (!positions.length) return;
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    const mesh = new THREE.Mesh(geo, material);
-    if (material === paint) mesh.renderOrder = 1;
-    group.add(mesh);
+    return { p: point(center), point, edge: center * side, hw, tan, right, center, inner: mix('inner'), outer: mix('outer') };
   }
-  stripe(entry + 1, exit - 1, -1.7, 1.7, paint);
-  stripe(entry + 7, exit, 1.62, 1.75, blue);
-  stripe(entry + 7, exit, -1.75, -1.62, blue);
-  for (const s of [entry + 7, exit - 7]) stripe(s, s + .35, -1.75, 1.75, white);
-  for (const s of [box - 3.7, box + 3.4]) stripe(s, s + .28, -1.55, 1.55, white);
-  for (let s = entry + 15; s < exit - 8; s += 15) stripe(s, s + 2.2, -.12, .12, white);
-  function marker(s, title, sub, lat) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 138;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#071b2c';
-    ctx.fillRect(0, 0, 256, 138);
-    ctx.strokeStyle = '#38ddff';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(4, 4, 248, 130);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#edfcff';
-    ctx.font = '800 52px sans-serif';
-    ctx.fillText(title, 128, 62);
-    ctx.fillStyle = '#63e7ff';
-    ctx.font = '700 35px sans-serif';
-    ctx.fillText(sub, 128, 110);
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 1.45),
-      new THREE.MeshBasicMaterial({map: texture, side: THREE.DoubleSide}));
-    const sample = track.sampleAt(wrap(s / length));
-    mesh.position.copy(at(s).p).addScaledVector(sample.right, lat);
-    mesh.position.y += 2;
-    mesh.lookAt(mesh.position.clone().sub(sample.tan));
-    group.add(mesh);
+  function project(near, pos) {
+    const delta = pos.clone().sub(near.sample.pos);
+    return coord(near.t) + delta.dot(near.sample.tan) / Math.max(.75, near.sample.tan.lengthSq());
   }
-  marker(entry + 10, 'PIT', side > 0 ? Math.round(limit * 3.6) + ' →' : '← ' + Math.round(limit * 3.6), side * .45);
-  marker(box + 5, 'BOX', 'STOP', side * 1.3);
-  const sBox = track.sampleAt(wrap(box / length));
-  return Object.assign(lane, { limit, coord, at, group,
-    boxPoint: at(box).p, forward: sBox.tan.clone().normalize(), right: sBox.right.clone().normalize(),
-    get visible() { return group.visible; },
-    guide(t, s) {
-      const center = track.sampleAt(wrap(t / length));
-      const blend = s < entry ? smooth(THREE.MathUtils.clamp((s - entry + 80) / 80, 0, 1))
-        : s > exit ? 1 - smooth(THREE.MathUtils.clamp((s - exit) / 55, 0, 1)) : 1;
-      return center.pos.clone().lerp(at(Math.max(entry, Math.min(exit, t))).p
-        .add(center.pos).sub(track.sampleAt(wrap(Math.max(entry, Math.min(exit, t)) / length)).pos), blend);
+  function lineOffset(s) {
+    const line = track.racingLine.offset;
+    const f = wrap(s / length) * line.length;
+    return THREE.MathUtils.lerp(line[Math.floor(f)], line[(Math.floor(f) + 1) % line.length], f % 1);
+  }
+  const approachSpeed = SLOW_APPROACH[map] ?? 53;
+  const approach = entry - (approachSpeed < 40 ? 119 : 89);
+  const mergeSpeed = map === 'foundry' ? 28 : 52;
+  const merged = exit + 47;
+  function guide(s, serviceBox = null) {
+    if (s >= entry && s <= exit) {
+      const f = at(s);
+      // The stopping car pulls towards the garages, leaving the inner half clear.
+      const boxOffset = serviceBox != null ? -.95 + 2.47 * smooth(serviceBox - 26, serviceBox - 5, s) * (1 - smooth(serviceBox + 4, serviceBox + 27, s)) : -.95;
+      const join = smooth(entry + 10, wallStart, s) * (1 - smooth(wallEnd, exit - 9, s));
+      return f.point(f.center + join * boxOffset);
+    }
+    const f = road(s);
+    const k = s < entry ? smooth(entry - 52, entry, s) : 1 - smooth(exit, merged, s);
+    return f.pos.addScaledVector(f.right, THREE.MathUtils.lerp(lineOffset(s), side * (f.hw - 2.2), k));
+  }
+  const baySpacing = Math.min(10.5, (wallEnd - wallStart - 13) / 7);
+  const frame = at(box);
+  const lane = { limit, length: exit - entry, entry, exit, startLimit, endLimit, wallStart, wallEnd, box, side, nodes, step, at, coord,
+    distToEntry, approach, approachSpeed, merged, mergeSpeed, project, guide, normalGap, forward: frame.tan, right: frame.right, baySpacing, boxes: [0, -1, 1, -2, 2, -3, 3, 4].map(i => box + i * baySpacing), boxPoint: guide(box, box),
+    get visible() { return this.group.visible; },
+    contains(s, lateral, padding = 0) {
+      if (s < entry || s > exit) return false;
+      const f = at(s), x = lateral * side;
+      return x >= Math.max(f.hw + .25, f.inner - padding) && x <= f.outer + padding;
     },
-  });
+    opening(s) { return s >= entry && s < wallStart + 1 || s > wallEnd - 1 && s <= exit - 7; },
+  };
+  lane.outline = nodes.filter((_, i) => i % 3 === 0 || i === n).map(f => at(f.s).p);
+  lane.length = lane.outline.reduce((total, p, i, points) => total + (i ? p.distanceTo(points[i - 1]) : 0), 0);
+  lane.entryArrow = [entry + 29, entry + 48].map(s => guide(s));
+  const mesh = buildPitLaneMesh(lane, scene);
+  lane.group = mesh.group;
+  lane.setActive = keepPitClear(lane, scenery, scene, mesh, playerModel);
+  lane.setActive(false);
+  return lane;
 }
