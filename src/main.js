@@ -530,6 +530,7 @@ function resetRace(weekendGrid = false) {
       race.phase = 'qualifying';
       for (const b of raceSys.bots) {
         b.model.root.visible = b.proxy.visible = b.tag.sprite.visible = false;
+        b.lod = null; // 레이스로 넘어가면 opponents.render가 다시 보이게 (예전엔 'full'로 남아 영영 숨었음)
       }
     }
   }
