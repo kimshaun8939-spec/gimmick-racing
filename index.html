@@ -378,7 +378,124 @@
     }
     body:has(#loading:not(.out)) > :is(.hud,#menuBtn,#slingFlash) { visibility:hidden; }
     #loading[data-lx]:not(.lx-error) > .ld { display:none; }
-    #loading:not(.wf):not([data-lx]) { visibility:hidden; }
+    #loading:not(.wf):not(.i2):not([data-lx]) { visibility:hidden; }
+  </style>
+  <style>
+    /* 로딩 모듈이나 그림 파일을 기다리지 않고 첫 프레임을 그려요. */
+    html #loading#loading#loading.i2, #wheelFx.i2 {
+      position:fixed; inset:0; z-index:1000; display:grid; place-items:center;
+      overflow:hidden; isolation:isolate; margin:0; padding:0; opacity:1; transition:none;
+      color:#edf4fa; background:#0b0f1a;
+      font-family:"Pretendard","Malgun Gothic",system-ui,sans-serif;
+    }
+    #wheelFx.i2 { z-index:20000; }
+    .i2::before {
+      content:""; position:absolute; z-index:-1; inset:0;
+      background:radial-gradient(ellipse at 53% 49%,#172738 0,transparent 66%);
+    }
+    html #loading.i2, #wheelFx.i2 { pointer-events:auto; }
+    .i2-inner {
+      width:min(920px,86vw); max-height:100%; overflow:auto; text-align:left;
+      padding: max(16px,env(safe-area-inset-top)) max(0px,env(safe-area-inset-right))
+               max(16px,env(safe-area-inset-bottom)) max(0px,env(safe-area-inset-left));
+    }
+    .i2-brand { display:flex; align-items:center; gap:16px; margin:0 0 clamp(12px,3vh,26px); }
+    .i2-brand svg { width:clamp(32px,5vw,53px); height:auto; flex:none; color:#ffbd72; }
+    .i2 .i2-brand .logo, #loading.i2 .i2-brand .logo {
+      margin:0; color:#f2f5fa; font:800 clamp(25px,5.25vw,64px)/1 "Pretendard","Malgun Gothic",system-ui,sans-serif;
+      letter-spacing:-.065em; word-break:keep-all;
+    }
+    .i2-board {
+      position:relative; overflow:hidden; isolation:isolate;
+      display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+      border-block:1px solid #3b4d60;
+      background:#101a27;
+    }
+    .i2-shot {
+      --mode:#ffbe7e; --tone:#2d201b; position:relative; min-width:0; margin:0;
+      color:var(--mode);
+      background:repeating-linear-gradient(0deg,#b7cee709 0 1px,transparent 1px 21px),
+        repeating-linear-gradient(90deg,#b7cee709 0 1px,transparent 1px 21px),
+        radial-gradient(ellipse at 43% 60%,var(--tone),transparent 75%);
+    }
+    .i2-shot:nth-child(2) { --mode:#74e4d0; --tone:#122e31; }
+    .i2-shot:nth-child(3) { --mode:#94c6ff; --tone:#152d48; }
+    .i2-shot + .i2-shot { border-inline-start:1px solid #3b4d60; }
+    .i2-shot figcaption {
+      position:absolute; top:clamp(8px,2.4vh,20px); left:clamp(8px,1.7vw,22px);
+      display:flex; align-items:center; gap:8px; font-size:clamp(10px,1.45vw,15px);
+      font-weight:750; letter-spacing:.04em; white-space:nowrap; z-index:1;
+    }
+    .i2-shot figcaption::before { content:""; width:14px; height:2px; background:currentColor; }
+    .i2-machine { margin:clamp(24px,5vh,48px) 0 4px; }
+    .i2-machine svg { display:block; width:100%; height:auto; overflow:visible; }
+    .i2-sweep {
+      position:absolute; inset:0 auto 0 0; width:25%; opacity:0; pointer-events:none;
+      background:linear-gradient(110deg,transparent,#d9f1ff22 84%,#e7f7ff73 85%,transparent 87%);
+    }
+    html #loading.i2 .ld, #wheelFx.i2 .ld {
+      display:grid; grid-template-columns:minmax(0,1fr) minmax(0,43%); align-items:center; gap:14px 24px;
+      width:auto; max-height:none; padding:clamp(12px,2.6vh,24px) 0 0; overflow:visible; text-align:left;
+    }
+    html #loading#loading.i2 .ld #ldMap, #wheelFx.i2 .ld .map {
+      margin:0; color:#e6eef7; font:750 clamp(16px,2.3vw,27px)/1.2 "Pretendard","Malgun Gothic",system-ui,sans-serif;
+      letter-spacing:-.035em; overflow-wrap:anywhere; text-shadow:none;
+    }
+    html #loading#loading.i2 .ld #ldCar, #wheelFx.i2 .ld .car { color:#94a8bd; font-size:clamp(11px,1.3vw,14px); }
+    .i2 .ld .car:empty, .i2 .ld .tip, .i2 .ld .ld-keys { display:none; }
+    .i2 .i2-meter {
+      height:3px; margin:0 0 8px; overflow:hidden;
+      background:#3a4c61;
+    }
+    .i2-meter i {
+      display:block; height:100%; transform-origin:left;
+      transform:scaleX(calc(var(--wheel-progress, 0) / 100));
+      background:linear-gradient(90deg,#ffbc78,#8fe1db 56%,#a0c9ff);
+      transition:transform .18s linear;
+    }
+    .i2-reduced .i2-meter i { transition:none; }
+    html #loading#loading.i2 .ld #ldStatus, #wheelFx.i2 .ld .status {
+      min-height:0; color:#b9cadd; font:650 clamp(11px,1.5vw,15px)/1.4 "Pretendard","Malgun Gothic",system-ui,sans-serif;
+      font-variant-numeric:tabular-nums;
+    }
+    @media (max-height:480px) and (orientation:landscape) {
+      .i2-inner { width:min(86vw,650px); }
+      .i2 .i2-brand .logo, #loading.i2 .i2-brand .logo { font-size:clamp(25px,8vh,38px); }
+      .i2-brand svg { width:36px; }
+    }
+    @media (max-width:480px) {
+      .i2-inner { width:90vw; }
+      .i2-brand { gap:10px; }
+      .i2-shot figcaption { gap:4px; }
+      .i2-shot figcaption::before { width:6px; }
+    }
+    html #loading#loading#loading.i2-line, #wheelFx.i2-line { background:#141416; color:#f5eee7; }
+    .i2-line::before { background:radial-gradient(ellipse at 53% 53%,#242122,transparent 69%); }
+    .i2-line .i2-board {
+      display:grid; grid-template-columns:minmax(0,1fr); place-items:center;
+      height:min(39vh,320px); border-color:#514745;
+      background:radial-gradient(ellipse at 74% 85%,#3d2929,transparent 75%),#211e21;
+    }
+    .i2-route-art, .i2-route-window {
+      position:absolute; inset:0; width:100%; height:100%; pointer-events:none;
+    }
+    .i2-route-window { overflow:hidden; }
+    .i2-route-base { color:#8f7068; }
+    .i2-route-trace { color:#e9d6ca; }
+    .i2-route-speed { z-index:2; opacity:0; color:#e7ac8a; }
+    :is(#loading,#wheelFx).i2-line .i2-board .logo {
+      position:relative; z-index:1; max-width:100%; box-sizing:border-box; padding:0 .28em; margin:0;
+      color:#fff2e8; font:900 italic clamp(25px,min(7vw,14vh),76px)/1.12 "Pretendard","Malgun Gothic",system-ui,sans-serif;
+      letter-spacing:-.06em; word-break:keep-all; text-align:center;
+    }
+    .i2-line .i2-meter { background:#514745; }
+    .i2-line .i2-meter i { background:#e0baa1; }
+    html #loading#loading.i2-line .ld #ldMap, #wheelFx.i2-line .ld .map { color:#f5eee7; }
+    html #loading#loading.i2-line .ld #ldCar, #wheelFx.i2-line .ld .car,
+    html #loading#loading.i2-line .ld #ldStatus, #wheelFx.i2-line .ld .status { color:#c4b9b3; }
+    @media (max-height:480px) and (orientation:landscape) {
+      .i2-line .i2-board { height:min(49vh,190px); }
+    }
   </style>
   <!-- 홈 화면·ESC 메뉴·설정·결과·로딩 화면 스타일 -->
   <!-- 글꼴은 게임 안에 들어 있음 (인터넷 없이도 한글이 보이게): Pretendard 1.3.9 · Black Han Sans, 둘 다 SIL OFL -->
@@ -501,6 +618,100 @@
 
   <!-- 로딩 화면 (main.js가 맵·차 이름을 채움) -->
   <div id="loading"><div class="ld"><div class="wf-a"><div class="logo">트랜스폼 레이서</div><div class="map" id="ldMap">출발 준비 중</div><div class="car" id="ldCar"></div></div><div class="wf-b"><div class="status" id="ldStatus" role="status" aria-live="polite">준비하고 있어요</div><div class="tip" id="ldTip">한 대의 차로 땅 · 물 · 하늘까지. 변신은 차가 알아서 해요.</div></div></div></div>
+  <template id="i2-visual">
+    <header class="i2-brand">
+      <svg viewBox="0 0 56 46" aria-hidden="true" fill="currentColor">
+        <path d="M12 0h44l-7 10H5zM30 14h16L25 46H9zM0 27h14l-6 9H0z"/>
+      </svg>
+      <p class="logo"></p>
+    </header>
+    <div class="i2-board" aria-hidden="true">
+      <figure class="i2-shot">
+        <figcaption data-en="Land">땅</figcaption>
+        <div class="i2-machine">
+          <svg viewBox="0 0 320 166" fill="none">
+            <defs>
+              <linearGradient id="i2-road" x2="1" y2="1"><stop stop-color="#ffcf96"/><stop offset=".5" stop-color="#96502d"/><stop offset="1" stop-color="#342021"/></linearGradient>
+            </defs>
+            <path d="M0 118h320M0 133h320M0 158l178-25m54 0 59 33M73 166l118-33" stroke="#b4957c" opacity=".36"/>
+            <path d="M0 123h251m-206 7h62m123 0h90" stroke="#ffae63" opacity=".75"/>
+            <path d="M38 106h238l-16 11H53z" fill="#0c1019"/>
+            <path d="m49 66 43 2-8 9-36-2zm13 10h8v23h-8z" fill="#412825" stroke="#df9b67"/>
+            <path d="m49 102 15-14 54-3 28-12 17-21 38 1 18 22 21 12 38 8 12 9-12 6H52z" fill="url(#i2-road)" stroke="#ffbc81" stroke-width="1.4"/>
+            <path d="m119 85 29-12 17-19h35l16 22-29 2-15-12-17 17z" fill="#1c2832" stroke="#ebaf79"/>
+            <path d="m83 91 61 2 24-6h68l39 11-44 2-31-6-51 8H89z" fill="#ffc17c" opacity=".55"/>
+            <path d="M107 108h111m-28-23h42m-88-3h-25m128 5 24 8" stroke="#ffdbb1"/>
+            <path d="m50 92 23-4v5l-18 6zm223 6 13 3-2 4h-17z" fill="#fff1d5"/>
+            <g fill="#0c1019" stroke="#837d7b" stroke-width="1.6">
+              <circle cx="86" cy="105" r="19"/><circle cx="246" cy="105" r="17"/>
+            </g>
+            <g fill="#2c353e" stroke="#bab0a4">
+              <circle cx="86" cy="105" r="10"/><circle cx="246" cy="105" r="9"/>
+              <path d="M86 96v18m-8-13 16 8m0-8-16 8m168-12v16m-7-12 14 8m0-8-14 8"/>
+            </g>
+            <path d="M15 87h44M0 99h30" stroke="#ffbe7e" opacity=".62"/>
+          </svg>
+        </div>
+      </figure>
+      <figure class="i2-shot">
+        <figcaption data-en="Water">물</figcaption>
+        <div class="i2-machine">
+          <svg viewBox="0 0 320 166" fill="none">
+            <defs>
+              <linearGradient id="i2-water" x2="1" y2="1"><stop stop-color="#a7f7de"/><stop offset=".49" stop-color="#327f82"/><stop offset="1" stop-color="#142b43"/></linearGradient>
+            </defs>
+            <path d="M0 119c46-8 65-8 103 0s65 9 104 0 72-9 113 0m-320 15c40-8 76-8 113 0s65 9 104 0 72-9 103-2m-302 16c37-6 70-5 106 2s67 7 104-2 58-7 92-2m-230 13c36 5 71 6 102 2" stroke="#6aa8ae" opacity=".45"/>
+            <path d="M0 126c70-16 115-22 190-18 66 3 93 13 130 19M12 143c50-5 105-15 163-29" stroke="#7fe6d5" opacity=".58"/>
+            <path d="m42 109 18-19 66-4 22-14 18-20 39 1 20 20 29 13 38 3 10 9-32 23-151 3-53-8z" fill="url(#i2-water)" stroke="#84eece" stroke-width="1.4"/>
+            <path d="m132 84 19-12 17-18h36l17 19-21 4-23-12-17 16z" fill="#132c39" stroke="#b8ffeb" stroke-opacity=".72"/>
+            <path d="m72 95 102-6 31-11 35 4 18 8 31 2-55 13-88 5-74 1-22-4z" fill="#7de4d0" opacity=".49"/>
+            <path d="m63 114 64 8 142-2 30-21-67 14-105 4z" fill="#112536" stroke="#69c5be"/>
+            <path d="m47 106 64 1 109-7 56-8m-113-6 64-8m15 26 25-5m-201 1 30-4" stroke="#b1ffec"/>
+            <path d="m55 77 27 3-11 9-20-2z" fill="#2e6d75" stroke="#78c7b6"/>
+            <path d="M9 105h39m-26-8h19m-33 20 31-5" stroke="#89f2de" opacity=".73"/>
+          </svg>
+        </div>
+      </figure>
+      <figure class="i2-shot">
+        <figcaption data-en="Air">하늘</figcaption>
+        <div class="i2-machine">
+          <svg viewBox="0 0 320 166" fill="none">
+            <defs>
+              <linearGradient id="i2-air" x2="1" y2="1"><stop stop-color="#b6e0ff"/><stop offset=".54" stop-color="#537fad"/><stop offset="1" stop-color="#24304c"/></linearGradient>
+            </defs>
+            <path d="M0 137 320 65M0 155l320-72M113 164l207-48M0 89l105-24m78-37 137-31" stroke="#8db8e2" opacity=".32"/>
+            <path d="M0 118 151 90M25 132l67-13m107 7 72-15M0 108l55-13" stroke="#99cfff" opacity=".7"/>
+            <path d="m71 76-30-27 13-7 57 27 29-7 27-34 15 2-10 32 54-9 37 2 34-6 9 6-17 13-78 23-30 36-28 7 12-34-50 10-52-1-18-10z" fill="url(#i2-air)" stroke="#a8d8ff" stroke-width="1.45"/>
+            <path d="m139 73 30-14 21-15 29-3 17 12-26 13-45 13z" fill="#20344d" stroke="#c8eaff"/>
+            <path d="m54 91 76-13 12 2 72-12 81-15-75 24-88 19-65 6z" fill="#cae9ff" opacity=".72"/>
+            <path d="m114 95 111-17m-70 53 25-10 28-36m-121-8-29-27m142 15 22-6m-121 37-44 8-19-9" stroke="#e1f4ff"/>
+            <path d="m66 88 28-6-6 8-27 5zm191-26 32-10-4 7-33 8z" fill="#e4f9ff"/>
+            <path d="m13 99 42-10m-44 1L34 84" stroke="#b9e2ff" opacity=".65"/>
+          </svg>
+        </div>
+      </figure>
+      <div class="i2-sweep"></div>
+    </div>
+  </template>
+  <template id="i2-line-visual">
+    <div class="i2-board">
+      <svg class="i2-route-art i2-route-base" viewBox="0 0 720 240" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true">
+        <path d="M-26 214 252 145c46-12 55-28 99-41L748-8 M-4 250 292 165c40-13 61-34 101-46L754 28" stroke="currentColor" opacity=".58"/>
+        <path d="M-16 238 279 155c39-11 51-31 91-42L745 4" stroke="#564047" stroke-width="16" opacity=".48"/>
+        <path d="M61 191 8 205m461-92 104-26m0-36 105-31M118 209l-65 20m597-98 78-24" stroke="#bd896f" opacity=".64"/>
+      </svg>
+      <div class="i2-route-window" aria-hidden="true">
+        <svg class="i2-route-art i2-route-trace" viewBox="0 0 720 240" preserveAspectRatio="xMidYMid slice" fill="none">
+          <path d="M-16 238 279 155c39-11 51-31 91-42L745 4" stroke="currentColor" stroke-width="1.6"/>
+        </svg>
+      </div>
+      <p class="logo"></p>
+      <svg class="i2-route-art i2-route-speed" viewBox="0 0 720 240" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true">
+        <path d="m206 172 146-44m17-7 24-7m-123 76 104-31m-19-71 111-32" stroke="currentColor" stroke-width="1.2"/>
+        <path d="m241 161 111-33" stroke="#fff0dc" opacity=".65"/>
+      </svg>
+    </div>
+  </template>
   <script>
   document.querySelector('#loading .logo').textContent = window.__earlyText('트랜스폼 레이서', 'Transform Racer');
   document.getElementById('ldMap').textContent = window.__earlyText('출발 준비 중', 'Getting ready…');
@@ -513,6 +724,8 @@
     var KEY = 'gimmick.wheelIn', seq = 0, going = false, NOW = function () { return performance.now(); };
     var LAUNCH_KEY = 'gimmick.launchIn', launchParams = new URLSearchParams(location.search);
     var launch = launchParams.get('launch') !== '0', fx = window.__launchFx;
+    var intro = launchParams.get('intro');
+    var oldWheel = intro === 'wheel';
     function launchReduced() {
       try {
         return matchMedia('(prefers-reduced-motion: reduce)').matches ||
@@ -819,8 +1032,116 @@
       return { ready: ready, root: root, mode: mode, dbg: dbg, t0: NOW(), get rate() { return rate; }, get progress() { return prog; }, get enterMs() { return enterMs; }, get endAt() { return endAt; }, get done() { return done; } };
     }
 
-    // 다른 주소로: 지금 화면 위로 바퀴를 굴려 넣고, 다 덮이면 이동 (새 페이지는 가운데에서 이어서 시작)
-    function cover(o) {
+    function makeIntro(root, phase, main, style, carriedStart) {
+      var lands = style === 'lands';
+      var startedAt = carriedStart || Date.now();
+      var ld = root.querySelector('.ld');
+      var visual = document.getElementById(lands ? 'i2-visual' : 'i2-line-visual').content.cloneNode(true);
+      var u = '-' + (++seq);
+      visual.querySelectorAll('linearGradient').forEach(function (gradient) {
+        var shape = visual.querySelector('[fill="url(#' + gradient.id + ')"]');
+        gradient.id += u;
+        shape.setAttribute('fill', 'url(#' + gradient.id + ')');
+      });
+      visual.querySelector('.logo').textContent = ld.querySelector('.logo').textContent;
+      visual.querySelectorAll('figcaption').forEach(function (label) {
+        label.textContent = window.__earlyText(label.textContent, label.dataset.en);
+      });
+      ld.querySelector('.logo').remove();
+      var inner = document.createElement('div');
+      inner.className = 'i2-inner';
+      inner.append(visual, ld);
+      root.append(inner);
+      var meter = document.createElement('div');
+      meter.className = 'i2-meter';
+      if (main) meter.id = 'ldProgress';
+      meter.setAttribute('aria-hidden', 'true');
+      meter.innerHTML = '<i></i>';
+      ld.querySelector('.wf-b').prepend(meter);
+      var reduced = phase === 'cover' ? launchReduced() : RM;
+      root.classList.add('i2');
+      root.classList.toggle('i2-line', !lands);
+      root.classList.toggle('i2-reduced', reduced);
+      root.dataset.introPhase = phase;
+
+      function traceLine() {
+        if (!root.animate) return;
+        var elapsed = Math.max(0, Date.now() - startedAt);
+        // 창과 안쪽 그림을 반대로 움직여 고정된 트랙 선만 차례로 드러내요.
+        var trace = { duration: 640, delay: -elapsed, fill: 'both', easing: 'cubic-bezier(.3,.2,.37,1)' };
+        inner.querySelector('.i2-route-window').animate({ transform: ['translateX(-100%)', 'translateX(0)'] }, trace);
+        inner.querySelector('.i2-route-trace').animate({ transform: ['translateX(100%)', 'translateX(0)'] }, trace);
+        inner.querySelector('.i2-route-speed').animate([
+          { transform: 'translate(-63%, 52%)', opacity: 0 },
+          { offset: .27, opacity: .72 },
+          { offset: .65, opacity: .52 },
+          { transform: 'translate(65%, -55%)', opacity: 0 },
+        ], { duration: 720, delay: 100 - elapsed, fill: 'both', easing: 'ease-in-out' });
+        animate(inner.querySelector('.logo'), [
+          { transform: 'translateX(-2%)', opacity: .78 },
+          { transform: 'translateX(0)', opacity: 1 },
+        ], 350, -elapsed);
+      }
+      function animate(el, frames, time, delay) {
+        if (!el.animate) return null;
+        return el.animate(frames, { duration: time, delay: delay || 0, fill: 'both', easing: 'cubic-bezier(.2,.6,.34,1)' });
+      }
+      var enterMs = phase === 'cover' ? (reduced ? 125 : 190) : 0;
+      var endAt = NOW() + enterMs, dbg = {}, done = false, observer;
+      if (phase === 'cover') {
+        animate(root, [{ opacity: 0 }, { opacity: 1 }], enterMs);
+        if (!reduced) emit('intro2Cover', { dur: enterMs });
+      }
+      if (!lands && !reduced) traceLine();
+      if (lands && phase === 'fresh' && !reduced) {
+        inner.querySelectorAll('.i2-machine').forEach(function (el, i) {
+          animate(el, [
+            { transform: 'translateX(-8%)', opacity: .45 },
+            { transform: 'translateX(0)', opacity: 1 },
+          ], 360, i * 85);
+        });
+        animate(inner.querySelector('.i2-sweep'), [
+          { transform: 'translateX(-100%)', opacity: 0 },
+          { offset: .3, opacity: .8 },
+          { transform: 'translateX(405%)', opacity: 0 },
+        ], 650);
+      }
+      function finish() {
+        if (dbg.fin != null) return;
+        dbg.fin = NOW();
+        Element.prototype.remove.call(root);
+      }
+      function ready() {
+        if (done) return;
+        done = true;
+        observer?.disconnect();
+        dbg.ready = NOW();
+        meter.style.setProperty('--wheel-progress', 100);
+        root.classList.add('out');
+        // 화면 두 장을 먼저 그려서 새 화면 위로 바로 페이드해요.
+        afterFrames(2, function () {
+          if (document.hidden) return finish();
+          dbg.roll = NOW();
+          root.classList.add('i2-opening');
+          var time = reduced ? 150 : (lands ? 290 : 200);
+          var fade = animate(root, [{ opacity: 1 }, { opacity: 0 }], time);
+          if (!fade) return finish();
+          if (!reduced) animate(inner, [{ transform: 'translateX(0)' }, { transform: 'translateX(2%)' }], time);
+          fade.onfinish = finish;
+          setTimeout(finish, time + 50);
+        });
+      }
+      root.remove = ready;
+      if (window.MutationObserver) {
+        observer = new MutationObserver(function () { if (root.classList.contains('out')) ready(); });
+        observer.observe(root, { attributes: true, attributeFilter: ['class'] });
+      }
+      return { ready: ready, root: root, mode: 'intro2', dbg: dbg, endAt: endAt, startedAt: startedAt,
+        get done() { return done; },
+      };
+    }
+
+    function cover(o, style = intro) {
       o = o || {};
       var el = document.createElement('div');
       el.id = 'wheelFx';
@@ -828,7 +1149,7 @@
       el.innerHTML = '<div class="ld"><div class="wf-a"><div class="logo">' + window.__earlyText('트랜스폼 레이서', 'Transform Racer') + '</div><div class="map">' + esc(o.title) + '</div><div class="car">' + esc(o.sub === window.__earlyText('트랜스폼 레이서', 'Transform Racer') ? '' : o.sub) + '</div></div>' +
         '<div class="wf-b"><div class="status">' + esc(o.status || window.__earlyText('준비하고 있어요', 'Getting ready…')) + '</div></div></div>';
       document.body.appendChild(el);
-      var c = make(el, 'cover', false);
+      var c = style === 'wheel' ? make(el, 'cover', false) : makeIntro(el, 'cover', false, style);
       el.__wf = c;
       return c;
     }
@@ -840,21 +1161,29 @@
       var target = new URL(url, location.href), chosen = new URLSearchParams(location.search).get('loadstyle');
       if (chosen && !target.searchParams.has('loadstyle')) { target.searchParams.set('loadstyle', chosen); url = target.href; }
       if (!target.searchParams.has('launch') && !launch) target.searchParams.set('launch', '0');
+      if (!target.searchParams.has('intro') && (oldWheel || intro === 'lands')) target.searchParams.set('intro', intro);
       url = target.href;
-      if (fx && target.searchParams.get('launch') !== '0' && target.origin === location.origin && target.pathname === location.pathname) {
-        var returning = !target.searchParams.get('map');
-        var opt = { returning: returning, reduced: launchReduced(), map: (returning ? launchParams : target.searchParams).get('map') };
+      var style = target.searchParams.get('intro');
+      var useWheel = style === 'wheel';
+      if (fx && !useWheel && target.searchParams.get('map') && target.searchParams.get('launch') !== '0' &&
+          target.origin === location.origin && target.pathname === location.pathname) {
+        var opt = { returning: false, reduced: launchReduced(), map: target.searchParams.get('map') };
         fx.leave(opt, function (carry) {
           try { sessionStorage.setItem(LAUNCH_KEY, JSON.stringify(Object.assign(carry, { to: target.pathname + target.search }))); } catch (e) {}
           location.href = url;
         }, o.preview);
         return true;
       }
-      var c = cover(o);
+      var c = cover(o, style);
       setTimeout(function () {
-        try { sessionStorage.setItem(KEY, JSON.stringify({ t: Date.now(), title: o.title || '', sub: o.sub || '', status: o.status || '' })); } catch (e) {}
+        try {
+          if (target.origin === location.origin) sessionStorage.setItem(KEY, JSON.stringify({
+            to: target.pathname + target.search, t: Date.now(), startedAt: c.startedAt,
+            title: o.title || '', sub: o.sub || '', status: o.status || ''
+          }));
+        } catch (e) {}
         location.href = url;
-      }, Math.max(0, c.endAt - NOW()) + 30);
+      }, Math.max(0, c.endAt - NOW()) + (useWheel ? 30 : 0));
       return true;
     }
     // 뒤로 가기로 예전 페이지가 그대로 돌아오면(bfcache) 덮개를 굴려 치움
@@ -870,10 +1199,12 @@
     if (L) {
       var carry = null;
       try { carry = JSON.parse(sessionStorage.getItem(KEY) || 'null'); sessionStorage.removeItem(KEY); } catch (e) {}
-      var cont = !!(carry && Date.now() - carry.t < 20000);
+      var cont = !!(carry && carry.to === location.pathname + location.search &&
+        Date.now() - carry.t >= 0 && Date.now() - carry.t < 20000);
       if (cont && carry.title) { var m = document.getElementById('ldMap'); if (m) m.textContent = carry.title; L.setAttribute('data-wf-title', '1'); }
       if (cont && carry.sub) { var cr = document.getElementById('ldCar'); if (cr) cr.textContent = carry.sub; }
       var homePage = !new URLSearchParams(location.search).get('map');
+      if (homePage && !cont && !oldWheel) document.getElementById('ldMap').textContent = window.__earlyText('어서 오세요', 'Welcome');
       var st = document.getElementById('ldStatus');
       if (st) st.textContent = cont && carry.status ? carry.status : homePage ? window.__earlyText('홈을 준비해요', 'Loading the main menu…') : window.__earlyText('레이스를 준비해요', 'Loading the race…');
       var tip = document.getElementById('ldTip');
@@ -885,13 +1216,14 @@
       } catch (e) {}
       if (!ticket || ticket.to !== location.pathname + location.search ||
           !(fx && fx.clock() - ticket.time >= 0 && fx.clock() - ticket.time < 20000)) ticket = null;
-      if (launch && fx && (!homePage || ticket)) {
+      if (launch && fx && !oldWheel && !homePage) {
         L.dataset.lx = '1';
         var opt = Object.assign({ time: fx.clock(), map: launchParams.get('map') }, ticket,
           { reduced: RM, returning: homePage, handoff: !!ticket });
         main = fx.mount(L, opt);
       } else {
-        main = make(L, cont ? 'hold' : 'fresh', true);
+        var phase = cont ? 'hold' : 'fresh';
+        main = oldWheel ? make(L, phase, true) : makeIntro(L, phase, true, intro, cont ? carry.startedAt : null);
       }
     }
     document.documentElement.classList.remove('lx-arriving');

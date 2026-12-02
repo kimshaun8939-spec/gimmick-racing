@@ -214,6 +214,16 @@ async function onEvent(e) {
   try {
     if (d.type?.startsWith('launch')) {
       await launchSound(d);
+    } else if (d.type === 'intro2Cover') {
+      if (!navigator.userActivation?.hasBeenActive || !(await live())) return;
+      const t = T(d.at);
+      const rush = noise(ctx, noiseBuf, t, .16);
+      const shape = ctx.createBiquadFilter();
+      shape.type = 'bandpass';
+      shape.frequency.setValueAtTime(570, t);
+      shape.frequency.exponentialRampToValueAtTime(1230, t + .16);
+      rush.connect(shape).connect(env(ctx, t, [[.025,.065],[.09,.045],[.16,0]])).connect(out);
+      log.push({ s: d.type, t: performance.now() });
     } else if (d.type === 'enter') {
       if (!(await live())) return;
       synthEnter(ctx, out, noiseBuf, T(d.at), d.dur / 1000, d.hits, d.cover); log.push({ s: 'enter', cover: !!d.cover, t: performance.now() });
