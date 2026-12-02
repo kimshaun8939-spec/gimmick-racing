@@ -1,4 +1,5 @@
 ﻿import { t as translateText, formatNumber } from './i18n.js';
+import { designB, designIcon, headerIcon, icon, iconLabel } from './ui/icons.js';
 import { medalHtml } from './medals.js';
 // 홈 화면: 주소에 ?map= 이 없으면 게임 대신 이 화면이 뜸
 //   메인 메뉴(레이스 시작 / 차 고르기 / 맵 고르기 / 기록 / 설정 / 조작법)
@@ -160,16 +161,16 @@ export async function runHome() {
   home.innerHTML = `
     <div class="m3-backdrop" aria-hidden="true"></div><div class="h-glow"></div><div class="h-floor"></div><div class="h-streaks"></div>
     <div class="h-top">
-      <div class="h-logo"><div class="mark"><span>🏁</span></div><div><div class="name">${translateText("transform")} <em>${translateText("racer")}</em></div><div class="sub">TRANSFORM RACER</div></div></div>
+      <div class="h-logo"><div class="mark"><span>${headerIcon('flag', '🏁', 24)}</span></div><div><div class="name">${translateText("transform")} <em>${translateText("racer")}</em></div><div class="sub">TRANSFORM RACER</div></div></div>
       <div class="h-icons">
-        <button class="mt-wallet-btn" data-act="metaShop" data-gate="shop" data-coach="home.wallet" data-nav title="${translateText("shards_shop")}" aria-label="${translateText("your_shards_open_shop")}"><span class="hw-chips">${CURRENCY_IDS.map((k) => `<span class="hw-c hw-${k}" style="--wc:${CURRENCIES[k].color}" title="${CURRENCIES[k].name} · ${CURRENCIES[k].use || ''}"><i>${CURRENCIES[k].icon}</i><b data-wallet="${k}">0</b></span>`).join('')}</span></button>
+        <button class="mt-wallet-btn" data-act="metaShop" data-gate="shop" data-coach="home.wallet" data-nav title="${translateText("shards_shop")}" aria-label="${translateText("your_shards_open_shop")}"><span class="hw-chips">${CURRENCY_IDS.map((k) => `<span class="hw-c hw-${k}" style="--wc:${CURRENCIES[k].color}" title="${CURRENCIES[k].name} · ${CURRENCIES[k].use || ''}"><i>${headerIcon(k, CURRENCIES[k].icon, 15)}</i><b data-wallet="${k}">0</b></span>`).join('')}</span></button>
         <button class="gm-btn hx-driver h-name" data-act="name" data-nav title="${translateText("change_the_name_shown_on_the")}">
           <span class="hx-lic"></span><span class="hx-aclic"></span>
           <span class="hx-dinfo"><b class="nm"></b><small class="lv"></small><span class="hx-xp"><i></i></span><small class="st"></small></span>
         </button>
         <div class="hx-util">
-          <button class="gm-btn hx-ico" data-go="settings" data-nav title="${translateText("settings")}" aria-label="${translateText("settings")}">⚙️</button>
-          <button class="gm-btn hx-ico" data-go="controls" data-nav title="${translateText("controls")}" aria-label="${translateText("controls")}">🎮</button>
+          <button class="gm-btn hx-ico" data-go="settings" data-nav title="${translateText("settings")}" aria-label="${translateText("settings")}">${headerIcon('settings', '⚙️', 18)}</button>
+          <button class="gm-btn hx-ico" data-go="controls" data-nav title="${translateText("controls")}" aria-label="${translateText("controls")}">${headerIcon('pad', '🎮', 18)}</button>
           <button class="gm-btn hx-ico" data-act="mute" data-nav title="${translateText("turning_on_off_the_sound")}" aria-label="${translateText("turning_on_off_the_sound")}">🔊</button>
         </div>
       </div>
@@ -229,14 +230,14 @@ export async function runHome() {
   views.main.innerHTML = `
     <div class="h-main hx hm-menu">
       <div class="hx-tagline m3-heading"><small class="m3-class"></small><h1></h1><p></p></div>
-      <button class="fg-chip" data-act="coachChip" data-coach="home.coachChip" data-nav hidden><i>🎓</i><span>${translateText("new_guides")}</span></button>
+      <button class="fg-chip" data-act="coachChip" data-coach="home.coachChip" data-nav hidden><i>${designIcon('academy', '🎓', 16)}</i><span>${translateText("new_guides")}</span></button>
       <button class="gm-btn primary h-start hx-hero" data-act="start" data-coach="home.play" data-nav>
-        <span class="hx-thumb"><img alt="" draggable="false" hidden><span class="ph">🏎️</span></span>
+        <span class="hx-thumb"><img alt="" draggable="false" hidden><span class="ph">${designIcon('car', '🏎️', 22)}</span></span>
         <span class="hx-htxt"><span class="big">${translateText("play")}</span><span class="sel"></span>
           <span class="hx-chips"><i data-c="map"></i><i data-c="car"></i><i data-c="mode"></i></span></span>
-        <span class="go">▶</span>
+        <span class="go">${designIcon('play', '▶', 24)}</span>
       </button>
-<div class="h-menu hx-grid hm-list"><button class="gm-btn h-item hx-tile hm-garage" data-act="garage" data-gate="garage" data-coach="home.garage" data-nav><span class="ic">🚗</span><span class="t"><b>${translateText("garage")}</b><small>${translateText("browse_build_and_customize")}</small></span></button><button class="gm-btn h-item hx-tile hm-rewards" data-go="meta" data-gate="goals" data-coach="home.goals" data-nav><span class="ic">✦</span><span class="t"><b>${translateText("achievements_goals")}</b><small>${translateText("your_racing_progress")}</small></span></button><button class="gm-btn h-item hx-tile hm-shop" data-act="metaShop" data-gate="shop" data-coach="home.shop" data-nav><span class="ic">⬡</span><span class="t"><b>${translateText("shop")}</b><small>${translateText("cars_parts_and_liveries")}</small></span></button><button class="gm-btn h-item hx-tile " data-go="academy" data-coach="home.academy" data-nav><span class="ic">🎓</span><span class="t"><b>${translateText("academy")}</b><small>${translateText("tutorials_corner_practice_and_licenses")}</small></span></button><button class="gm-btn h-item hx-tile " data-go="records" data-gate="records" data-coach="home.records" data-nav><span class="ic">🏆</span><span class="t"><b>${translateText("records_rankings")}</b><small>${translateText("personal_bests_and_global_rankings")}</small></span></button><button class="gm-btn h-item hx-tile " data-act="multi" data-gate="online" data-coach="home.online" data-nav><span class="ic">🌐</span><span class="t"><b>${translateText("online")}</b><small>${translateText("race_friends_with_a_room_code")}</small></span></button></div>
+<div class="h-menu hx-grid hm-list"><button class="gm-btn h-item hx-tile hm-garage" data-act="garage" data-gate="garage" data-coach="home.garage" data-nav><span class="ic">${designIcon('car', '🚗', 22)}</span><span class="t"><b>${translateText("garage")}</b><small>${translateText("browse_build_and_customize")}</small></span></button><button class="gm-btn h-item hx-tile hm-rewards" data-go="meta" data-gate="goals" data-coach="home.goals" data-nav><span class="ic">${designIcon('award', '✦', 22)}</span><span class="t"><b>${translateText("achievements_goals")}</b><small>${translateText("your_racing_progress")}</small></span></button><button class="gm-btn h-item hx-tile hm-shop" data-act="metaShop" data-gate="shop" data-coach="home.shop" data-nav><span class="ic">${designIcon('shop', '⬡', 22)}</span><span class="t"><b>${translateText("shop")}</b><small>${translateText("cars_parts_and_liveries")}</small></span></button><button class="gm-btn h-item hx-tile " data-go="academy" data-coach="home.academy" data-nav><span class="ic">${designIcon('academy', '🎓', 22)}</span><span class="t"><b>${translateText("academy")}</b><small>${translateText("tutorials_corner_practice_and_licenses")}</small></span></button><button class="gm-btn h-item hx-tile " data-go="records" data-gate="records" data-coach="home.records" data-nav><span class="ic">${designIcon('trophy', '🏆', 22)}</span><span class="t"><b>${translateText("records_rankings")}</b><small>${translateText("personal_bests_and_global_rankings")}</small></span></button><button class="gm-btn h-item hx-tile " data-act="multi" data-gate="online" data-coach="home.online" data-nav><span class="ic">${designIcon('globe', '🌐', 22)}</span><span class="t"><b>${translateText("online")}</b><small>${translateText("race_friends_with_a_room_code")}</small></span></button></div>
     </div>
     <div class="h-cartag"><div class="tg"></div><div class="n"></div></div>`;
 
@@ -249,6 +250,10 @@ export async function runHome() {
     { id: 'parts', icon: '🔧', label: translateText("build") },
     { id: 'custom', icon: '🎨', label: translateText("customize") },
   ];
+  const formLabel = (name, key) => {
+    const label = translateText(key);
+    return designB ? `${icon(name, 16)} ${iconLabel(label)}` : label;
+  };
   views.car.innerHTML = `
     <div class="h-car g2-list">
       <div class="h-panel h-carlist"><div class="h-title"><span class="p3-eyebrow">READY TO RACE</span>${translateText("my_garage")} <span class="cnt">${translateText("cars", { v0: cars.length })}</span>${useClasses ? `<span class="h-qe"><kbd>Q</kbd><kbd>E</kbd> ${translateText("rating")}</span>` : ''}</div><button class="gm-btn hm-catalog-home" data-go="main" data-nav hidden>${translateText("home")}</button><div class="h-classtabs"></div>
@@ -260,7 +265,7 @@ export async function runHome() {
         <div class="h-drag">${translateText("drag_and_turn")}</div>
         
         <div class="gm-seg" id="hForms" title="${translateText("preview_the_automatic_transformation")}">
-          <button data-mode="normal" class="on">${translateText("drive")}</button><button data-mode="accel">${translateText("speed")}</button><button data-mode="boat">${translateText("boat")}</button><button data-mode="fly">${translateText("flight")}</button>
+          <button data-mode="normal" class="on">${formLabel('car', 'drive')}</button><button data-mode="accel">${formLabel('bolt', 'speed')}</button><button data-mode="boat">${formLabel('boat', 'boat')}</button><button data-mode="fly">${formLabel('plane', 'flight')}</button>
         </div>
         
       </div>
@@ -514,7 +519,7 @@ export async function runHome() {
         const locked = !isOpen(c.id);
         const st = carState(c.id); // 레벨이 됐는데 안 산 차 = ⬡ 가격 딱지, 아직이면 🔒 Lv.n
         const priceT = formatNumber(st.price);
-        btn.innerHTML = `<span class="pic">${url ? `<img src="${url}" alt="" draggable="false">` : '<span class="ph"></span>'}${k ? `<i class="cl">${esc(k.name.replace(/^[ABC]\s*/, ''))}</i>` : ''}<span class="chk">✓</span>${locked ? (st.buy ? `<span class="gx-lock gx-buy" title="${translateText("can_be_bought_in_pieces_click", { v0: priceT })}">⬡ ${priceT}</span>` : `<span class="gx-lock" title="${translateText("you_can_buy_from_level_click", { v0: st.level })}">🔒 Lv.${st.level}</span>`) : `<span class="p3-owned">${translateText("owned")}</span>`}</span><span class="nm"><b>${esc(c.name)}</b><small>${esc(locked ? (st.buy ? translateText("purchase", { v0: priceT }) : translateText("from_lv", { v0: st.level })) : ko || en)}</small></span>`;
+        btn.innerHTML = `<span class="pic">${url ? `<img src="${url}" alt="" draggable="false">` : '<span class="ph"></span>'}${k ? `<i class="cl">${esc(k.name.replace(/^[ABC]\s*/, ''))}</i>` : ''}<span class="chk">${designIcon('check', '✓', 15)}</span>${locked ? (st.buy ? `<span class="gx-lock gx-buy" title="${translateText("can_be_bought_in_pieces_click", { v0: priceT })}">⬡ ${priceT}</span>` : `<span class="gx-lock" title="${translateText("you_can_buy_from_level_click", { v0: st.level })}">🔒 Lv.${st.level}</span>`) : `<span class="p3-owned">${translateText("owned")}</span>`}</span><span class="nm"><b>${esc(c.name)}</b><small>${esc(locked ? (st.buy ? translateText("purchase", { v0: priceT }) : translateText("from_lv", { v0: st.level })) : ko || en)}</small></span>`;
         btn.classList.toggle('gx-locked', locked);
         btn.classList.toggle('sel', c.id === carId);
         btn.addEventListener('click', () => garageDetail(true, true, c.id));
@@ -869,7 +874,9 @@ export async function runHome() {
   const grid = views.map.querySelector('.h-mapgrid');
   const mapInfoBox = views.map.querySelector('.mp-info');
   const DIFF_WORD = ['', translateText("easy"), translateText("normal"), translateText("hard"), translateText("expert")];
-  const starsOf = (m) => '★'.repeat(m.difficulty || 1) + '☆'.repeat(Math.max(0, 3 - (m.difficulty || 1))); // 4 = 아주 어려움 (화산)
+  const starsOf = (m) => designB
+    ? `${icon('star', 13)} <b class="db-difficulty-value">${m.difficulty || 1}</b>`
+    : '★'.repeat(m.difficulty || 1) + '☆'.repeat(Math.max(0, 3 - (m.difficulty || 1))); // 4 = 아주 어려움 (화산)
   let mapClickFrom = null;
   grid.addEventListener('pointerdown', () => { mapClickFrom = mapId; });
   grid.addEventListener('pointercancel', () => { mapClickFrom = null; });
@@ -1359,7 +1366,8 @@ export async function runHome() {
     views.main.querySelector('.m3-heading h1').textContent = c.name;
     views.main.querySelector('.m3-heading p').textContent = translateText("today_s_course", { v0: m.title });
     views.main.querySelector('.m3-class').textContent = classOfId(c.class)?.name || '';
-    views.main.querySelector('.h-start .sel').textContent = `${m.title} · ${rm?.name || translateText("race_vs_ai")} · ${c.name}`;
+    const modeName = rm?.name || translateText("race_vs_ai");
+    views.main.querySelector('.h-start .sel').textContent = designB ? `${m.title} · ${modeName}` : `${m.title} · ${modeName} · ${c.name}`;
     {
       // 큰 시작 버튼: 고른 맵·차·방식 딱지 + 차 사진
       const chip = (k, t) => (views.main.querySelector(`.hx-chips [data-c="${k}"]`).textContent = t);
@@ -1368,10 +1376,15 @@ export async function runHome() {
       chip('mode', rm ? `${rm.icon} ${rm.name}` : '');
       heroThumb();
     }
-    views.mode.querySelector('.who').textContent = `🗺️ ${m.title} · 🏎️ ${c.name}`;
+    const modeWho = views.mode.querySelector('.who');
+    if (designB) modeWho.innerHTML = `${icon('map', 14)} ${esc(m.title)} · ${icon('car', 14)} ${esc(c.name)}`;
+    else modeWho.textContent = `🗺️ ${m.title} · 🏎️ ${c.name}`;
     views.main.querySelector('.h-cartag .tg').textContent = c.tag || '';
     views.main.querySelector('.h-cartag .n').textContent = c.name;
-    views.map.querySelector('.who').textContent = translateText("run_by_this_car", { v0: c.name });
+    const mapWho = views.map.querySelector('.who');
+    const mapWhoText = translateText("run_by_this_car", { v0: c.name });
+    if (designB) mapWho.innerHTML = `${icon('car', 14)} ${esc(iconLabel(mapWhoText))}`;
+    else mapWho.textContent = mapWhoText;
   }
 
   /** 큰 시작 버튼의 차 사진 (carThumbs가 찍어 둔 것, 아직 없으면 그림 글자) */
@@ -1403,11 +1416,18 @@ export async function runHome() {
     const available = products.filter(p => G('shop') && !gate.rewardLock(p) && p.canBuy && p.canAfford && !p.owned);
     const pc = available.filter(p => p.kind === 'part').length, carN = available.filter(p => p.kind === 'car').length, cc = available.length - pc - carN;
     const badge = [carN ? '🚗' + carN : '', pc ? '🔧' + pc : '', cc ? '✦' + cc : ''].filter(Boolean).join(' ');
-    views.main.querySelector('.hm-shop small').textContent = available.length ? `${translateText("i_can_buy_it_now")} ` + badge : translateText("tea_parts_costume_color_ceremony");
+    const flatBadge = designB ? [['car', carN], ['wrench', pc], ['award', cc]]
+      .filter(([, count]) => count).map(([name, count]) => `${icon(name, 12)}${count}`).join(' ') : '';
+    const shopNote = views.main.querySelector('.hm-shop small');
+    const shopText = available.length ? translateText("i_can_buy_it_now") : translateText("tea_parts_costume_color_ceremony");
+    if (designB) shopNote.innerHTML = esc(shopText) + (flatBadge ? ' ' + flatBadge : '');
+    else shopNote.textContent = shopText + (badge ? ' ' + badge : '');
     const wallet = home.querySelector('.mt-wallet-btn');
     let wb = wallet.querySelector('.hm-wallet-badge');
     if (!wb) { wb = document.createElement('span'); wb.className = 'hm-wallet-badge'; wallet.append(wb); }
-    wb.textContent = badge; wb.hidden = !G('shop') || !available.length;
+    if (designB) wb.innerHTML = `<span class="db-header-original">${badge}</span><span class="db-header-icon">${flatBadge}</span>`;
+    else wb.textContent = badge;
+    wb.hidden = !G('shop') || !available.length;
     const fresh = !G('parts') ? [] : parts.listParts(null, {carId}).filter(p => p.owned && !p.equipped);
     views.main.querySelector('.hm-garage small').textContent = fresh.length ? `${translateText("new_parts")} ` + fresh.length + ` ${translateText("i_haven_t_put_it_in")}` : translateText("browse_build_and_customize");
     views.car.querySelector('.ct-parts .ct-badge').textContent = fresh.length ? '● ' + fresh.length : '';
@@ -1430,7 +1450,9 @@ export async function runHome() {
     } catch {}
     if (!p) p = { level: 1, title: translateText("rookie_tier"), icon: '🔰', color: '#8fd3ff', pct: 0, have: 0, need: 200, races: 0, wins: 0 };
     box.style.setProperty('--lc', p.color || '#8fd3ff');
-    box.querySelector('.hx-lic').textContent = p.icon || '🔰';
+    const tier = box.querySelector('.hx-lic');
+    if (designB) tier.innerHTML = headerIcon('award', p.icon || '🔰', 20);
+    else tier.textContent = p.icon || '🔰';
     box.querySelector('.lv').textContent = `Lv.${p.level} ${p.title}`;
     box.querySelector('.hx-xp i').style.width = `${Math.round((p.pct || 0) * 100)}%`;
     box.querySelector('.hx-xp').title = translateText("xp_xp", { v0: Math.max(0, p.need - p.have), v1: p.have, v2: p.need });
@@ -1598,7 +1620,9 @@ ${translateText("press_to_change_the_name")}`;
     const b = $('[data-act="mute"]');
     if (!b) return;
     const off = !!settings.get('muted');
-    b.textContent = off ? '🔇' : '🔊';
+    const symbol = off ? '🔇' : '🔊';
+    if (designB) b.innerHTML = headerIcon(off ? 'mute' : 'sound', symbol, 18);
+    else b.textContent = symbol;
     b.classList.toggle('off', off);
   }
 
@@ -1609,7 +1633,7 @@ ${translateText("press_to_change_the_name")}`;
         <div class="bar"><button class="gm-btn" data-go="main" data-nav>${translateText("home")}</button><button class="gm-btn primary" data-act="nextMode" data-coach="mode.next" data-nav>${translateText("next_track")} <kbd>Enter</kbd></button></div></div>
       <div class="h-modegrid">${RACE_MODES.map(
         (m) => `<div class="h-mode" data-mode="${m.id}">
-          <button class="gm-btn h-modecard" data-art="${m.id}" data-nav data-pick="${m.id}" data-coach="mode.${m.id}"${m.id !== 'race' ? ` data-gate="${gate.MODE_FEATURE[m.id] || 'play'}"` : ''}><b>${esc(m.id === 'champ' ? translateText("grand_prix_season") : m.name)}</b><small>${esc(m.id === 'item' ? translateText("ranked_by_items_and_boosters") : m.id === 'time' ? translateText("ghost_and_best_records_competition") : m.desc)}</small><span class="chk">✓</span></button>
+          <button class="gm-btn h-modecard" data-art="${m.id}" data-nav data-pick="${m.id}" data-coach="mode.${m.id}"${m.id !== 'race' ? ` data-gate="${gate.MODE_FEATURE[m.id] || 'play'}"` : ''}><b>${esc(m.id === 'champ' ? translateText("grand_prix_season") : m.name)}</b><small>${esc(m.id === 'item' ? translateText("ranked_by_items_and_boosters") : m.id === 'time' ? translateText("ghost_and_best_records_competition") : m.desc)}</small><span class="chk">${designIcon('check', '✓', 15)}</span></button>
           <div class="opts"></div></div>`,
       ).join('')}</div>
       <section class="rc-mode-detail">
@@ -1707,7 +1731,10 @@ ${translateText("press_to_change_the_name")}`;
     // 봇 실력 설명 (사용자 요청: 쉬움 = 처음 해도 이김, 중간 = 처음엔 어려움, 어려움 = 잘하는 사람과 비슷)
     const LEVEL_TIP = { easy: translateText("bot_easy_you_can_win_even"), normal: translateText("bots_in_the_middle_it_s"), hard: translateText("bot_difficulty_skills_similar_to_those"), master: translateText("bot_master_much_faster_than_the") };
     let lvTip = raceMode === 'race' || raceMode === 'item' || raceMode === 'champ' ? LEVEL_TIP[settings.get('botLevel') || 'normal'] || '' : '';
-    views.mode.querySelector('.h-modetip').textContent = [MODE_TIPS[raceMode] || '', lvTip].filter(Boolean).join(' · ');
+    const tip = [MODE_TIPS[raceMode] || '', lvTip].filter(Boolean).join(' · ');
+    const modeTip = views.mode.querySelector('.h-modetip');
+    if (designB) modeTip.innerHTML = `${icon('flag', 14)} ${esc(iconLabel(tip))}`;
+    else modeTip.textContent = tip;
     views.mode.querySelector('[data-act="nextMode"]').innerHTML = raceMode === 'net'
       ? `${translateText("making_participating_in_the_room")} <kbd>Enter</kbd>` : raceMode === 'champ' ? `${translateText("next_season_map_composition")} <kbd>Enter</kbd>` : `${translateText("next_track")} <kbd>Enter</kbd>`;
     padHint();
@@ -1937,9 +1964,11 @@ ${translateText("press_to_change_the_name")}`;
   let launching = false;
   addEventListener('pageshow', event => { if (event.persisted) launching = false; });
   function launchTo(url, options) {
-    const id = new URL(url, location.href).searchParams.get('car') || 'f1';
+    const destination = new URL(url, location.href);
+    if (designB) destination.searchParams.set('design', 'b');
+    const id = destination.searchParams.get('car') || 'f1';
     if (id === preview.carId) options.preview = preview.launch;
-    return wheelGo(url, options);
+    return wheelGo(designB ? destination.href : url, options);
   }
   /** 출발: 고른 맵·차·방식으로 게임 주소를 불러옴 (멀티플레이는 대기실 창) */
   function start(mode = raceMode) {
@@ -2309,7 +2338,7 @@ ${translateText("press_to_change_the_name")}`;
       if (!f) { f = document.createElement('nav'); f.className = 'hx-flow'; f.setAttribute('aria-label', translateText("lace_preparation_steps")); views[v].prepend(f); }
       f.hidden = v === 'car';
       f.innerHTML = [...(withMode ? [['mode', translateText("the_way")]] : []), [lastStep, raceMode === 'champ' ? translateText("season_map_composition_2") : translateText("map")]]
-        .map(([id, t], i) => '<button class="' + (i + 1 === n ? 'on' : i + 1 < n ? 'done' : '') + '" data-go="' + id + '" ' + (i + 1 > n ? 'disabled tabindex="-1"' : 'tabindex="-1"') + (i + 1 === n ? ' aria-current="step"' : '') + '><b>' + (i + 1 < n ? '✓' : i + 1) + '</b>' + t + '</button>').join('<i>›</i>') + `<i>›</i><span class="end">${translateText("departure")}</span>`;
+        .map(([id, t], i) => '<button class="' + (i + 1 === n ? 'on' : i + 1 < n ? 'done' : '') + '" data-go="' + id + '" ' + (i + 1 > n ? 'disabled tabindex="-1"' : 'tabindex="-1"') + (i + 1 === n ? ' aria-current="step"' : '') + '><b>' + (i + 1 < n ? (v === 'mode' || v === 'map' ? designIcon('check', '✓', 12) : '✓') : i + 1) + '</b>' + t + '</button>').join('<i>›</i>') + `<i>›</i><span class="end">${designB && (v === 'mode' || v === 'map') ? icon('flag', 12) + ' ' + esc(iconLabel(translateText("departure"))) : translateText("departure")}</span>`;
     }
   }
   refreshFlow();

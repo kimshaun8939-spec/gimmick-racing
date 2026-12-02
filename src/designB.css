@@ -1,0 +1,400 @@
+/* 디자인 시안 B. 기존 화면 배치와 그림은 그대로 사용한다. */
+:root[data-design="b"] {
+  --db-bg: #17191c;
+  --db-panel: #202327;
+  --db-raised: #292d32;
+  --db-line: #484e56;
+  --db-text: #f3f1ee;
+  --db-muted: #babfc6;
+  --db-action: #b92835;
+  --db-hover: #cc303d;
+  --db-pressed: #a3232f;
+  --db-gold: #e7c27e;
+  --db-ok: #9ad6b4;
+  --db-focus: #fff;
+  --db-chip: 999px;
+  --db-card: 8px;
+  --db-field: 4px;
+  --db-space-1: 4px;
+  --db-space-2: 8px;
+  --db-space-3: 12px;
+  --db-space-4: 16px;
+  --db-space-5: 24px;
+  --db-space-6: 32px;
+  --db-display: clamp(26px, 3vw, 54px);
+  --db-title: 22px;
+  --db-body: 16px;
+  --db-label: 13px;
+  --db-note: 11px;
+  --db-font: "Pretendard", "Segoe UI", "Malgun Gothic", sans-serif;
+  --db-shadow: 0 1px 2px #0005;
+  --db-quick: 140ms;
+  --db-enter: 240ms;
+}
+
+.db-icon { display: inline-block; flex: none; vertical-align: -.18em; }
+.db-header-icon, .db-currency-icon > .db-icon { display: none; }
+
+:root[data-design="b"] :is(#home:has(> :is([data-view="main"], [data-view="mode"], [data-view="map"]).on), #home:has(> [data-view="car"].on .g2-detail)),
+:root[data-design="b"] #results {
+  --gm-bg: var(--db-bg);
+  --gm-panel: var(--db-panel);
+  --gm-panel2: var(--db-raised);
+  --gm-line: var(--db-line);
+  --gm-line2: var(--db-line);
+  --gm-text: var(--db-text);
+  --gm-dim: var(--db-muted);
+  --gm-title: var(--db-font);
+  --gm-accent: var(--db-action);
+  --gm-accent2: var(--db-gold);
+  color: var(--db-text);
+  background: var(--db-bg);
+  font-family: var(--db-font);
+}
+
+:root[data-design="b"] :is(#home:has(> :is([data-view="main"], [data-view="mode"], [data-view="map"]).on), #home:has(> [data-view="car"].on .g2-detail)) {
+  & > .h-top .db-header-original { display: none; }
+  & > .h-top .db-header-icon { display: inline-grid; place-items: center; }
+  & > :is(.h-glow, .h-floor, .h-streaks) { opacity: 0; animation: none; }
+  & > .h-top :is(.h-logo, .hx-driver, .mt-wallet-btn, .hx-util .hx-ico) {
+    color: var(--db-text);
+    text-shadow: none;
+    box-shadow: none;
+  }
+  & .h-top .h-logo .mark {
+    color: var(--db-text);
+    background: var(--db-action);
+    border-radius: var(--db-field);
+    transform: none;
+    box-shadow: var(--db-shadow);
+  }
+  & .h-top .h-logo .mark span { transform: none; }
+  & .h-top .h-logo .name, & .h-top .h-logo .name em {
+    color: var(--db-text);
+    font-family: var(--db-font);
+    font-style: normal;
+    font-weight: 850;
+    letter-spacing: -.035em;
+  }
+  & .h-top :is(.hx-driver, .mt-wallet-btn, .hx-util .hx-ico) {
+    border: 1px solid var(--db-line);
+    border-radius: var(--db-field);
+    background: var(--db-panel);
+  }
+  & .h-top :is(.hw-c, .hx-lic, .hx-xp) {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    text-shadow: none;
+  }
+  & .h-top .hx-xp { background: var(--db-line); }
+  & .h-top .hx-xp i { background: var(--db-gold); box-shadow: none; }
+  & .h-top .hx-dinfo .lv { color: var(--db-muted); }
+  & .h-top .hx-util { border-color: transparent; background: transparent; }
+  & .h-top .hm-wallet-badge .db-header-icon { display: inline; color: var(--db-muted); }
+  & .h-top :is(.hw-c, .hx-dinfo) { font-variant-numeric: tabular-nums; }
+}
+
+/* 버튼의 위치·크기는 각 화면에서 가져오고 표면과 상태만 통일한다. */
+:root[data-design="b"] :is(
+  #home#home > :is([data-view="main"], [data-view="mode"], [data-view="map"]).on,
+  #home#home [data-view="car"].on .g2-detail
+) :is(.gm-btn, .ct-tab, :where(#hForms) button):not(.gx-sw),
+:root[data-design="b"] #results#results .gm-btn {
+  border-radius: var(--db-field);
+  color: var(--db-text);
+  border-color: var(--db-line);
+  background: transparent;
+  box-shadow: none;
+  text-shadow: none;
+  transition: opacity var(--db-quick), transform var(--db-quick);
+}
+
+:root[data-design="b"] :is(
+  #home#home > :is([data-view="main"], [data-view="mode"], [data-view="map"]).on,
+  #home#home [data-view="car"].on .g2-detail, #results#results
+) :is(.gm-btn.primary, .gm-btn[data-act="start"]):not(:disabled) {
+  color: var(--db-text);
+  background: var(--db-action);
+  border-color: var(--db-action);
+  box-shadow: var(--db-shadow);
+}
+
+:root[data-design="b"] :is(
+  #home#home > :is([data-view="main"], [data-view="mode"], [data-view="map"]).on,
+  #home#home [data-view="car"].on .g2-detail, #results#results
+) .gm-btn:is([data-go="main"], [data-res="home"]):not(.primary) {
+  background: transparent;
+  border-color: transparent;
+}
+
+:root[data-design="b"] :is(
+  #home#home > :is([data-view="main"], [data-view="mode"], [data-view="map"]).on,
+  #home#home [data-view="car"].on .g2-detail, #results#results
+) :is(.gm-btn, .ct-tab, :where(#hForms) button) {
+  &:hover:not(:disabled) { border-color: var(--db-muted); }
+  &.primary:hover:not(:disabled) { background: var(--db-hover); border-color: var(--db-hover); }
+  &.primary:active:not(:disabled) { background: var(--db-pressed); }
+  &:active:not(.h-start):not(:disabled) { opacity: .83; }
+  &:disabled { color: var(--db-muted); background: var(--db-panel); opacity: .65; }
+}
+
+:root[data-design="b"] :is(
+  #home:has(> :is([data-view="main"], [data-view="mode"], [data-view="map"]).on) > .h-top,
+  #home:has(> [data-view="car"].on .g2-detail) > .h-top,
+  #home > :is([data-view="main"], [data-view="mode"], [data-view="map"]).on,
+  #home [data-view="car"].on .g2-detail, #results
+) :is(button, input, select, summary, a, [tabindex="0"]):focus,
+:root[data-design="b"]:not([data-design-training]) body #menuBtn:focus {
+  outline: 2px solid var(--db-focus) !important;
+  outline-offset: -3px !important;
+}
+
+/* 홈 */
+:root[data-design="b"] #home:has(> [data-view="main"].on) {
+  & .m3-backdrop { background: var(--db-panel); border-color: var(--db-line); border-radius: var(--db-card); }
+  & .m3-backdrop::after { opacity: 0; }
+  & .hm-menu :is(.big, .go, .sel) { color: var(--db-text); text-shadow: none; }
+  & .hm-menu .gm-btn.hx-hero { clip-path: none; border-radius: var(--db-field); }
+  & .hm-menu .gm-btn.hx-hero::before, & .hm-menu .gm-btn.hx-hero::after { display: none; }
+  & .hm-menu .hx-hero .big {
+    font: 850 clamp(22px, 2.5vw, 42px)/1.05 var(--db-font);
+    transform: none;
+  }
+  & .hm-menu .hx-hero .sel { word-break: keep-all; text-wrap: balance; font-weight: 600; }
+  & .hm-menu .m3-heading h1 {
+    color: var(--db-text);
+    font-family: var(--db-font);
+    font-size: clamp(40px, 6vw, 112px);
+    font-weight: 850;
+    font-style: normal;
+    letter-spacing: -.065em;
+    transform: none;
+  }
+  & .hm-menu .m3-heading p { color: var(--db-muted); }
+  & .hm-menu .m3-class { border: 1px solid var(--db-line); border-radius: var(--db-chip); color: var(--db-muted); }
+  & .hm-menu .gm-btn.hx-tile {
+    border: 1px solid var(--db-line);
+    border-radius: var(--db-card);
+    background: var(--db-panel);
+    animation: none;
+  }
+  & .hm-menu .gm-btn.hx-tile:hover { background: var(--db-raised); border-color: var(--db-muted); }
+  & .hm-menu .gm-btn.hx-tile.ms-has-reward { border-color: var(--db-line) !important; box-shadow: none !important; }
+  & .hm-menu .gm-btn.hx-tile.ms-has-reward small { color: var(--db-gold) !important; }
+  & .hm-menu .hx-tile .ic { color: var(--db-muted); }
+  & .hm-menu .hx-tile .t small { color: var(--db-muted); }
+  & .hm-menu .fg-chip:not([hidden]) { background: var(--db-panel); border: 1px solid var(--db-line); box-shadow: none; animation: none; }
+}
+
+/* 레이스 방식과 맵. 사진과 지도는 기존 배경 레이어를 계속 사용한다. */
+:root[data-design="b"] #home#home > :is([data-view="mode"], [data-view="map"]).on {
+  & .head > div:first-child { border-left-color: transparent; }
+  & .head h2 {
+    color: var(--db-text);
+    font: 850 var(--db-display)/1.05 var(--db-font);
+    letter-spacing: -.035em;
+    text-shadow: none;
+    transform: none;
+  }
+  & :is(.head .bar, .rc-mode-detail, .h-mode, .mp-info, .h-map, .f3-ride) {
+    border: 1px solid var(--db-line);
+    border-radius: var(--db-card);
+    background: var(--db-panel);
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  & :is(.head .bar, .h-modesum, .h-champ, .h-mode .opts, .mp-list) {
+    background: transparent;
+    box-shadow: none;
+  }
+  & .h-modecard::before { border-right-color: transparent; }
+  & .h-mode.sel .h-modecard::before { border-right-color: transparent; }
+  & :is(.h-mode.sel, .mp-list .h-map.sel) { background: var(--db-raised); border-color: var(--db-muted); box-shadow: none; }
+  & .h-modecard small, & .mp-info :is(.sub, .mp-desc), & .h-modetip { color: var(--db-muted); }
+  & .h-modecard .chk { color: var(--db-text); background: var(--db-bg); border-radius: var(--db-chip); box-shadow: none; }
+  & .hx-flow { background: transparent; border-color: var(--db-line); backdrop-filter: none; }
+  & .hx-flow button.on { color: var(--db-text); background: var(--db-raised); }
+  & .hx-flow button.on b { color: var(--db-text); background: transparent; }
+  & .hx-flow button.done b { color: var(--db-ok); background: transparent; }
+  & .h-modes .h-modetip { background: var(--db-panel); border-color: var(--db-line); }
+  & .h-modes .h-mopt, & .h-modes .h-mopt :is(select, button) {
+    color: var(--db-text);
+    background: var(--db-panel);
+    border-color: var(--db-line);
+    border-radius: var(--db-field);
+    box-shadow: none;
+  }
+  & .h-modes .h-mopt input { accent-color: var(--db-action); }
+  & .primary kbd { color: var(--db-text); background: #0003; border-color: #ffffff54; }
+  & .mp-list .h-map { border-radius: var(--db-card); background: var(--db-panel); }
+  & .mp-list .h-map .stars { color: var(--db-muted); text-shadow: none; }
+  & .mp-info .mp-diff { color: var(--db-text); background: var(--db-bg); border-radius: var(--db-chip); }
+  & .mp-diff .db-difficulty-value { margin-inline-end: var(--db-space-1); }
+  & .mp-tags > span { background: transparent; border: 1px solid var(--db-line); border-radius: var(--db-chip); }
+  & .mp-facts > span { border-radius: 0; box-shadow: none; background: transparent; border-color: var(--db-line); }
+  & .mp-facts :is(b,em), & .mp-olist em { font-variant-numeric: tabular-nums; }
+  & .mp-facts .gold { color: var(--db-gold); text-shadow: none; }
+  & .db-difficulty-value { font: inherit; font-weight: 750; }
+}
+
+/* 차고 상세. 차 미리보기 캔버스와 스와치의 차 색은 유지한다. */
+:root[data-design="b"] #home#home:has([data-view="car"].on .g2-detail) {
+  background: var(--db-bg);
+  & .g2-detail .h-carstage::after { display: none; }
+  & .h-carmark::before { background: none; }
+  & .h-carmark b {
+    font-family: var(--db-font);
+    font-weight: 800;
+    font-style: normal;
+    transform: none;
+    text-shadow: none;
+    -webkit-text-stroke: 1px var(--db-line);
+    animation: none;
+  }
+  & .g2-detail :is(.h-carinfo.ct, .g2-stagebar, #hForms) { box-shadow: none; backdrop-filter: none; }
+  & .g2-detail .h-carinfo.ct {
+    --cc: var(--db-muted) !important;
+    color: var(--db-text);
+    background: var(--db-panel);
+    border: 1px solid var(--db-line);
+    border-radius: var(--db-card);
+    text-shadow: none;
+  }
+  & .g2-detail .ct-head h2 { font-family: var(--db-font); font-weight: 850; font-style: normal; transform: none; }
+  & .g2-detail :is(.ct-tabs, .ct-classnote, .ct-statbox, .ct-pane .gx-paint, .h-carinfo .btns) {
+    border-color: var(--db-line);
+    background: transparent;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  & .g2-detail .h-carinfo .btns { backdrop-filter: none; }
+  & .g2-detail .btns { background: var(--db-panel); border: 1px solid var(--db-line); border-radius: var(--db-card); box-shadow: none; }
+  & .g2-detail #hForms { background: var(--db-panel); border-color: var(--db-line); border-radius: var(--db-card); }
+  & .g2-detail :is(.h-classchip, .h-perks > span) {
+    color: var(--db-muted);
+    background: transparent;
+    border: 1px solid var(--db-line);
+    border-radius: var(--db-chip);
+    box-shadow: none;
+  }
+  & .g2-detail :is(.ct-tab.on, #hForms button.on) {
+    color: var(--db-text);
+    background: var(--db-raised);
+    border-color: var(--db-muted);
+    box-shadow: none;
+  }
+  & .g2-detail #hForms button { border-radius: var(--db-field); }
+  & .g2-detail .ct-classnote { border: 0; border-block: 1px solid var(--db-line); }
+  & .g2-detail :is(.ct-jcustom, .ct-classnote b) { color: var(--db-muted); }
+  & .g2-detail .ct-body { color: var(--db-muted); }
+}
+
+/* 주행 HUD. 경고와 기록의 색은 글자와 함께 사용한다. */
+:root[data-design="b"]:not([data-design-training]) body:not(:has(#home)) {
+  & :is(#topLeft, #raceBox, #speedBox, #minimap, #forms, #menuBtn, #startLights, #draftBox, #towBox) {
+    color: var(--db-text);
+    background: #202327f5;
+    border: 1px solid var(--db-line);
+    border-radius: var(--db-card);
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  & #minimap { clip-path: inset(0 round var(--db-card)); }
+  & #menuBtn, & #menuBtn kbd { border-radius: var(--db-field); }
+  & #menuBtn > span { color: var(--db-text); }
+  & :is(#lap, #time, #best, #racePos, #speed, #gear, #tower, #sectorRow, #forms) {
+    font-family: var(--db-font);
+    font-variant-numeric: tabular-nums;
+    text-shadow: none;
+  }
+  & :is(#speed.fast, #racePos) { color: var(--db-text); text-shadow: none; }
+  & :is(#speed.boost, #racePos.up) { color: var(--db-ok); text-shadow: none; }
+  & #racePos.down { color: #ff8892; }
+  & #tower .tw.me { background: var(--db-raised); box-shadow: none; }
+  & #tower .tw.me::before { box-shadow: none; background: none; }
+  & #lap { color: var(--db-text); }
+  & #forms :is(.mode, #boosterBtn) {
+    color: var(--db-muted);
+    background: transparent;
+    border-color: transparent;
+    border-radius: var(--db-field);
+    box-shadow: none;
+    text-shadow: none;
+  }
+  & #forms .mode.on { color: var(--db-text); background: var(--db-raised); border-color: var(--db-muted); }
+  & #forms .mode :is(.top, .hint) { color: inherit; }
+  & :is(#tach, #tachFill, #gear, #tachRed, #tachGreen, #posFlash, .sl-bar, .sl-bar i, .tw-bar, .tw-bar i) {
+    box-shadow: none;
+    text-shadow: none;
+  }
+  & #tach { background: var(--db-line); border-radius: var(--db-field); }
+  & #tachFill { background: var(--db-muted); }
+  & #tachRed { background: var(--db-action); }
+  & #gear { color: var(--db-text); background: var(--db-raised); border-radius: var(--db-field); }
+  & #startLights i { background: var(--db-line); box-shadow: none; }
+  & #startLights i.on { background: #f64c57; box-shadow: none; }
+  &.touch-on #touchCtl .tc-btn {
+    color: var(--db-text);
+    background: #202327c9;
+    border: 1px solid var(--db-muted);
+    box-shadow: none;
+    backdrop-filter: none;
+    transition: transform var(--db-quick), opacity var(--db-quick);
+  }
+  &.touch-on #touchCtl .tc-btn.on { color: var(--db-text); background: var(--db-raised); border-color: var(--db-focus); }
+  &.touch-on #touchCtl .tc-btn:focus-visible { outline: 2px solid var(--db-focus); outline-offset: -3px; }
+}
+
+/* 완주 결과 */
+:root[data-design="b"] #results {
+  background: #17191ced;
+  & .res-dashboard :is(.res-head, .res-panel, .res-corners, .rc-result-rewards .rw-band) {
+    color: var(--db-text);
+    background: var(--db-panel);
+    border: 1px solid var(--db-line);
+    border-radius: var(--db-card);
+    box-shadow: none;
+  }
+  & .res-dashboard :is(.res-title h2, .res-clock .total) {
+    color: var(--db-text);
+    font-family: var(--db-font);
+    font-weight: 850;
+    font-style: normal;
+    transform: none;
+    text-shadow: none;
+    font-variant-numeric: tabular-nums;
+  }
+  & .res-dashboard .res-title :is(.flag, h2) { animation: none; }
+  & .res-dashboard .res-title .flag { color: var(--db-muted); }
+  & .res-dashboard.new-record .res-clock .total, & .res-dashboard.new-lap .res-clock .total,
+  & .res-dashboard .record-chip { color: var(--db-gold); }
+  & .res-dashboard :is(.record-chip, .badge) { background: transparent; box-shadow: none; border-radius: var(--db-chip); }
+  & .res-dashboard .stand tr.me td { color: var(--db-text); background: var(--db-raised); }
+  & .res-dashboard .stand tr.me td:first-child { box-shadow: none; }
+  & .res-dashboard :is(.res-times, .stand, .rw-cv) { font-variant-numeric: tabular-nums; }
+  & .res-dashboard :is(.podium > *, .rw-c, .rw-xp) { box-shadow: none; text-shadow: none; }
+  & .res-dashboard .podium .pd { animation: none; }
+  & .res-dashboard .podium .blk { border-radius: var(--db-field) var(--db-field) 0 0; box-shadow: none; }
+  & .res-dashboard .podium .p1 .blk { background: var(--db-gold); }
+  & .res-dashboard .podium .p2 .blk { background: #babfc6; }
+  & .res-dashboard .podium .p3 .blk { background: #b38872; }
+  & .res-dashboard .podium .pd.me .who { color: var(--db-gold); }
+  & .res-dashboard .res-head .online { color: var(--db-muted); background: transparent; border-color: var(--db-line); }
+  & .res-dashboard .res-times .best > td:nth-child(-n+2) { color: var(--db-gold); }
+  & .res-dashboard .rw-band .rw-next { background: transparent; }
+  & .res-dashboard .rw-band .rw-old { background: var(--db-muted); }
+  & .res-dashboard .rw-band .rw-new { background: var(--db-ok); box-shadow: none; }
+  & .res-dashboard .rw-band.max .rw-old { background: var(--db-gold); }
+  & .res-dashboard .rw-c { background: transparent; }
+  & .res-dashboard .primary kbd { color: var(--db-text); background: #0003; border-color: #ffffff54; }
+  & .db-currency-icon { display: inline-flex; }
+  & .db-currency-icon > .cur-ico { display: none; }
+  & .db-currency-icon > .db-icon { display: inline-block; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-design="b"] { --db-quick: 0ms; --db-enter: 0ms; }
+}
+
+:root[data-design="b"].menu-reduce-motion { --db-quick: 0ms; --db-enter: 0ms; }

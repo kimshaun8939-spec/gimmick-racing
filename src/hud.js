@@ -1,4 +1,5 @@
 import { t as translateText, displayCarName, displayMessage, getLanguage, formatGridSubtitle, formatTime } from './i18n.js';
+import { designB, designIcon, icon, iconLabel } from './ui/icons.js';
 import { keybinds } from './keybinds.js';
 import { playUiSfx } from './uiSfx.js';
 import { touchWanted } from './touch.js';
@@ -153,6 +154,23 @@ function recordCelebration(box, full) {
 
 export function createHud(track, mobile = false) {
   const route = new URLSearchParams(location.search);
+  if (designB && !route.has('tutorial') && !route.has('academy')) {
+    const labels = {
+      '#modeNormal .top': 'car', '#modeAccel .top': 'bolt', '#modeBoat .top': 'boat',
+      '#modeFly .top': 'plane', '#boosterBtn .top [data-i18n]': 'rocket', '#sinkWarn': 'boat',
+      '#slingFlash b': 'bolt',
+    };
+    for (const [selector, name] of Object.entries(labels)) {
+      const label = document.querySelector(selector);
+      const text = iconLabel(label.textContent);
+      label.replaceChildren();
+      label.insertAdjacentHTML('afterbegin', icon(name, 16) + ' ');
+      label.append(text);
+    }
+    for (const [selector, name] of Object.entries({
+      '#menuBtn [aria-hidden]': 'menu', '#draftBox .sl-ico': 'wind', '#towBox .tw-ico': 'magnet',
+    })) document.querySelector(selector).innerHTML = icon(name, 16);
+  }
   let firstReady = false, firstComplete = false;
   try { firstReady = localStorage.getItem('gimmick.firstRun') === 'ready'; firstComplete = !!localStorage.getItem('gimmick.firstComplete'); } catch {}
   const rookie = !route.has('tutorial') && !route.has('academy') && !firstComplete && (route.get('rookie') === '1' || firstReady);
@@ -644,7 +662,7 @@ export function createHud(track, mobile = false) {
       try { rw = info.meta ? prepareRewards(info.meta, { carId: route.get('car') || 'f1', room: route.has('room') }) : null; } catch (err) { console.warn(translateText("reward_band"), err); }
       el.results.innerHTML = `<div class="res res-dashboard${standHtml || ch ? ' wide has-rivals' : ''}${ch && ch.final ? ' final' : ''}${info.newRace ? ' new-record' : info.newLap ? ' new-lap' : ''}">
         <div class="res-head">
-        <div class="res-identity"><div class="res-title"><span class="flag">${info.position === 1 || (ch && ch.final) ? '🏆' : '🏁'}</span><h2>${title}</h2></div><div class="who">${esc(info.map || '')}${info.car ? ' · ' + esc(displayCarName(info.car)) : ''} · ${modeName}${bld ? ` <span class="res-build" title="${translateText("parts_assembly_2", { v0: esc(bld.summary).replace(/"/g, '&quot;') })}" style="display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;margin-left:4px;padding:0 8px;border-radius:999px;font-size:.86em;line-height:1.6;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16)">🔧 ${esc(bld.label || bld.short)}</span>` : ''}${academy.top() ? licenseChip(academy.top(), 20) : ''}</div></div>
+        <div class="res-identity"><div class="res-title"><span class="flag">${info.position === 1 || (ch && ch.final) ? designIcon('trophy', '🏆', 30) : designIcon('flag', '🏁', 30)}</span><h2>${title}</h2></div><div class="who">${esc(info.map || '')}${info.car ? ' · ' + esc(displayCarName(info.car)) : ''} · ${modeName}${bld ? ` <span class="res-build" title="${translateText("parts_assembly_2", { v0: esc(bld.summary).replace(/"/g, '&quot;') })}" style="display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;margin-left:4px;padding:0 8px;border-radius:999px;font-size:.86em;line-height:1.6;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16)">🔧 ${esc(bld.label || bld.short)}</span>` : ''}${academy.top() ? licenseChip(academy.top(), 20) : ''}</div></div>
         <div class="res-clock"><small>${translateText("finish_time")}</small><div class="total">${fmtTime(total)}</div></div>
         <div class="badges">${badges.join('')}</div>
         <div class="online" data-online>${route.get('mode') === 'item' ? translateText("power_up_race_records_do_not") : ''}</div>
@@ -666,7 +684,7 @@ export function createHud(track, mobile = false) {
             ${ch && (info.hasNext || ch.final) ? nextBtn(info) : ''}
           </div>
           <div class="ra-sub">
-            ${info.replay ? `<button class="gm-btn sub" data-res="replay" title="${translateText("tv_broadcast_highlight_photo_mode")}"><span class="ic">▶</span>${translateText("replay_3")}</button>` : ''}
+            ${info.replay ? `<button class="gm-btn sub" data-res="replay" title="${translateText("tv_broadcast_highlight_photo_mode")}"><span class="ic">${designIcon('play', '▶', 15)}</span>${translateText("replay_3")}</button>` : ''}
             ${info.corners?.rows?.length ? `<button class="gm-btn sub corner-toggle" data-res="corners" aria-controls="resultCorners" aria-expanded="false">${translateText("corner_analysis_2")}</button>` : ''}
             <button class="gm-btn sub" data-res="car">${route.has('room') ? translateText("leaving_the_room") : translateText("changing_the_car_and_map")}</button>
             <button class="gm-btn sub" data-res="home">${translateText("home_4")}</button>
@@ -767,7 +785,7 @@ export function createHud(track, mobile = false) {
       el.results._pos = me.pos;
       const h = el.results.querySelector('.res h2'), f = el.results.querySelector('.res .flag');
       if (h) h.textContent = me.pos === 1 ? translateText("win") : translateText("above", { v0: me.pos });
-      if (f) f.textContent = me.pos === 1 ? '🏆' : '🏁';
+      if (f) f.innerHTML = me.pos === 1 ? designIcon('trophy', '🏆', 30) : designIcon('flag', '🏁', 30);
       const pd = el.results.querySelector('.res .podium');
       if (pd && rows.length > 2) pd.outerHTML = podiumHtml(rows.slice(0, 3));
     },

@@ -6,6 +6,7 @@ import { ensurePartsStyle } from './partsUI.js';
 import { partsBetween, takeNews, partLevel, starsOf } from './parts.js';
 import { nextUnlock } from './unlocks.js';
 import { meta, bootMeta, ensureMetaStyle, wallet as walletOf } from './meta.js';
+import { designB, icon } from './ui/icons.js';
 import { ACHIEVEMENTS, CATEGORIES, CELEBRATIONS, COIN, costumePrice, CURRENCIES, currencyId, SHOP_CURRENCY, ECON } from './metaCatalog.js';
 import { profile } from './profile.js';
 import { listCostumes, applyCostume } from './carCostumes.js';
@@ -41,7 +42,12 @@ export const CUR_KINDS=['pit','up','custom'];
 const curK=k=>currencyId(k)||'pit';
 const num0=v=>Number.isFinite(Number(v))?Number(v):0;
 /** 재화 아이콘 SVG (색이 SVG 안에 있음 = 어디에 넣어도 같음) */
-export function currencyIcon(kind,size=16){return '<svg class="cur-ico cur-ico-'+curK(kind)+'" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+CUR_SVG[curK(kind)]+'</svg>';}
+export function currencyIcon(kind,size=16){
+  const k = curK(kind);
+  const flat = designB ? icon(k, size) : '';
+  const original = '<svg class="cur-ico cur-ico-'+curK(kind)+'" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+CUR_SVG[k]+'</svg>';
+  return flat ? '<span class="db-currency-icon">' + original + flat + '</span>' : original;
+}
 /** 재화 칩: 아이콘 + 숫자. o.sign = +/− 붙임 */
 export function money(kind,v,o={}){ensureMetaStyle();const k=curK(kind),c=CURRENCIES[k],val=Math.floor(num0(v)),sign=o.sign?(val>0?'+':val<0?'−':''):(val<0?'−':'');return '<span class="cur-chip cur-'+k+(o.cls?' '+o.cls:'')+'" style="--cur:'+c.color+'" aria-label="'+esc((o.label||c.name)+' '+sign+n(Math.abs(val))+translateText("dog"))+'">'+currencyIcon(k,o.size||16)+'<b>'+sign+n(Math.abs(val))+'</b>'+(o.suffix?'<small>'+esc(o.suffix)+'</small>':'')+'</span>';}
 const itemCur=item=>curK(item?.currency||SHOP_CURRENCY[item?.kind]||'pit');
