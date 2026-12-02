@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { createCarModel } from './carModel.js';
 import { costumeOf } from './carCostumes.js';
 
-const THUMB_VER = 20; // 새 차 6대가 들어간 사진 캐시
+const THUMB_VER = 21; // 벨로체·아이온 차체를 다시 찍음
 const STORE_KEY = 'gimmick.carThumbs';
 const W = 400, H = 250; // 사진 크기 (카드에 약 150×94로 보임, 고해상도 화면 2배 기준)
 
@@ -33,7 +33,7 @@ let srcHashPromise = null;
 function modelSrcHash() {
   if (!srcHashPromise) {
     // carModel.js + 차체 파일들(carBody_*.js) 내용을 모두 합쳐서 해시
-    const FILES = ['carModel', 'carWheels', 'carLighting', 'carCostumes', 'carBody_boat', 'carBody_accel', 'carBody_wheels', 'carBody_cockpit', ...['f1', 'gt', 'rally', 'proto', 'rocket', 'buggy', 'hatch', 'muscle', 'hyper', 'kart', 'roadster', 'truck', 'ev', 'wedge', 'van'].map((x) => 'carBody_' + x)];
+    const FILES = ['carModel', 'carWheels', 'carLighting', 'carCostumes', 'carBody_boat', 'carBody_accel', 'carBody_wheels', 'carBody_cockpit', ...['f1', 'gt', 'rally', 'proto', 'rocket', 'buggy', 'hatch', 'muscle', 'hyper', 'kart', 'roadster', 'truck', 'ev', 'wedge', 'van', 'coachwork', 'longtail', 'trident', 'crossback', 'targa', 'trail', 'notch'].map((x) => 'carBody_' + x)];
     srcHashPromise = Promise.all(FILES.map((f) => fetch(new URL(`./${f}.js`, import.meta.url)).then((r) => (r.ok ? r.text() : ''))))
       .then((a) => a.join('|'))
       .then((t) => (t ? hash(t) + t.length.toString(36) : 'x'))

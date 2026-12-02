@@ -1,7 +1,7 @@
 // 닫힌 차체의 판금, 유리와 램프. 좌표는 +z가 앞, +y가 위다.
 import * as T from 'three';
 import { loft, R, rodGeometry, archGeo } from './carModel.js';
-import { foil } from './carBody_hyper.js';
+import { bx, foil, kf, kit, pod } from './carBody_hyper.js';
 
 export function coachwork({ add, body, M, look }, s) {
   const { paint, accent, trim, carbon, dark, glass, metal, lamp, tailMat } = M;
@@ -148,4 +148,60 @@ export function coachwork({ add, body, M, look }, s) {
     visor: [s.helmet[1], s.helmet[2] - .35],
     seams: [midWidth * .94, Math.max(.16, s.sill), midZ], lean: s.lean, drsRest: .072,
   } };
+}
+
+// 벨로체와 아이온의 얇은 판금과 안으로 들어가는 덕트.
+// 움직이는 스플리터와 날개는 차체와 따로 묶어 가속·비행 때 함께 움직인다.
+export function legendCoach({ add, body, M }, A) {
+  const helmet = new T.Group(), fWing = new T.Group(), spoiler = new T.Group();
+  body.add(helmet, fWing, spoiler);
+  const shell = kit(add, body), front = kit(add, fWing), wing = kit(add, spoiler);
+  const skin = (mat, rows, sides = 16) => shell.put(mat, loft(rows.map(row => R(...row)), sides));
+  const box = (mat, ...args) => shell.put(mat, bx(...args));
+  const face = (mat, points) => {
+    const positions = [];
+    for (let i = 1; i < points.length - 1; i++) {
+      positions.push(...points[0], ...points[i], ...points[i + 1]);
+      positions.push(...points[0], ...points[i + 1], ...points[i]);
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+    g.computeVertexNormals();
+    shell.put(mat, g);
+  };
+  const strip = (mat, points, offset) => {
+    const edge = points.map(p => p.map((v, i) => v + offset[i]));
+    for (let i = 1; i < points.length; i++) face(mat, [points[i - 1], points[i], edge[i], edge[i - 1]]);
+  };
+  const duct = (opening, recess) => {
+    const back = opening.map((p, i) => p.map((v, j) => v + recess[i][j]));
+    for (let i = 0; i < opening.length; i++) {
+      const j = (i + 1) % opening.length;
+      face(i === 0 ? M.carbon : M.darkMetal, [opening[i], opening[j], back[j], back[i]]);
+    }
+    face(M.dark, back);
+  };
+  const fender = (side, axle, rows, gap) => {
+    const [, z, , r] = A.wheels[axle];
+    const section = kf(rows.map(([z, width, top, center, bottom, edge]) =>
+      [z, width, top, side * center, bottom, edge]));
+    shell.put(M.paint, pod(z, r, section, rows[0][0], rows.at(-1)[0], {
+      gap, seg: 16, arc: 12, nF: 4, nR: 4,
+    }));
+  };
+  const canopy = (rows, color) => {
+    const glass = M.glass.clone();
+    glass.color.set(color);
+    glass.opacity = .79;
+    glass.roughness = .10;
+    add(loft(rows.map(row => R(...row)), 24), glass, 0, 0, 0).castShadow = false;
+  };
+  const finish = ({ y, z, width, chord }) => {
+    shell.flush();
+    front.flush();
+    wing.flush();
+    const drs = add(foil(width, chord, .036, .02, 12), M.carbon, 0, y, z, spoiler);
+    return { helmet, fWing, spoiler, drs, A };
+  };
+  return { skin, box, face, strip, duct, fender, canopy, finish, front, wing, flush: shell.flush };
 }
