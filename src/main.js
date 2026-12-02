@@ -559,7 +559,7 @@ const gridViews = new WeakMap();
 const gridLook = new THREE.Vector3();
 function resetGridRoll() {
   gridRoll.active = !FREE && raceSys.hasGrid() && !params.get('academy') && !params.get('tutorial')
-    && !matchMedia('(prefers-reduced-motion: reduce)').matches && !(ONLINE && gridRoll.played);
+    && !matchMedia('(prefers-reduced-motion: reduce)').matches && !gridRoll.played; // 굴러 들어오기는 처음 한 번만, 다시 시작하면 그리드에 서 있는 모습부터 (2026-12-02 사용자 요청)
   gridRoll.time = 0;
   gridRoll.running = false;
   gridRoll.pass++;
