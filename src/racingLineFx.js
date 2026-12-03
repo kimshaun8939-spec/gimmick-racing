@@ -109,6 +109,12 @@ export function createRacingLineFx(scene, track, car) {
   const tmp = new THREE.Color();
   let level = 0, end = 0, lastFrame = 0, lastIndex = -1, nearColor = 'green';
   let lastCar = null, lastSim = 0, lastRed = -Infinity;
+  // linesteady 2026-12-03 (사용자 "레이싱 라인 색이 위치에 따라 계속 변함, 너무 심함"): 매 순간 계산한 색(raw)을 그대로 쓰지 않고
+  //   더 급한 색은 잠깐(빨강 0.07초·노랑 0.12초) 이어질 때만 띄우고, 덜 급한 색으로는 한 단계씩(빨강→노랑 0.12초·노랑→초록 0.15초) 내려옴
+  //   → 핸들을 톡톡 꺾거나 라인에서 조금 벗어날 때 초록·노랑·빨강이 번갈아 튀지 않음. &linesteady=0 = 예전
+  const STEADY = !/[?&]linesteady=0/.test(globalThis.location?.search || '');
+  const RANK = { green: 0, yellow: 1, red: 2 }, UP_HOLD = { yellow: 0.12, red: 0.07 }, DOWN_HOLD = { red: 0.12, yellow: 0.15 };
+  let rawColor = 'green', rawPrev = 'green', rawSince = 0, shownSince = 0;
 
   function update(car) {
     const show = visible && car.grounded && !car.flying && car.trackInfo && car.trackInfo.dist < track.width + 8;
@@ -132,9 +138,29 @@ export function createRacingLineFx(scene, track, car) {
     if (reset) lastRed = -Infinity;
     if (cue.urgency === 2) lastRed = sim;
     // 제동 신호는 즉시 띄우고, 빨강이 끝나면 잠깐 노랑을 거쳐 가속 신호를 준다.
-    const color = cue.urgency === 2 ? 'red' : cue.urgency > 0 || sim - lastRed < 0.22 ? 'yellow' : 'green';
-    const nextLevel = color === 'yellow' ? Math.max(0.8, cue.urgency) : cue.urgency;
-    const nextEnd = color === 'green' ? 0 : Math.max(8, cue.end);
+    const raw = cue.urgency === 2 ? 'red' : cue.urgency > 0 || sim - lastRed < 0.22 ? 'yellow' : 'green';
+    rawColor = raw;
+    let color = raw;
+    if (STEADY) {
+      if (reset) {
+        rawPrev = raw;
+        rawSince = shownSince = sim;
+      } else {
+        if (raw !== rawPrev) {
+          rawPrev = raw;
+          rawSince = sim;
+        }
+        const held = sim - rawSince;
+        color = nearColor;
+        if (RANK[raw] > RANK[nearColor] && held >= UP_HOLD[raw]) color = raw;
+        else if (RANK[raw] < RANK[nearColor] && held >= DOWN_HOLD[nearColor] && sim - shownSince >= DOWN_HOLD[nearColor]) color = nearColor === 'red' ? 'yellow' : 'green';
+      }
+    }
+    const travel = Math.max(0, car.speed * Math.max(0, sim - lastSim));
+    // 보이는 색이 계산한 색과 같으면 그 값을, 아직 붙잡고 있는 색이면 앞서 띄운 거리를 차가 간 만큼 줄여 씀
+    const nextLevel = color === raw ? (color === 'yellow' ? Math.max(0.8, cue.urgency) : cue.urgency) : color === 'red' ? 2 : color === 'yellow' ? Math.max(0.8, Math.min(1, level || 0.8)) : 0;
+    const nextEnd = color === 'green' ? 0 : color === raw ? Math.max(8, cue.end) : Math.max(8, (end || 8) - travel);
+    if (color !== nearColor) shownSince = sim;
     if (color !== nearColor || reset) {
       // 페달을 바꿀 때 차 바로 앞 색도 같은 프레임에 바뀐다.
       level = nextLevel;
@@ -180,6 +206,10 @@ export function createRacingLineFx(scene, track, car) {
   return {
     line,
     profile: prof,
+    /** 시험용: 매 순간 계산한 색 (붙잡기 전) */
+    get rawColor() {
+      return rawColor;
+    },
     get nearColor() {
       return nearColor;
     },
