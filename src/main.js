@@ -1674,7 +1674,7 @@ function showFinish() {
     build: buildText(BUILD_SIG), prevBuild: ref ? buildText(ref.build) : null,
     position, standings, sectorLaps: showSec ? sectors.laps : null, theoretical: showSec && race.lapTimes.length > 1 ? sectors.theoretical() : null,
     champ, weekend: weekendResult, assist: !!race.assist, noRestart: !!champ, meta: metaRun.summary(),
-    replay: replay.has(), corners: !FREE && cornerRep.count ? cornerRep.summary(raceSys.active() ? raceSys.botCornerBest : null) : null, nextLabel: champ ? (champ.final ? '🏠 홈으로 (시즌 끝)' : `다음 경기 › ${champ.next}`) : undefined,
+    replay: replay.has(), corners: !FREE && cornerRep.count ? cornerRep.summary(raceSys.active() ? raceSys.botCornerBest : null) : null, nextLabel: champ ? (champ.final ? translateText('season_finished_home') : translateText('season_next_race', { track: champ.next })) : undefined,
     onAction(a) {
       if (a === 'restart') {
         if (!ONLINE && !race.champRec) resetRace(); // 온라인·챔피언십(점수 저장 뒤)에서는 다시 하지 않음

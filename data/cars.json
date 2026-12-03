@@ -6,9 +6,9 @@
   "_등급": "등급 (2026-11-10, 사용자 피드백 '차끼리 차이가 너무 크다'): 같은 등급 안에서는 그랑프리 한 바퀴가 2~3% 안으로 비슷하고, 등급이 오르면 약 6%씩 빨라짐. 같은 등급이라도 잘하는 게 달라서(최고 속도·가속·코너·민첩·배·비행·잔디) 맵마다 가장 좋은 차가 다름",
   "default": "f1",
   "classes": [
-    { "id": "C", "name": "C 입문", "desc": "다루기 쉬운 첫걸음 등급. 최고 약 200~215 km/h, 실수해도 잘 버텨요.", "color": "#3ccf6e", "en": {"name":"C Rookie","desc":"The easy first step to deal with. Up to about 200-215 km/h, even if I make a mistake, I can't stand it."} },
-    { "id": "B", "name": "B 스포츠", "desc": "본격 스포츠 등급. 최고 약 220~260 km/h, 차마다 개성이 뚜렷해요.", "color": "#3b8bff", "en": {"name":"B Sport","desc":"Authentic sports grade. Up to about 220-260 km/h, each car has a distinct personality."} },
-    { "id": "A", "name": "A 전설", "desc": "가장 빠른 전설의 차들. 최고 250 km/h 이상, 실수 한 번이 크게 느껴져요.", "color": "#ffb020", "en": {"name":"A Legend","desc":"The fastest legendary cars. Up to 250 km/h or more, one mistake can be felt."} }
+    { "id": "C", "name": "C 입문", "desc": "다루기 쉬운 첫걸음 등급. 최고 약 200~215 km/h, 실수해도 잘 버텨요.", "color": "#3ccf6e", "en": {"name":"C Rookie","desc":"An easy class to learn. These forgiving cars reach about 200–215 km/h."} },
+    { "id": "B", "name": "B 스포츠", "desc": "본격 스포츠 등급. 최고 약 220~260 km/h, 차마다 개성이 뚜렷해요.", "color": "#3b8bff", "en": {"name":"B Sport","desc":"Sports cars with distinct handling and top speeds around 220–260 km/h."} },
+    { "id": "A", "name": "A 전설", "desc": "가장 빠른 전설의 차들. 최고 250 km/h 이상, 실수 한 번이 크게 느껴져요.", "color": "#ffb020", "en": {"name":"A Legend","desc":"The fastest class. Top speeds exceed 250 km/h, so clean driving matters."} }
   ],
   "cars": [
     {
@@ -2005,7 +2005,7 @@
         "camera": {
           "topKmh": 266
         }
-      }, "en": {"name":"Veloce","tag":"Longtail GT · High Speed","desc":"Long tail and low body to maintain high speed. In tight corners, you have to hit the brakes early."}
+      }, "en": {"name":"Veloce","tag":"Longtail GT · High Speed","desc":"A low, long-tail GT built to hold speed on straights. Brake early for tight corners."}
     },
     {
       "id": "trident",
@@ -2159,7 +2159,7 @@
         "camera": {
           "topKmh": 256
         }
-      }, "en": {"name":"Ion","tag":"Electric Racer · Quick Response","desc":"Two front fenders and two rear wheels gathered inward create a three-pronged silhouette. Strong in fast corners, less speed on long straight lines."}
+      }, "en": {"name":"Ion","tag":"Electric Racer · Quick Response","desc":"A three-pronged electric racer with quick steering and strong grip in fast bends. It gives up speed on long straights."}
     },
     {
       "id": "crossback",
@@ -2297,7 +2297,7 @@
         "camera": {
           "topKmh": 228
         }
-      }, "en": {"name":"Vector","tag":"Crossover · All-Round Grip","desc":"It's a rallycross car with a wide fender and a short rear end. It's easy to accelerate again in the sharp corner, and the long straight line is stuffy."}
+      }, "en": {"name":"Vector","tag":"Crossover · All-Round Grip","desc":"A wide-fender rallycross car that accelerates well out of tight corners. Long straights are its weaker point."}
     },
     {
       "id": "targa",
@@ -2430,7 +2430,7 @@
           "topKmh": 236
         },
         "drivetrain": "rwd"
-      }, "en": {"name":"Cabri","tag":"Targa · Agile","desc":"It is a sports car with a separate roof and a low rear glass. It's good for straight overtaking by using a long gear, and you need to reduce the speed in sharp corners."}
+      }, "en": {"name":"Cabri","tag":"Targa · Agile","desc":"A low sports car with a removable roof. Long gearing helps it pass on straights. Slow down early for tight corners."}
     },
     {
       "id": "trail",
@@ -2567,7 +2567,7 @@
         "camera": {
           "topKmh": 205
         }
-      }, "en": {"name":"Rover","tag":"Trail Truck · Off-Road","desc":"I put a large tire on a short body. It keeps the speed well on dirt roads and water, and the straight line on the asphalt is a little slow."}
+      }, "en": {"name":"Rover","tag":"Trail Truck · Off-Road","desc":"A short trail truck on big tires. It carries speed over dirt and water, with less pace on paved straights."}
     },
     {
       "id": "notch",
@@ -2699,7 +2699,7 @@
         "camera": {
           "topKmh": 203
         }
-      }, "en": {"name":"Brick","tag":"Compact · Stable","desc":"It is a small sedan with an angled bonnet and a separate trunk. The brakes are easy to listen to and handle, but the speed is slow on dirt roads."}
+      }, "en": {"name":"Brick","tag":"Compact · Stable","desc":"A compact sedan with strong brakes and predictable handling. Dirt slows it down."}
     }
   ]
 }

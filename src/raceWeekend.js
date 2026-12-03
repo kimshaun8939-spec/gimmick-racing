@@ -1,4 +1,4 @@
-import { t as translateText, getLanguage } from './i18n.js';
+import { t as translateText, formatPosition, getLanguage } from './i18n.js';
 import { designIcon } from './ui/icons.js';
 import { createTyres } from './tyres.js';
 import { createPitLane } from './pitLane.js';
@@ -176,7 +176,7 @@ export function createRaceWeekend({rules, track, scenery, scene, car, model, che
       li.classList.toggle('me', r.id === 'me');
       const name = document.createElement('b');
       const time = document.createElement('span');
-      name.textContent = `${translateText('qualifying_position', { v0: r.position })} · ${r.name}`;
+      name.textContent = `${formatPosition(r.position)} · ${r.name}`;
       time.textContent = r.time == null ? translateText("no_valid_record") : fmtTime(r.time);
       li.append(name, time);
       list.append(li);
@@ -307,7 +307,7 @@ export function createRaceWeekend({rules, track, scenery, scene, car, model, che
       const rank = qualifyingOrder(botTimes || [], qualifier.best);
       const leader = botTimes && rank[0].time;
       const gap = qualifier.best == null || leader == null ? '' : qualifier.best === leader ? ` ${translateText("leading_2")}` : ` ${translateText("leading_3")}` + (qualifier.best - leader).toFixed(3) + translateText("s");
-      const position = botTimes && qualifier.best != null ? ` · ${translateText('qualifying_position', { v0: rank.find(r => r.id === 'me').position })}` : '';
+      const position = botTimes && qualifier.best != null ? ` · ${formatPosition(rank.find(r => r.id === 'me').position)}` : '';
       const attempts = qualifier.attempts.map(t => t == null ? translateText("invalidity") : fmtTime(t)).join(' / ');
       message = stage === 'skipping' ? translateText("preparing_for_the_grid_skipping_and") :
         (qualifier.started ? translateText('qualifying_laps_left', { v0: qualifier.left }) : translateText('measurement_begins_after_passing_the_qualifying'))

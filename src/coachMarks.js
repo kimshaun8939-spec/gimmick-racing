@@ -167,7 +167,7 @@ export function lockTip(anchor, featureId, { onRace, host = document.body } = {}
   el.className = 'cm-tip';
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', t("locked", { v0: f.name }));
-  el.innerHTML = `<b>${t("open_on_lv", { v0: r.level, v1: r.races ? ` ${t("about_version", { v0: r.races })}` : '' })}</b><p>${legacyIcon(escH(f.icon), 'help', 16)} ${escH(f.name)} · ${escH(f.desc)}</p><div class="cm-tipbtns">${onRace ? `<button class="gm-btn primary small" data-cm="race">${t("lace_now")}</button>` : ''}<button class="gm-btn small" data-cm="close">${t("close")}</button></div>`;
+  el.innerHTML = `<b>${t("open_on_lv", { v0: r.level, v1: r.races ? ` ${t("about_version", { v0: r.races, n: r.races })}` : '' })}</b><p>${legacyIcon(escH(f.icon), 'help', 16)} ${escH(f.name)} · ${escH(f.desc)}</p><div class="cm-tipbtns">${onRace ? `<button class="gm-btn primary small" data-cm="race">${t("lace_now")}</button>` : ''}<button class="gm-btn small" data-cm="close">${t("close")}</button></div>`;
   host.appendChild(el);
   tipEl = el;
   // 자리: 버튼 아래(안 되면 위), 화면 안

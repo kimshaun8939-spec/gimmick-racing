@@ -57,7 +57,7 @@
       "level": 5, "price": 300,
       "mul": { "engine.power": 1.03, "maxSpeed": 1.01, "sound.fRange": 1.1, "sound.bright": 1.15 },
       "fx": { "torqueTilt": 0.25 },
-      "look": { "exhaust": "twin", "exhaustColor": "#c9d2dc", "glow": "#ff5a3c", "garage": "v10" }, "en": {"name":"High-RPM Engine","short":"High-RPM Engine","desc":"Pulls harder at high speed and stays strong to the end of a straight. Less torque at low speed.","pros":["Push to the end when it's fast","Top speed a bit ↑"],"cons":["Departure and sharp curve escape are slow"]}
+      "look": { "exhaust": "twin", "exhaustColor": "#c9d2dc", "glow": "#ff5a3c", "garage": "v10" }, "en": {"name":"High-RPM Engine","short":"High-RPM Engine","desc":"Pulls harder at high speed and stays strong to the end of a straight. Less torque at low speed.","pros":["Strong pull at high speed","Slightly higher top speed"],"cons":["Slower launches and tight-corner exits"]}
     },
     {
       "id": "engine_torque", "slot": "engine", "no": 2, "name": "힘센 엔진", "short": "힘센 엔진",
@@ -68,7 +68,7 @@
       "mul": { "engine.power": 1.02, "maxSpeed": 0.98, "engine.engineBrake": 1.2, "sound.fBase": 0.9, "sound.sub": 1.2 },
       "fx": { "torqueTilt": -0.25 },
       "up": { "roles": { "engine.engineBrake": "pro" }, "_roles": "설명이 '떼면 잘 줄어 브레이크 짧음' = 장점" },
-      "look": { "exhaust": "big", "exhaustColor": "#3a3d44", "glow": "#ff8a2a", "garage": "v8" }, "en": {"name":"Torque Engine","short":"Torque Engine","desc":"Strong low-end torque for launches, hills, and tight corner exits. Slows the car more when you lift off the throttle.","pros":["Strong in starting, sharp curve escape, and uphill","Release the accelerator and the brakes are short."],"cons":["Top speed ↓"]}
+      "look": { "exhaust": "big", "exhaustColor": "#3a3d44", "glow": "#ff8a2a", "garage": "v8" }, "en": {"name":"Torque Engine","short":"Torque Engine","desc":"Strong low-end torque for launches, hills, and tight corner exits. Slows the car more when you lift off the throttle.","pros":["Strong launches, tight-corner exits, and climbs","Stronger engine braking"],"cons":["Lower top speed"]}
     },
     {
       "id": "engine_turbo", "slot": "engine", "no": 3, "name": "뒷심 터보 엔진", "short": "뒷심 터보",
@@ -79,7 +79,7 @@
       "mul": { "engine.power": 1.07 },
       "add": { "sound.turbo": 0.6 },
       "fx": { "turbo": { "share": 0.3, "lag": 0.55, "haveMul": { "share": 1.15, "lag": 1.3 }, "max": { "share": 0.45, "lag": 0.8 } } },
-      "look": { "exhaust": "turbo", "exhaustColor": "#8a5a2e", "glow": "#ffb23a", "garage": "turbo" }, "en": {"name":"Turbo Engine","short":"Turbo Engine","desc":"Strong high-speed pull after about half a second of turbo lag. Build boost as you unwind the steering on corner exit.","pros":["The most straight line to the end"],"cons":["After 0.5 seconds of stepping, you get strength","If you step on it, you lose"]}
+      "look": { "exhaust": "turbo", "exhaustColor": "#8a5a2e", "glow": "#ffb23a", "garage": "turbo" }, "en": {"name":"Turbo Engine","short":"Turbo Engine","desc":"Strong high-speed pull after about half a second of turbo lag. Build boost as you unwind the steering on corner exit.","pros":["Strongest pull on long straights"],"cons":["About 0.5 s of turbo lag","Loses boost when you lift off"]}
     },
     {
       "id": "gear_short", "slot": "gearbox", "no": 1, "name": "가속 기어", "short": "가속 기어",
@@ -98,7 +98,7 @@
       "shines": { "maps": ["glacier", "gp"], "text": ["긴 직선"], "en": {"text":["Long straight line"]} },
       "level": 7, "price": 300,
       "mul": { "gears": 1.07, "maxSpeed": 1.03, "camera.topKmh": 1.03 },
-      "look": { "garage": "long", "color": "#ffb21a" }, "en": {"name":"Long-Ratio Gears","short":"Long-Ratio Gears","desc":"Wide ratios improve top speed but soften launches and acceleration out of corners.","pros":["Top speed about +6 km/h"],"cons":["Departure and corner escape slow"]}
+      "look": { "garage": "long", "color": "#ffb21a" }, "en": {"name":"Long-Ratio Gears","short":"Long-Ratio Gears","desc":"Wide ratios improve top speed but soften launches and acceleration out of corners.","pros":["About 6 km/h higher top speed"],"cons":["Slower launches and corner exits"]}
     },
     {
       "id": "gear_seq", "slot": "gearbox", "no": 3, "name": "번개 변속 기어", "short": "번개 변속",
@@ -108,7 +108,7 @@
       "level": 12, "price": 450, "alt": { "type": "license", "id": "B" },
       "mul": { "engine.shiftTime": 0.55, "engine.downShiftTime": 0.6, "engine.perfectShiftKick": 1.5, "engine.engineBrake": 1.4, "tire.liftOff": 1.15 },
       "up": { "roles": { "engine.engineBrake": "con" }, "_roles": "설명이 '떼면 확 줄어듦' = 단점" },
-      "look": { "garage": "seq", "color": "#ff4f6a" }, "en": {"name":"Sequential Gearbox","short":"Quick Shift","desc":"Fast gear changes and a bigger perfect-shift bonus. Stronger engine braking can make the rear easier to unsettle.","pros":["The gear changes quickly","Bonus if you change it manually ↑"],"cons":["Release the accelerator significantly reduces","When the accelerator is removed, the back slides."]}
+      "look": { "garage": "seq", "color": "#ff4f6a" }, "en": {"name":"Sequential Gearbox","short":"Quick Shift","desc":"Fast gear changes and a bigger perfect-shift bonus. Stronger engine braking can make the rear easier to unsettle.","pros":["Faster shifts","Bigger manual-shift bonus"],"cons":["Stronger engine braking","Less rear stability when lifting off"]}
     },
     {
       "id": "tire_soft", "slot": "tire", "no": 1, "name": "찰떡 타이어", "short": "찰떡 타이어",
@@ -117,7 +117,7 @@
       "shines": { "maps": ["gp", "glacier"], "text": ["깔끔하게 달리기"], "en": {"text":["Run neatly"]} },
       "level": 2, "price": 200,
       "mul": { "tire.lateral": 1.05, "tire.traction": 1.06, "tire.brakeGrip": 1.05, "offroad.gripFactor": 0.8, "offroad.maxSpeedFactor": 0.9, "kerb.gripLoss": 1.5 },
-      "look": { "sidewall": "#ff3b3b", "tread": "slick", "label": "S" }, "en": {"name":"Soft Racing Tires","short":"Soft Tires","desc":"Extra grip on asphalt for cornering and braking, with less grip off the track.","pros":["Paved road corner, the strongest brake"],"cons":["Weak to lawns and curbs"]}
+      "look": { "sidewall": "#ff3b3b", "tread": "slick", "label": "S" }, "en": {"name":"Soft Racing Tires","short":"Soft Tires","desc":"Extra grip on asphalt for cornering and braking, with less grip off the track.","pros":["Best asphalt grip for cornering and braking"],"cons":["Less grip on grass and curbs"]}
     },
     {
       "id": "tire_allterrain", "slot": "tire", "no": 2, "name": "험한 길 타이어", "short": "험한 길",
@@ -126,18 +126,18 @@
       "shines": { "maps": ["jungle", "mirage"], "text": ["잔디 가로지르기", "처음 하는 사람"], "en": {"text":["Crossing the lawn","The first person to do it"]} },
       "level": 6, "price": 300, "alt": { "type": "academy", "id": "kerb", "medal": 2 },
       "mul": { "offroad.gripFactor": 1.35, "offroad.maxSpeedFactor": 1.25, "offroad.drag": 0.7, "kerb.gripLoss": 0.5, "tire.lateral": 0.96, "tire.brakeGrip": 0.96 },
-      "look": { "sidewall": "#ffd23a", "tread": "knob", "label": "AT" }, "en": {"name":"All-Terrain Tires","short":"All-Terrain","desc":"Carry more speed and grip over grass and curbs. Give up some grip on asphalt.","pros":["Crossing the lawn, curbs to your heart's content","Even if you make a mistake, it's less slow"],"cons":["Paved road corner, break a little"]}
+      "look": { "sidewall": "#ffd23a", "tread": "knob", "label": "AT" }, "en": {"name":"All-Terrain Tires","short":"All-Terrain","desc":"Carry more speed and grip over grass and curbs. Give up some grip on asphalt.","pros":["More grip and speed over grass and curbs","Less speed lost off track"],"cons":["Less cornering grip on asphalt"]}
     },
     {
       "id": "tire_drift", "slot": "tire", "no": 3, "name": "날쌘 타이어", "short": "날쌘",
       "_id": "2026-11-15 드리프트 기능을 없애며 '드리프트 타이어'를 다른 성격으로 바꿈 (id·no는 기록·조립·강화·산 물건이 이어지게 그대로). 예전 값 .debug/parts.before-nodrift.json",
       "desc": "앞 고무를 단단하고 날카롭게 깎았어요. 핸들을 꺾는 순간 차 머리가 바로 돌아 급커브에 빨리 들어가지만, 출발·가속 때 바퀴가 잘 헛돌고 브레이크가 조금 밀려요.",
       "pros": ["핸들 반응·회전이 빠름 (급커브 진입)"], "cons": ["출발·가속 때 바퀴가 잘 헛돎", "브레이크가 조금 밀림"],
-      "shines": { "maps": ["volcano", "foundry"], "text": ["급커브", "지그재그"], "en": {"text":["Sudden curve","Zig zag"]} },
+      "shines": { "maps": ["volcano", "foundry"], "text": ["급커브", "지그재그"], "en": {"text":["Tight corners","Switchbacks"]} },
       "level": 11, "price": 450, "alt": { "type": "academy", "id": "chain", "medal": 3 }, "legacyAlt": { "type": "academy", "id": "drift", "medal": 3 },
       "_legacyAlt": "예전 다른 길(아카데미 드리프트 금)로 이미 받은 사람도 계속 가짐 (parts.js altDone)",
       "mul": { "steerRate": 1.06, "tire.yawResponse": 1.08, "input.steerRise": 1.06, "tire.traction": 0.93, "tire.brakeGrip": 0.95 },
-      "look": { "sidewall": "#a04bff", "tread": "sharp", "label": "Q" }, "en": {"name":"Drift Tires","short":"Drift Tires","desc":"A livelier rear helps the car rotate into corners. Keep your steering steady to catch a slide.","pros":["Handle response and rotation fast (to enter sharp curves)"],"cons":["Wheels are in vain when starting and accelerating","The brakes are a bit sloppy"]}
+      "look": { "sidewall": "#a04bff", "tread": "sharp", "label": "Q" }, "en": {"name":"Agile Tires","short":"Agile","desc":"Sharper turn-in for tight corners. Gives up some traction under acceleration and braking.","pros":["Quick steering response and turn-in"],"cons":["More wheelspin off the line and under throttle","Slightly less braking grip"]}
     },
     {
       "id": "aero_lowdrag", "slot": "aero", "no": 1, "name": "납작 윙", "short": "납작 윙",
@@ -147,7 +147,7 @@
       "level": 3, "price": 250,
       "mul": { "aero.drag": 0.92, "maxSpeed": 1.02, "aero.downforce": 0.7, "steerLatDownforce": 0.8 },
       "_maxSpeed": "대부분의 차는 최고 속도가 공기 저항이 아니라 maxSpeed(한계)에서 멈춤 → drag만 줄이면 직선 최고 속도가 안 오름. 설계의 '직선 최고 속도 ↑'를 maxSpeed로 직접 (①, 2026-11-15)",
-      "look": { "kind": "lip", "color": "#cfd8e3" }, "en": {"name":"Low-Drag Wing","short":"Low Drag","desc":"Gain speed on long straights at the expense of high-speed cornering grip.","pros":["Straight high speed, accelerate when fast ↑"],"cons":["Fast corner, weak brakes when fast"]}
+      "look": { "kind": "lip", "color": "#cfd8e3" }, "en": {"name":"Low-Drag Wing","short":"Low Drag","desc":"Gain speed on long straights at the expense of high-speed cornering grip.","pros":["Higher top speed and stronger pull at speed"],"cons":["Less grip and braking at high speed"]}
     },
     {
       "id": "aero_highdf", "slot": "aero", "no": 2, "name": "꽉 붙는 큰 윙", "short": "큰 윙",
@@ -157,7 +157,7 @@
       "level": 8, "price": 350,
       "mul": { "aero.downforce": 1.35, "steerLatDownforce": 1.2, "aero.drag": 1.08, "maxSpeed": 0.98 },
       "_maxSpeed": "drag만 늘리면 maxSpeed 한계에 걸리는 차는 손해가 없어 그냥 좋은 부품이 됨 → maxSpeed도 같이 (①)",
-      "look": { "kind": "double", "color": "#1b1e24", "endplate": "big" }, "en": {"name":"High-Downforce Wing","short":"High Downforce","desc":"Hold more grip through fast bends with extra downforce. Lose a little speed on the straights.","pros":["Stepping on the fast corner","Brake stable"],"cons":["Straight top speed ↓"]}
+      "look": { "kind": "double", "color": "#1b1e24", "endplate": "big" }, "en": {"name":"High-Downforce Wing","short":"High Downforce","desc":"Hold more grip through fast bends with extra downforce. Lose a little speed on the straights.","pros":["More grip in fast corners","More stable braking"],"cons":["Lower top speed on straights"]}
     },
     {
       "id": "aero_splitter", "slot": "aero", "no": 3, "name": "급커브 프론트 윙", "short": "프론트 윙",
@@ -166,7 +166,7 @@
       "shines": { "maps": ["volcano", "jungle"], "text": ["급커브", "지그재그"], "en": {"text":["Sudden curve","Zig zag"]} },
       "level": 13, "price": 500,
       "mul": { "steerLat": 1.04, "tire.yawResponse": 1.05, "tire.rearGrip": 0.95, "aero.drag": 1.03, "maxSpeed": 0.995 },
-      "look": { "kind": "splitter", "color": "#20242b" }, "en": {"name":"Front Splitter","short":"Splitter","desc":"Sharper turn-in and more control in tight corners.","pros":["It's good in front of the slow corner."],"cons":["The back slides well","Straight loss is a bit"]}
+      "look": { "kind": "splitter", "color": "#20242b" }, "en": {"name":"Front Splitter","short":"Splitter","desc":"Sharper turn-in and more control in tight corners.","pros":["Sharper turn-in at low speed"],"cons":["Rear slides more easily","Slightly lower straight-line speed"]}
     },
     {
       "id": "hull_planing", "slot": "water", "no": 1, "name": "물수제비 배", "short": "물수제비",
@@ -175,7 +175,7 @@
       "shines": { "maps": ["sea"], "text": ["긴 물 직선", "파도"], "en": {"text":["Long water straight line","Waves"]} },
       "level": 4, "price": 250, "alt": { "type": "achievement", "id": "sea-1" },
       "mul": { "modes.boat.thrust": 1.06, "modes.boat.maxSpeed": 1.08, "modes.boat.drag": 0.94, "modes.boat.turnRate": 0.85, "modes.boat.swell.launch": 1.3, "modes.boat.swell.noseLoss": 1.5, "engine.power": 0.99 },
-      "look": { "hull": "planing", "steps": true, "sponson": "long" }, "en": {"name":"Planing Hull","short":"Planing Hull","desc":"Skim across flatter water with less drag and carry speed onto land.","pros":["Water straight top speed ↑ (about 200 km/h)","The wave jumping master"],"cons":["Weak to change direction on water","If you hit the wrong waves, your bow will be stuck and you will lose a lot of damage.","A little heavy on the ground"]}
+      "look": { "hull": "planing", "steps": true, "sponson": "long" }, "en": {"name":"Planing Hull","short":"Planing Hull","desc":"Skim across flatter water with less drag and carry speed onto land.","pros":["About 200 km/h on straight waterways","Better wave jumps"],"cons":["Slower turns on water","Poor wave approach can bury the bow","Adds weight on land"]}
     },
     {
       "id": "hull_deepv", "slot": "water", "no": 2, "name": "칼날 배", "short": "칼날 배",
@@ -184,7 +184,7 @@
       "shines": { "maps": ["sea"], "text": ["물 위 코너"], "en": {"text":["Corner on the water"]} },
       "level": 9, "price": 350, "alt": { "type": "academy", "id": "boat", "medal": 3 },
       "mul": { "modes.boat.turnRate": 1.15, "modes.boat.grip": 1.08, "modes.boat.yawResponse": 1.08, "modes.boat.maxSpeed": 0.95, "modes.boat.swell.launch": 0.8, "modes.boat.swell.noseLoss": 0.6, "engine.power": 0.99 },
-      "look": { "hull": "deepv", "keel": "deep" }, "en": {"name":"Deep-V Hull","short":"Deep-V Hull","desc":"A pointed hull that turns more tightly through winding waterways.","pros":["Connor on the water, craftsman: a short inner path","Less slip on the side"],"cons":["Water straight top speed ↓","The wave jump is small","A little heavy on the ground"]}
+      "look": { "hull": "deepv", "keel": "deep" }, "en": {"name":"Deep-V Hull","short":"Deep-V Hull","desc":"A pointed hull that turns more tightly through winding waterways.","pros":["Tighter turns on water","Less sideways slip"],"cons":["Lower top speed on water","Smaller wave jumps","Adds weight on land"]}
     },
     {
       "id": "hull_jet", "slot": "water", "no": 3, "name": "물대포 배", "short": "물대포",
@@ -193,7 +193,7 @@
       "shines": { "maps": ["sea"], "text": ["물살 길", "물↔땅 비탈"], "en": {"text":["The tide path","Water ↔ Land Slope"]} },
       "level": 14, "price": 500, "alt": { "type": "achievement", "id": "sea-2" },
       "mul": { "modes.boat.currentGain": 1.6, "modes.boat.surge.thrust": 1.3, "modes.boat.landSpeedFactor": 1.5, "modes.boat.landPowerFactor": 1.3, "modes.boat.maxSpeed": 0.95 },
-      "look": { "hull": "jet", "nozzles": 2, "motor": false }, "en": {"name":"Jet Drive","short":"Jet Drive","desc":"More thrust for acceleration on water.","pros":["The craftsman of the tide","Water ↔ Land slope less slow","No weight on the ground"],"cons":["The highest speed of calm water ↓"]}
+      "look": { "hull": "jet", "nozzles": 2, "motor": false }, "en": {"name":"Jet Drive","short":"Jet Drive","desc":"More thrust for acceleration on water.","pros":["Strong thrust in currents","Less speed lost crossing between water and land","No extra weight on land"],"cons":["Lower top speed on calm water"]}
     }
   ],
   "_upgrade": "부품 강화 (작업 A, 2026-11-15, 설계 .debug/design/upgrade-design.md §1·§2, 약속 .debug/agents/upgrade-contract.md). 단계는 부품마다 하나(모든 차 공용), 살 때 Lv1. 값 = 순정에서 벗어난 양(편차) × 배수: mul 1+(m−1)×배수, add a×배수, set·소리(sound.*)는 안 바뀜. 장점/단점은 dir(+1 클수록 좋음, −1 작을수록 좋음, 0 성격)과 편차 부호로 자동, 부품 up.roles로 예외(pro/con/keep). keepPro 키는 장점일 때 안 키움(기어비: 더 짧게 하면 변속이 늘어 느려짐). up.bonus = 단계마다(Lv−1) 더하는 배수(mul: 0.005 = Lv당 +0.5%). 상한: 그 키를 건드리는 부품 중 가장 높은 단계 기준 capDefault(속도 키 ±), 성격 키 ratio 폭·토크 기울이기 한계 × capWiden. abs·blocked는 그대로. Lv1은 지금 값과 똑같음. 확률 chance + 실패마다 pity (그 단계 실패 수), ceiling번 실패하면 다음은 100%. 비용 cost = 강화 조각 (index 0 = Lv1→2)",

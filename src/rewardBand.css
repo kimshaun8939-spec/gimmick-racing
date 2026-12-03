@@ -271,3 +271,10 @@
   :lang(en) #results .rw-curs { flex: 1 1 100%; }
   :lang(en) #results .rw-c { min-width: max-content; }
 }
+
+:lang(en) #results .rw-ntext > span {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}

@@ -1,4 +1,4 @@
-import { t as translateText, displayCarName, displayMessage, getLanguage, formatGridSubtitle, formatTime } from './i18n.js';
+import { t as translateText, displayCarName, displayMessage, getLanguage, formatGridSubtitle, formatPosition, formatTime } from './i18n.js';
 import { designB, designIcon, icon, iconLabel, iconMessage } from './ui/icons.js';
 import { keybinds } from './keybinds.js';
 import { playUiSfx } from './uiSfx.js';
@@ -97,7 +97,7 @@ function podiumHtml(rows, cls = '') {
   return `<div class="podium ${cls}">${order
     .map((i) => {
       const r = rows[i];
-      return `<div class="pd p${i + 1}${r.isPlayer ? ' me' : ''}"><div class="who"><i style="background:${esc(r.color)}"></i>${esc(r.name)}</div><small>${esc(r.sub || r.carName || '')}</small><div class="blk">${i + 1}</div></div>`;
+      return `<div class="pd p${i + 1}${r.isPlayer ? ' me' : ''}"><div class="who"><i style="background:${esc(r.color)}"></i>${esc(r.name)}</div><small>${esc(r.sub || displayCarName(r.carName || ''))}</small><div class="blk">${i + 1}</div></div>`;
     })
     .join('')}</div>`;
 }
@@ -677,23 +677,24 @@ export function createHud(track, mobile = false) {
       const tableHead = `<tr class="hd"><td>${translateText("lab")}</td><td>${translateText("time")}</td>` + (hasSectors ? '<td>S1</td><td>S2</td><td>S3</td>' : '') + '</tr>';
       const lapHtml = '<table class="laps res-times">' + tableHead + lapTimes.slice(0,4).map(lapRow).join('') + '</table>' + (lapTimes.length > 4 ? `<details class="res-detail"><summary>${translateText("whole")} ` + lapTimes.length + `${translateText("view_wheels")}</summary><table class="res-times">` + tableHead + lapTimes.slice(4).map((t,i) => lapRow(t,i+4)).join('') + '</table></details>' : '') + (info.theoretical ? `<div class="res-theory">${translateText("theoretically_the_best_rap_2")} <b>` + fmtTime(info.theoretical) + '</b></div>' : '');
       const ch = info.champ;
+      const champMe = ch?.table.find(r => r.isPlayer);
+      const champRank = champMe?.pos ? (getLanguage() === "en" ? formatPosition(champMe.pos) : champMe.pos) : '—';
       // 순위는 아래 순위표와 같은 standings에서 (온라인: 먼저 들어온 상대가 늦게 알려져도 표·제목·시상대가 같게)
       const myRow = info.standings && info.standings.find((r) => r.isPlayer);
       if (myRow && myRow.pos) info.position = myRow.pos;
       el.results._pos = info.position;
       el.results._seasonFinal = !!(ch && ch.final);
-      let title = info.position ? (info.position === 1 ? translateText("win") : translateText("above", { v0: info.position })) : translateText("completion");
-      if (ch && ch.final) title = ch.table[0] && ch.table[0].isPlayer ? translateText("season_champion") : translateText("season_3", { v0: (ch.table.find((r) => r.isPlayer) || {}).pos || '-' });
+      let title = info.position ? (info.position === 1 ? translateText("win") : formatPosition(info.position)) : translateText("completion");
+      if (ch && ch.final) title = ch.table[0] && ch.table[0].isPlayer ? translateText("season_champion") : translateText("season_3", { v0: champMe?.pos ? champRank : '-' });
       // 시상대: 시즌이 끝났으면 시즌 순위, 아니면 이번 경기 순위
       const podRows = ch && ch.final
         ? ch.table.slice(0, 3).map((r) => ({ ...r, sub: translateText("point", { v0: r.points }) }))
         : info.standings && info.standings.length > 2
           ? info.standings.slice(0, 3)
           : null;
-      const champMe = ch?.table.find(r => r.isPlayer);
       // 시즌 점수 합계는 접지 않고 따로 보이는 칸으로 (사용자 요청 2026-11-17: 그 라운드까지 모두의 점수 합)
       const champBlock = '';
-      const seasonPanel = ch ? `<section class="res-panel res-season"><h3>${translateText("season_rankings")}<small>` + (ch.final ? translateText("final") : ch.no + '/' + ch.total + translateText("after_the_game")) + ` ${translateText("me")} ` + (champMe?.pos || '—') + `${translateText("top")} ` + (champMe?.points || 0) + `${translateText("point_2")}</small></h3>` + champHtml(ch) + '</section>' : '';
+      const seasonPanel = ch ? `<section class="res-panel res-season"><h3>${translateText("season_rankings")}<small>` + (ch.final ? translateText("final") : translateText("season_after_round", { n: ch.no, total: ch.total })) + " " + translateText("season_player_result", { rank: champRank, points: champMe?.points || 0 }) + "</small></h3>" + champHtml(ch) + '</section>' : '';
       // 보상 띠 (rewards1): 완주 시간 아래 XP·코인·다음 보상, 레벨이 오르면 스크롤 맨 위에 레벨 업 카드. 못 만들면 예전 칸 그대로
       let rw = null;
       try { rw = info.meta ? prepareRewards(info.meta, { carId: route.get('car') || 'f1', room: route.has('room') }) : null; } catch (err) { console.warn(translateText("reward_band"), err); }
@@ -708,9 +709,9 @@ export function createHud(track, mobile = false) {
         ${rw ? levelUpHtml(rw) : ''}
         <div class="res-grid">
           ${seasonPanel}
-          <section class="res-panel res-records"><h3>${translateText("lap_times")} <small>${lapTimes.length} LAP</small></h3>${info.weekend ? `<p class="rw-result">${translateText("preliminary_grid_feet_top_rap", { v0: info.weekend.skipped ? translateText("skip") : info.weekend.qualifyingPosition ? info.weekend.qualifyingPosition + translateText("top") : translateText("no_valid_record"), v1: info.weekend.gridPosition, v2: info.weekend.stops, v3: fmtTime(best) })}</p>` : ''}${lapHtml}${firstNext}</section>
+          <section class="res-panel res-records"><h3>${translateText("lap_times")} <small>${getLanguage() === "en" ? translateText("result_laps", { n: lapTimes.length }) : lapTimes.length + " LAP"}</small></h3>${info.weekend ? `<p class="rw-result">${translateText("preliminary_grid_feet_top_rap", { v0: info.weekend.skipped ? translateText("qualifying_skipped") : info.weekend.qualifyingPosition ? formatPosition(info.weekend.qualifyingPosition) : translateText("no_valid_record"), v1: info.weekend.gridPosition, v2: info.weekend.stops, v3: fmtTime(best) })}</p>` : ''}${lapHtml}${firstNext}</section>
           ${info.meta ? '<section class="res-panel res-rewards"><h3>' + (rw ? translateText("achievements_and_goals") : translateText("experience_points_and_rewards")) + '</h3>' + (rw ? rewardDetailsHtml(info.meta) : metaResultsHtml(info.meta)) + '</section>' : ''}
-          ${standHtml || ch ? `<section class="res-panel res-rank"><h3>${translateText("race_results")}` + (info.position ? '<small>' + info.position + `${translateText("above_2")} ` + (info.standings?.length || '') + '</small>' : '') + '</h3>' + (podRows ? podiumHtml(podRows, ch?.final ? 'season' : '') : '') + standHtml + champBlock + '</section>' : ''}
+          ${standHtml || ch ? `<section class="res-panel res-rank"><h3>${translateText("race_results")}` + (info.position ? '<small>' + translateText("result_position", { n: info.position, rank: formatPosition(info.position), total: info.standings?.length || "" }) + '</small>' : '') + '</h3>' + (podRows ? podiumHtml(podRows, ch?.final ? 'season' : '') : '') + standHtml + champBlock + '</section>' : ''}
           ${cornerHtml(info.corners)}
         </div>
         </div>
@@ -815,13 +816,13 @@ export function createHud(track, mobile = false) {
       }
       const positionNote = el.results.querySelector('.res-rank h3 > small');
       const playerRow = rows?.find(r => r.isPlayer);
-      if (positionNote && playerRow) positionNote.textContent = playerRow.pos + `${translateText("above_2")} ` + rows.length;
+      if (positionNote && playerRow) positionNote.textContent = translateText("result_position", { n: playerRow.pos, rank: formatPosition(playerRow.pos), total: rows.length });
       // 내 순위가 바뀌었으면(온라인 상대의 완주가 늦게 도착) 제목·깃발·시상대도 같이 고침. 시즌 끝 화면은 시즌 순위라 그대로
       const me = rows && rows.find((r) => r.isPlayer);
       if (!me || !me.pos || me.pos === el.results._pos || el.results._seasonFinal) return;
       el.results._pos = me.pos;
       const h = el.results.querySelector('.res h2'), f = el.results.querySelector('.res .flag');
-      if (h) h.textContent = me.pos === 1 ? translateText("win") : translateText("above", { v0: me.pos });
+      if (h) h.textContent = me.pos === 1 ? translateText("win") : formatPosition(me.pos);
       if (f) f.innerHTML = me.pos === 1 ? designIcon('trophy', '🏆', 30) : designIcon('flag', '🏁', 30);
       const pd = el.results.querySelector('.res .podium');
       if (pd && rows.length > 2) pd.outerHTML = podiumHtml(rows.slice(0, 3));

@@ -621,7 +621,7 @@ export async function openLobby(opts = {}) {
     }
     el.querySelectorAll('.lb-map').forEach((b) => b.classList.toggle('on', b.dataset.map === mid));
     const mm = mapOf(mid);
-    const laps = mapPts[mid] ? ` ${translateText("wheels_2", { v0: mapPts[mid].laps })}` : '';
+    const laps = mapPts[mid] ? ` ${translateText("wheels_2", { v0: mapPts[mid].laps, n: mapPts[mid].laps })}` : '';
     $('#lbMapTitle').innerHTML = `${translateText("map")} <span class="sub">${esc(mm.title)}${laps}${s.isHost ? '' : ` ${translateText("choose_the_manager")}`}</span>`;
     // 레이스 방식: 방장이 고르고 참가자는 보기만
     const rmode = s.mode ? s.mode() : 'race';

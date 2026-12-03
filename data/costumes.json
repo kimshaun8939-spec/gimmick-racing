@@ -24,7 +24,7 @@
         "lowWing",
         "sidepipes"
       ],
-      "finish": "satin", "en": {"name":"Classic Grand Prix","desc":"Red car body, two creamy lines, shiny exhaust vents"}
+      "finish": "satin", "en": {"name":"Classic Grand Prix","desc":"Red body, twin cream stripes, and polished exhausts"}
     },
     {
       "id": "f1-magma",
@@ -50,7 +50,7 @@
         "shark",
         "wideWing"
       ],
-      "finish": "satin", "en": {"name":"lava flame","desc":"Black stone colorless, lava flames flowing backwards, shark fins"}
+      "finish": "satin", "en": {"name":"Lava Flame","desc":"Matte basalt, flowing lava graphics, and a shark fin"}
     },
     {
       "id": "f1-sakura",
@@ -75,7 +75,7 @@
       "parts": [
         "petalWing"
       ],
-      "finish": "pearl", "en": {"name":"Blossom Sprint","desc":"Purple pearl color, a pair of cherry blossom ribbons, divided wings"}
+      "finish": "pearl", "en": {"name":"Blossom Sprint","desc":"Pearl purple, cherry blossom ribbons, and split wings"}
     },
     {
       "id": "f1-sovereign",
@@ -102,7 +102,7 @@
         "spine",
         "discs"
       ],
-      "finish": "satin", "en": {"name":"Black Emperor","desc":"Black without light, golden thin line · 3 wings"}
+      "finish": "satin", "en": {"name":"Black Emperor","desc":"Matte black, gold pinstripes, and a triple wing"}
     }
   ],
   "proto": [
@@ -130,7 +130,7 @@
         "longtail",
         "scoop"
       ],
-      "finish": "gloss", "en": {"name":"24 hour racer","desc":"Old blue · Orange race stripes long tail"}
+      "finish": "gloss", "en": {"name":"24-Hour Racer","desc":"Vintage blue, orange racing stripes, and a long tail"}
     },
     {
       "id": "proto-abyss",
@@ -156,7 +156,7 @@
         "twinFins",
         "wide"
       ],
-      "finish": "satin", "en": {"name":"Deep sea submarine","desc":"Deep sea indigo blue, turquoise circuit wire, two longitudinal fins"}
+      "finish": "satin", "en": {"name":"Deep Sea","desc":"Deep indigo, turquoise circuitry, and twin fins"}
     },
     {
       "id": "proto-orbital",
@@ -182,7 +182,7 @@
         "ringWing",
         "discs"
       ],
-      "finish": "pearl", "en": {"name":"galaxy exploration","desc":"Pearl silver silver, indigo blue, ring wings"}
+      "finish": "pearl", "en": {"name":"Orbital Explorer","desc":"Pearl silver, indigo accents, and a ring wing"}
     },
     {
       "id": "proto-blackstar",
@@ -209,7 +209,7 @@
         "shark",
         "wide"
       ],
-      "finish": "satin", "en": {"name":"black star","desc":"Dark blue jewel color · purple stripes · double wings"}
+      "finish": "satin", "en": {"name":"Black Star","desc":"Deep gem blue, purple stripes, and twin wings"}
     }
   ],
   "hyper": [
@@ -238,7 +238,7 @@
         "scoop",
         "wide"
       ],
-      "finish": "pearl", "en": {"name":"The purple king","desc":"Wine-colored pearl-colored, golden window pattern, low duck-tailed wings"}
+      "finish": "pearl", "en": {"name":"Velvet Crown","desc":"Wine-red pearl, gold window trim, and a low ducktail"}
     },
     {
       "id": "hyper-serpent",
@@ -265,7 +265,7 @@
         "twinWing",
         "sidepipes"
       ],
-      "finish": "gloss", "en": {"name":"Green viper","desc":"Dark green · Emerald spear tip · Glitter side exhaust vent"}
+      "finish": "gloss", "en": {"name":"Green Viper","desc":"Dark green, emerald spear graphics, and polished side exhausts"}
     },
     {
       "id": "hyper-chrome",
@@ -291,7 +291,7 @@
         "ringWing",
         "discs"
       ],
-      "finish": "chrome", "en": {"name":"silver mirror","desc":"Mirror-like silver and indigo blue two lines, ring wings"}
+      "finish": "chrome", "en": {"name":"Silver Mirror","desc":"Mirror silver, twin indigo stripes, and a ring wing"}
     },
     {
       "id": "hyper-prism",
@@ -318,7 +318,7 @@
         "wide",
         "spine"
       ],
-      "finish": "pearl", "en": {"name":"Rainbow-colored blade","desc":"Black iridescent · Turquoise blade pattern · Divided wings"}
+      "finish": "pearl", "en": {"name":"Prism Blade","desc":"Iridescent black, turquoise blades, and split wings"}
     }
   ],
   "rocket": [
@@ -346,7 +346,7 @@
         "streamliner",
         "cowling"
       ],
-      "finish": "gloss", "en": {"name":"Salt Desert New Record","desc":"Salt silver · New record red stripes · Smooth cover"}
+      "finish": "gloss", "en": {"name":"Salt Flats Record","desc":"Salt-white silver, red record stripes, and a smooth cover"}
     },
     {
       "id": "rocket-inferno",
@@ -372,7 +372,7 @@
         "twinFins",
         "sidepipes"
       ],
-      "finish": "satin", "en": {"name":"A lively flame rocket","desc":"Dark red cherry colored back flame, two tail fins"}
+      "finish": "satin", "en": {"name":"Inferno","desc":"Deep cherry red, trailing flames, and twin fins"}
     },
     {
       "id": "rocket-apollo",
@@ -398,7 +398,7 @@
         "rocketFins",
         "discs"
       ],
-      "finish": "gloss", "en": {"name":"Space Tester","desc":"White silver, indigo blue band, airplane tail wing"}
+      "finish": "gloss", "en": {"name":"Space Tester","desc":"Pearl white, an indigo band, and an aircraft tail"}
     },
     {
       "id": "rocket-plasma",
@@ -424,7 +424,7 @@
         "tripleWing",
         "spine"
       ],
-      "finish": "pearl", "en": {"name":"For lightning","desc":"Dark Nam Bora · Bora Lightning · 3 wings"}
+      "finish": "pearl", "en": {"name":"Plasma Bolt","desc":"Deep violet, purple lightning, and a triple wing"}
     }
   ],
   "volt": [
@@ -452,7 +452,7 @@
         "ducktail",
         "discs"
       ],
-      "finish": "satin", "en": {"name":"Abstract current","desc":"Green for racing, silver electric cord, clogged pinwheel"}
+      "finish": "satin", "en": {"name":"Track Current","desc":"Racing green, silver circuitry, and covered turbine wheels"}
     },
     {
       "id": "volt-ion",
@@ -478,7 +478,7 @@
         "twinFins",
         "wide"
       ],
-      "finish": "gloss", "en": {"name":"Blue Electric","desc":"Dark blue · Electric blade pattern · Two vertical fins"}
+      "finish": "gloss", "en": {"name":"Blue Electric","desc":"Dark blue, electric blade graphics, and twin vertical fins"}
     },
     {
       "id": "volt-aurora",
@@ -504,7 +504,7 @@
         "ringWing",
         "discs"
       ],
-      "finish": "pearl", "en": {"name":"Aurora wave","desc":"Black pearl, green aurora ribbon, ring wing"}
+      "finish": "pearl", "en": {"name":"Aurora Wave","desc":"Pearl black, a green aurora ribbon, and a ring wing"}
     },
     {
       "id": "volt-singularity",
@@ -531,7 +531,7 @@
         "wide",
         "spine"
       ],
-      "finish": "chrome", "en": {"name":"Black hole","desc":"Mirror-like black · Two lines of silver gray · Light green lights"}
+      "finish": "chrome", "en": {"name":"Black Hole","desc":"Mirror black, twin silver stripes, and lime lights"}
     }
   ],
   "razor": [
@@ -559,7 +559,7 @@
         "slattedWing",
         "sidepipes"
       ],
-      "finish": "gloss", "en": {"name":"Turbo of memories","desc":"Tan orange · charcoal wave · blind wings"}
+      "finish": "gloss", "en": {"name":"Retro Turbo","desc":"Burnt orange, charcoal waves, and a louvered wing"}
     },
     {
       "id": "razor-ronin",
@@ -585,7 +585,7 @@
         "doubleWing",
         "scoop"
       ],
-      "finish": "satin", "en": {"name":"Neon warrior","desc":"The colorless eggplant color · Crimson trajectory · Double wings"}
+      "finish": "satin", "en": {"name":"Neon Ronin","desc":"Matte aubergine, crimson trails, and twin wings"}
     },
     {
       "id": "razor-glacier",
@@ -611,7 +611,7 @@
         "shardWing",
         "wide"
       ],
-      "finish": "pearl", "en": {"name":"The blade of the glacier","desc":"Dark glacier, silver blade, split wings"}
+      "finish": "pearl", "en": {"name":"Glacier Blade","desc":"Dark ice blue, silver blade graphics, and split wings"}
     },
     {
       "id": "razor-obsidian",
@@ -637,7 +637,7 @@
         "tripleWing",
         "spine"
       ],
-      "finish": "satin", "en": {"name":"Obsidian sword","desc":"Black obsidian · Crimson spear tip · Copper border"}
+      "finish": "satin", "en": {"name":"Obsidian Blade","desc":"Obsidian black, crimson spear graphics, and copper trim"}
     }
   ],
   "nova": [
@@ -665,7 +665,7 @@
         "scoop",
         "wide"
       ],
-      "finish": "satin", "en": {"name":"solar flame","desc":"Warm carbon black · Orange solar flame, air hole and wide body"}
+      "finish": "satin", "en": {"name":"Solar Flame","desc":"Warm carbon black, orange solar flares, and a wide body"}
     },
     {
       "id": "nova-lunar",
@@ -691,7 +691,7 @@
         "ringWing",
         "discs"
       ],
-      "finish": "chrome", "en": {"name":"lunar patrols","desc":"Moonlight silver · Ironic band · Ring wings"}
+      "finish": "chrome", "en": {"name":"Lunar Patrol","desc":"Moonlit silver, an iridescent stripe, and a ring wing"}
     },
     {
       "id": "nova-supernova",
@@ -717,7 +717,7 @@
         "twinFins",
         "splitWing"
       ],
-      "finish": "pearl", "en": {"name":"Flashing supernova","desc":"Pearl-colored pearl-colored orange ribbon, two tail fins"}
+      "finish": "pearl", "en": {"name":"Supernova","desc":"Pearlescent orange ribbons and twin tail fins"}
     },
     {
       "id": "nova-eclipse",
@@ -744,7 +744,7 @@
         "shark",
         "discs"
       ],
-      "finish": "pearl", "en": {"name":"Golden Japanese food","desc":"King Bora · Old golden stripes · 3 wings"}
+      "finish": "pearl", "en": {"name":"Golden Eclipse","desc":"Royal purple, vintage gold stripes, and a triple wing"}
     }
   ],
   "gt": [
@@ -772,7 +772,7 @@
         "wall": null
       },
       "glow": false,
-      "finish": "gloss", "en": {"name":"Blue sprint","desc":"Sea blue · Silver race stripes · Wide racing wings"}
+      "finish": "gloss", "en": {"name":"Blue Sprint","desc":"Ocean blue, silver racing stripes, and a wide wing"}
     },
     {
       "id": "gt-sundown",
@@ -798,7 +798,7 @@
         "wall": null
       },
       "glow": true,
-      "finish": "pearl", "en": {"name":"Drive at sunset","desc":"Wine-colored red, sunset ribbon, shiny side exhaust"}
+      "finish": "pearl", "en": {"name":"Sundown","desc":"Wine red, a sunset ribbon, and polished side exhausts"}
     }
   ],
   "rally": [
@@ -826,7 +826,7 @@
         "wall": null
       },
       "glow": false,
-      "finish": "satin", "en": {"name":"Forest expedition","desc":"Forest green, expedition block band, wide wheel cover"}
+      "finish": "satin", "en": {"name":"Forest Expedition","desc":"Forest green, expedition stripes, and wide fenders"}
     },
     {
       "id": "rally-thunder",
@@ -852,7 +852,7 @@
         "wall": null
       },
       "glow": true,
-      "finish": "gloss", "en": {"name":"Lightning Rally","desc":"Dark blue · Yellow rally trajectory · Double wings"}
+      "finish": "gloss", "en": {"name":"Lightning Rally","desc":"Deep blue, yellow rally stripes, and twin wings"}
     }
   ],
   "muscle": [
@@ -880,7 +880,7 @@
         "wall": null
       },
       "glow": false,
-      "finish": "gloss", "en": {"name":"Cherry Flame","desc":"Cherry red · Flame pattern · Glittering exhaust vents"}
+      "finish": "gloss", "en": {"name":"Cherry Flame","desc":"Cherry red, flame graphics, and polished exhausts"}
     }
   ],
   "junior": [
@@ -907,7 +907,7 @@
         "wall": null
       },
       "glow": false,
-      "finish": "gloss", "en": {"name":"Academy newbie","desc":"Academy Blue White Corner Belt · Double Wings"}
+      "finish": "gloss", "en": {"name":"Academy Rookie","desc":"Academy blue, a white corner stripe, and twin wings"}
     }
   ],
   "trophy": [
@@ -935,7 +935,7 @@
         "wall": null
       },
       "glow": false,
-      "finish": "satin", "en": {"name":"Desert Expedition","desc":"Light-free gray, desert orange block belt, roof equipment"}
+      "finish": "satin", "en": {"name":"Desert Expedition","desc":"Matte gray, desert-orange stripes, and roof gear"}
     }
   ],
   "buggy": [
@@ -962,7 +962,7 @@
         "wall": null
       },
       "glow": false,
-      "finish": "satin", "en": {"name":"Sand surfing","desc":"Sand orange · Deep sea ribbon · steep road equipment"}
+      "finish": "satin", "en": {"name":"Dune Surfer","desc":"Sand orange, deep-blue ribbons, and off-road gear"}
     }
   ],
   "kart": [
@@ -989,7 +989,7 @@
         "wall": null
       },
       "glow": false,
-      "finish": "gloss", "en": {"name":"Comet Racer","desc":"Dark blue · Orange comet strip · Low wings"}
+      "finish": "gloss", "en": {"name":"Comet Racer","desc":"Dark blue, an orange comet stripe, and a low wing"}
     },
     {
       "id": "kart-candy",
@@ -1015,7 +1015,7 @@
         "wall": null
       },
       "glow": true,
-      "finish": "pearl", "en": {"name":"Candy bang bang","desc":"Strawberry pearl-colored pink ribbon, petal-shaped split wings"}
+      "finish": "pearl", "en": {"name":"Candy Pop","desc":"Strawberry pearl, pink ribbons, and petal-shaped wings"}
     }
   ],
   "hatch": [
@@ -1043,7 +1043,7 @@
         "wall": null
       },
       "glow": false,
-      "finish": "satin", "en": {"name":"Black and white chess","desc":"Charcoal black · White competition stripes · Wide body"}
+      "finish": "satin", "en": {"name":"Checkmate","desc":"Charcoal black, white racing stripes, and a wide body"}
     }
   ],
   "roadster": [
@@ -1071,7 +1071,7 @@
         "wall": null
       },
       "glow": false,
-      "finish": "gloss", "en": {"name":"Beach trip","desc":"Turquoise green, two cream-colored lines, shiny old exhaust vents"}
+      "finish": "gloss", "en": {"name":"Beach Tour","desc":"Turquoise, twin cream stripes, and polished vintage exhausts"}
     }
   ],
   "pickup": [
@@ -1098,7 +1098,7 @@
         "wall": null
       },
       "glow": false,
-      "finish": "satin", "en": {"name":"Sea Rescue Team","desc":"Rescue team orange · White coast guard belt · Roof warning light"}
+      "finish": "satin", "en": {"name":"Coast Guard","desc":"Rescue orange, a white stripe, and roof beacons"}
     }
   ],
   "cube": [
@@ -1125,7 +1125,7 @@
         "wall": null
       },
       "glow": false,
-      "finish": "gloss", "en": {"name":"Surf delivery man","desc":"Dark turquoise, sandy surf ribbon, roof surfboard"}
+      "finish": "gloss", "en": {"name":"Surf Delivery","desc":"Deep turquoise, a sandy stripe, and a roof surfboard"}
     },
     {
       "id": "cube-pixel",
@@ -1151,7 +1151,7 @@
         "wall": null
       },
       "glow": true,
-      "finish": "satin", "en": {"name":"Pixel arcade","desc":"Arcade Bora · Big turquoise stair belt · pinwheel wheel"}
+      "finish": "satin", "en": {"name":"Pixel Arcade","desc":"Arcade purple, turquoise pixel stripes, and turbine wheels"}
     }
   ],
   "scorpion": [
@@ -1178,7 +1178,7 @@
         "wall": null
       },
       "glow": false,
-      "finish": "satin", "en": {"name":"Meadow reconnaissance team","desc":"Olive Carbon Color · Golden Spear End · Reconnaissance Squadron Equipment"}
+      "finish": "satin", "en": {"name":"Safari Scout","desc":"Olive carbon, gold spear graphics, and scouting gear"}
     }
   ],
   "midnight": [
@@ -1206,7 +1206,7 @@
         "wall": null
       },
       "glow": true,
-      "finish": "pearl", "en": {"name":"Midnight ninja","desc":"Midnight Bora · Crimson Blade · Divided Wings"}
+      "finish": "pearl", "en": {"name":"Midnight Ninja","desc":"Midnight violet, crimson blade graphics, and split wings"}
     }
   ],
   "blizzard": [
@@ -1234,7 +1234,7 @@
         "wall": null
       },
       "glow": true,
-      "finish": "satin", "en": {"name":"Arctic Rescue Team","desc":"Arctic indigo blue, ice silver blade, rescue team equipment"}
+      "finish": "satin", "en": {"name":"Arctic Rescue","desc":"Arctic indigo, ice-silver blade graphics, and rescue gear"}
     }
   ]
 }

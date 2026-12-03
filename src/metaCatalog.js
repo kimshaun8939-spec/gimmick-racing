@@ -82,7 +82,7 @@ series('lesson','academy',t("racing_of_learning"),'lessons',[1,6,LESSONS.length]
 series('gold','academy',t("golden_transcript"),'goldLessons',[1,6,LESSONS.length],t("dog"),'🎓',t("academy_senior"));
 series('collector','collect',t("your_own_garage"),'purchases',[1,5,15],t("dog"),'🎨',t("feet_curator"));
 series('explorer','map',t("run_all_the_way"),'uniqueMaps',[2,5,8],t("place"),'🧭',t("world_tourer"));
-for (const [id,name,icon] of [['glacier',t("glacier"),'❄️'],['sea',t("sunset_coast"),'🌊'],['jungle',t("jungle"),'🌿'],['neon',t("neon_city"),'🌃'],['foundry',t("the_tooth_factory"),'⚙️'],['moon',t("moon_base_2"),'🌙'],['gp',t("grand_prix"),'🌌'],['volcano',t("volcano_2"),'🌋']]) series('map-'+id,'map',name+t("footsteps_of"),'map:'+id,[1,5,20],t("times"),icon,name+` ${t("conqueror")}`);
+for (const [id,name,icon] of [['glacier',t("glacier"),'❄️'],['sea',t("sunset_coast"),'🌊'],['jungle',t("jungle"),'🌿'],['neon',t("neon_city"),'🌃'],['foundry',t("the_tooth_factory"),'⚙️'],['moon',t("moon_base_2"),'🌙'],['gp',t("grand_prix"),'🌌'],['volcano',t("volcano_2"),'🌋']]) series('map-'+id,'map',t("achievement_track_name", { track: name }),'map:'+id,[1,5,20],t("times"),icon,name+` ${t("conqueror")}`);
 for (const a of [
  {id:'secret-clean',name:t("a_flawless_journey"),metric:'cleanRaces',goal:1,hint:t("complete_the_race_without_wall_collisions"),title:t("clean_driver")},
  {id:'secret-triple',name:t("three_worlds"),metric:'threeForms',goal:1,hint:t("run_all_over_the_land_water"),title:t("triple_mode")},

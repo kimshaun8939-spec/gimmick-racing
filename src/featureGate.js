@@ -154,7 +154,7 @@ export function racesTo(id) {
 export function lockText(id, short = false) {
   const r = racesTo(id);
   if (short) return `🔒 Lv.${r.level}`;
-  return `🔒 Lv.${r.level}${r.races ? ` ${t("about_version", { v0: r.races })}` : ''}`;
+  return `🔒 Lv.${r.level}${r.races ? ` ${t("about_version", { v0: r.races, n: r.races })}` : ''}`;
 }
 
 // ------------------------------------------------------------------ 저장 { v:1, seen:{기능: at}, coach:{안내: 'done'|'skipped'}, off, seenAll, born, replay, missed:{} }

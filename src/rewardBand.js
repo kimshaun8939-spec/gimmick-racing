@@ -124,7 +124,7 @@ export function rewardBandHtml(m) {
   if (!m) return '';
   const a = m.after, b = m.before;
   const bp = m.max ? 100 : m.levelUp ? 0 : pct(b.pct), ap = m.max ? 100 : pct(a.pct); // 최고 레벨이면 막대가 꽉 찬 채로
-  const left = m.max ? t("top_level") : `${t("xp_to_the_next_level", { v0: n(a.have), v1: n(a.need) })} <b>${n(a.need - a.have)} XP</b>${m.toNext && m.toNext.races ? ` <em>${t("approximately_version", { v0: m.toNext.races })}</em>` : ''}`;
+  const left = m.max ? t("top_level") : `${t("xp_to_the_next_level", { v0: n(a.have), v1: n(a.need) })} <b>${n(a.need - a.have)} XP</b>${m.toNext && m.toNext.races ? ` <em>${t("approximately_version", { v0: m.toNext.races, n: m.toNext.races })}</em>` : ''}`;
   const xp = `<div class="rw-xp">
     <div class="rw-lvrow"><span class="rw-tierico" style="--tc:${esc(a.color)}" data-rw-ico>${designIcon('award', esc(a.icon), 17)}</span><b class="rw-lv">Lv.<span data-rw-lv>${a.level}</span></b><small class="rw-tier" data-rw-tier style="color:${esc(a.color)}">${esc(a.title)}</small>${m.levelUp ? `<em class="rw-stamp on">${t("level_up_2")}</em>` : ''}
       <strong class="rw-gain">+<span data-rw-count="${m.gained}">${n(m.gained)}</span> XP</strong></div>
@@ -142,10 +142,10 @@ export function rewardBandHtml(m) {
     const mineTxt = !main.mine && m.mineNext && m.mineNext.level > m.next.level ? ` ${t("my_car_next_costume_lv", { v0: m.mineNext.level, v1: m.mineNext.name })}` : '';
     const more = rest.slice(0, 2).map((x) => (x.kind === 'costume' && !x.mine ? t("costume", { v0: x.carName }) : x.name)).join(' · ') + (rest.length > 2 ? ` ${t("other_than", { v0: rest.length - 2 })}` : '');
     // 바로 다음 레벨이면 남은 XP·판 수는 막대 아래 줄과 같으므로 안 적음
-    const when = m.toReward && m.toReward.xp && m.next.level > m.after.level + 1 ? t("xp_remaining_about_version", { v0: n(m.toReward.xp), v1: m.toReward.races }) : '';
+    const when = m.toReward && m.toReward.xp && m.next.level > m.after.level + 1 ? t("xp_remaining_about_version", { v0: n(m.toReward.xp), v1: m.toReward.races, n: m.toReward.races }) : '';
     next = `<div class="rw-next" title="${esc(m.next.items.map((x) => `${KIND_LABEL[x.kind]} · ${x.name}`).join('\n'))}">
       <div class="rw-art rw-k-${main.kind}">${artHtml(main)}</div>
-      <div class="rw-ntext"><small>${t("next_reward")} <b>Lv.${m.next.level}</b>${when ? ` · ${when}` : ''}</small><b class="rw-nname">${main.kind === 'costume' && !main.mine ? esc(main.carName) + ' · ' : ''}${esc(main.name)}</b><span>${esc(KIND_LABEL[main.kind])}${main.kind === 'part' ? ' · ' + esc(main.slotName) : ''}${more ? ` ${t("outside")} ` + rest.length + `${t("dog_3")} ` + esc(more) : ''}${esc(mineTxt)}</span></div></div>`;
+      <div class="rw-ntext"><small>${t("next_reward")} <b>Lv.${m.next.level}</b>${when ? ` · ${when}` : ''}</small><b class="rw-nname">${main.kind === 'costume' && !main.mine ? esc(main.carName) + ' · ' : ''}${esc(main.name)}</b><span>${esc(KIND_LABEL[main.kind])}${main.kind === 'part' ? ' · ' + esc(main.slotName) : ''}${more ? ` ${t("reward_extra_items", { n: rest.length, items: esc(more) })}` : ''}${esc(mineTxt)}</span></div></div>`;
   } else {
     next = `<div class="rw-next rw-done"><div class="rw-art"><span class="rw-emoji">${designIcon('flag', '🏁', 26)}</span></div><div class="rw-ntext"><small>${t("next_reward_2")}</small><b class="rw-nname">${t("achieve_all_level_rewards")}</b><span>${t("buy_tea_parts_and_decorating_in")}</span></div></div>`;
   }
@@ -178,7 +178,7 @@ function tileOrder(list) {
 export function levelUpHtml(m) {
   if (!m || (!m.levelUp && !m.gifts.length)) return '';
   const gifts = m.gifts.length
-    ? `<div class="rw-gifts"><span>${t("the_gift_you_received")}</span><b>${m.gifts.map((g) => esc(g.name)).join(' · ')}</b><small>${esc(m.gifts.map((g) => g.text.replace(/^🔧 새 부품: [^—]*— /, '')).join(' · '))}</small>${m.room ? '' : !isOpen('parts') ? `<small>${t("open_at_lv", { v0: levelOf('parts') })}</small>` : `<button type="button" class="rw-giftgo" data-rw-go="${esc(goUrl({ kind: 'part' }, m.carId))}">${t("insert_in_the_garage_2")}</button>`}</div>`
+    ? `<div class="rw-gifts"><span>${t("the_gift_you_received")}</span><b>${m.gifts.map((g) => esc(g.name)).join(' · ')}</b><small>${esc(m.gifts.map((g) => g.text.replace(/^(?:🔧 새 부품:|🔧 New parts?:) [^—]*— /, '')).join(' · '))}</small>${m.room ? '' : !isOpen('parts') ? `<small>${t("open_at_lv", { v0: levelOf('parts') })}</small>` : `<button type="button" class="rw-giftgo" data-rw-go="${esc(goUrl({ kind: 'part' }, m.carId))}">${t("insert_in_the_garage_2")}</button>`}</div>`
     : '';
   if (!m.levelUp) return `<section class="rw-levelup gift-only" aria-label="${t("received_gift")}">${gifts}</section>`;
   const tier = m.unlocked.find((x) => x.kind === 'tier');
@@ -200,7 +200,7 @@ export function rewardDetailsHtml(r) {
   const bar = (v, g, label) => '<div class="mt-bar" role="progressbar" aria-label="' + esc(label) + '" aria-valuemin="0" aria-valuemax="' + g + '" aria-valuenow="' + Math.min(g, Math.floor(v)) + '"><i style="width:' + Math.min(100, (100 * v) / g) + '%"></i></div>';
   const goals = r.goals || [], progress = r.progress || [];
   const top = achieved.length
-    ? '<div class="mt-result-ach">' + achieved.slice(0, 3).map(row).join('') + '</div>' + (achieved.length > 3 ? `<details class="res-detail mt-more-ach"><summary>${t("achievements")} ` + (achieved.length - 3) + `${t("more_dogs")}</summary>` + achieved.slice(3).map(row).join('') + '</details>' : '')
+    ? '<div class="mt-result-ach">' + achieved.slice(0, 3).map(row).join('') + '</div>' + (achieved.length > 3 ? `<details class="res-detail mt-more-ach"><summary>${t("achievements_more_count", { n: achieved.length - 3 })}</summary>` + achieved.slice(3).map(row).join('') + '</details>' : '')
     : `<p class="rw-none">${t("there_are_no_new_achievements_in")}</p>`;
   const prog = progress.length ? `<div class="rw-prog"><small>${t("next_achievement")}</small>` + progress.map((a) => '<div class="mt-result-progress"><span>' + esc(a.name) + '</span><small>' + amount(a.value, a.unit) + ' / ' + amount(a.goal, a.unit) + '</small>' + bar(a.value, a.goal, a.name) + '</div>').join('') + '</div>' : '';
   return '<section class="mt-result rw-detail">' + top +

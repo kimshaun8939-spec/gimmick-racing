@@ -41,7 +41,10 @@ export function setLanguage(language) {
 
 export function t(key, vars) {
   const dictionary = dictionaries[current];
-  const message = Object.hasOwn(dictionary, key) ? dictionary[key] : Object.hasOwn(ko, key) ? ko[key] : key;
+  const singular = key + "_one";
+  const message = current === "en" && vars?.n === 1 && Object.hasOwn(dictionary, singular)
+    ? dictionary[singular]
+    : Object.hasOwn(dictionary, key) ? dictionary[key] : Object.hasOwn(ko, key) ? ko[key] : key;
   if (!vars) return message;
   return message.replace(/\{([a-zA-Z]\w*)\}/g, (match, name) =>
     Object.hasOwn(vars, name) ? String(vars[name] ?? '') : match);
@@ -113,6 +116,14 @@ export function displayMessage(message) {
   return key ? t(key) : message;
 }
 
+const englishOrdinals = new Intl.PluralRules("en", { type: "ordinal" });
+const ordinalSuffix = { one: "st", two: "nd", few: "rd", other: "th" };
+
+export function formatPosition(position) {
+  if (current === "ko") return t("qualifying_position", { v0: position });
+  return position + ordinalSuffix[englishOrdinals.select(position)];
+}
+
 export function formatGridSubtitle(subtitle) {
   if (current === 'ko') return subtitle;
   const championship = /^🏆 챔피언십 (\d+\/\d+) 경기 · 봇 (.*)$/.exec(subtitle);
@@ -122,7 +133,10 @@ export function formatGridSubtitle(subtitle) {
   const race = /^(.*) · (\d+)대 · (.*) · (\d+)바퀴$/.exec(subtitle);
   if (!race) return subtitle;
   return t('intro_race', {
-    mode: displayMessage(race[1]), cars: race[2], level: displayMessage(race[3]), laps: race[4],
+    mode: displayMessage(race[1]),
+    cars: t(race[2] === "1" ? "intro_race_car" : "intro_race_cars", { n: Number(race[2]) }),
+    level: displayMessage(race[3]),
+    laps: t(race[4] === "1" ? "intro_race_lap" : "intro_race_laps", { n: Number(race[4]) }),
   });
 }
 

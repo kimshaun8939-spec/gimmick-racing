@@ -145,7 +145,7 @@ export function createPartsUI(box, o) {
     } finally {
       busy = false; chosen = parts.getBuild(car.id)[slot] || 'stock'; statsFrom = oldStats?.built.score100; render();
       const label = box.querySelector('.pu-feedback');
-      if (label && changed.length) label.textContent = changed.length === 1 ? (parts.partOf(build[changed[0]])?.name || `${translateText("stock")} ` + parts.slotOf(changed[0]).name) + ` ${translateText("equipped_2")}` : changed.length + translateText("dog_parts_installation_complete");
+      if (label && changed.length) label.textContent = changed.length === 1 ? (parts.partOf(build[changed[0]])?.name || `${translateText("stock")} ` + parts.slotOf(changed[0]).name) + ` ${translateText("equipped_2")}` : translateText("parts_equipped_count", { n: changed.length });
     }
   }
 
