@@ -135,6 +135,36 @@ export async function createRaceSystem(o) {
   const NOSPIN = QS.get('nospin') !== '0' && CC.nospin !== false;
   // contact2 (2026-11-25, 사용자 "충돌에서 사람이 계속 이득 / 부딪히는 동안 회전이 안 됨"): 사람·봇 순서와 상관없이 같은 결과. &contact2=0 = 예전
   const C2 = QS.get('contact2') !== '0';
+  // pushyaw (2026-12-03, 사용자 "옆으로 비빌 때 차의 앞이 돌아가지 않음" → A안): 차끼리 밀려 옆으로 옮겨진 만큼
+  //   차 머리와 달리는 방향을 같이 그쪽으로 살짝 돌림 (미끄럼각 slip은 그대로 = 스핀 없음). 사람·봇 같은 규칙. &pushyaw=0 = 예전 (옆으로만 밀림)
+  const PY = QS.get('pushyaw') !== '0' && CC.pushYaw && CC.pushYaw.on !== false ? CC.pushYaw : null;
+  function notePush(c, x, z) {
+    if (!PY) return;
+    const d = c._pushD || (c._pushD = { x: 0, z: 0 });
+    d.x += x;
+    d.z += z;
+  }
+  const _pyL = new THREE.Vector3();
+  /** 이번 스텝에 몸싸움으로 옆으로 옮겨진 거리 δ → 머리·진행 방향을 δ / (속도 × tau) rad만큼 그쪽으로 (스텝마다 maxRate×dt까지) */
+  function applyPushYaw(c, dt) {
+    const d = c._pushD;
+    if (!d || (d.x === 0 && d.z === 0)) return;
+    const dx = d.x, dz = d.z;
+    d.x = d.z = 0;
+    if (!c.grounded || c.flying || !c.up || c.up.y < 0.7 || c.magnet || pitProtected(c)) return;
+    const v = Math.abs(c.speed || 0);
+    if (v < (PY.minSpeed ?? 4)) return;
+    _pyL.crossVectors(c.up, c.fwd); // 차 기준 왼쪽 (applyAxisAngle(up, +) 쪽)
+    const ll = Math.hypot(_pyL.x, _pyL.z) || 1;
+    const lat = (dx * _pyL.x + dz * _pyL.z) / ll;
+    if (Math.abs(lat) > 1) return; // 복귀·순간이동
+    const cap = (PY.maxRate ?? 0.6) * dt;
+    const ang = Math.max(-cap, Math.min(cap, lat / (Math.max(v, PY.refSpeed ?? 12) * (PY.tau ?? 0.7)))) * Math.sign(c.speed || 1);
+    if (!ang) return;
+    c.fwd.applyAxisAngle(c.up, ang);
+    if (c.grounded && c.moveDir) c.moveDirTo(c.vel).multiplyScalar(c.speed);
+    c._pushYawSum = (c._pushYawSum || 0) + ang; // 시험용
+  }
   // DRS (2026-11-12, src/drs.js): 설정 'DRS' 또는 주소 &drs=0이면 끔
   const DRS_URL_OFF = QS.get('drs') === '0';
   const NO_TRAIN = QS.get('train') === '0'; // 슬립스트림 기차 끔 (비교 시험용)
@@ -612,6 +642,8 @@ export async function createRaceSystem(o) {
     const separate = depth + (CC.separationGap ?? 0.02);
     a.pos.addScaledVector(_n, separate * share);
     if (!bStatic) b.pos.addScaledVector(_n, -separate * (1 - share));
+    notePush(a, _n.x * separate * share, _n.z * separate * share);
+    if (!bStatic) notePush(b, -_n.x * separate * (1 - share), -_n.z * separate * (1 - share));
     const sa0 = a.speed, sb0 = b.speed || 0;
     if (sideHit) {
       noteRub(a, _n, 1);
@@ -720,6 +752,7 @@ export async function createRaceSystem(o) {
     } else {
       c.pos.x += n.x * dt;
       c.pos.z += n.z * dt;
+      notePush(c, n.x * dt, n.z * dt);
     }
     n.multiplyScalar(Math.exp(-(CC.nudgeDecay ?? 8) * dt));
     (c._nPos || (c._nPos = new THREE.Vector3())).copy(c.pos);
@@ -1062,6 +1095,8 @@ export async function createRaceSystem(o) {
         a._hitboxMoved=true;if(!staticB)b._hitboxMoved=true;
         a.pos.addScaledVector(h.normal,amount*share);
         if(!staticB)b.pos.addScaledVector(h.normal,-amount*(1-share));
+        notePush(a,h.normal.x*amount*share,h.normal.z*amount*share);
+        if(!staticB)notePush(b,-h.normal.x*amount*(1-share),-h.normal.z*amount*(1-share));
       };
       for(let i=0;i<bodies.length;i++)for(let j=i+1;j<bodies.length;j++)separate(bodies[i],bodies[j],false);
       for(const c of bodies)for(const r of remotes)separate(c,r,true);
@@ -1075,6 +1110,7 @@ export async function createRaceSystem(o) {
         if(clear)break;
       }
     }
+    if (PY) for (const c of bodies) applyPushYaw(c, dt);
     // 슬립스트림
     racingNow = racing;
     updateDraft(me, dt, racing);
