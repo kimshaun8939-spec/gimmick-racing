@@ -21,7 +21,7 @@ import { settings, uiSound } from './settings.js';
 import { raceUrl, homeUrl, setLast } from './gameData.js';
 import { touch, touchWanted, touchSteeringCue } from './touch.js';
 import { cornerPlan, createCoachUI, createDemo, createDrill, momentText, kbd as kbdTd, demoButtonsHtml } from './tutorialDemo.js';
-import { needOf, smartProfile, coachSpeed } from './brakeNeed.js';
+import { needOf, coachSpeed } from './brakeNeed.js';
 import { TUTORIAL_TEXT } from './academyText.js';
 import { shortCard, shortKeys } from './academyCards.js';
 
@@ -286,25 +286,11 @@ export function startTutorial(game) {
   const STEPS = [];
   const add = (st) => STEPS.push(st);
   const mem = {}; // 단계별 다시 하기 자리 (같은 자리로 돌아가게)
-  const prof = () => car._lineProfile || (car.lineSpeed(0), car._lineProfile);
-  /** 차 바로 앞 라인 색 (racingLineFx와 같은 계산: 브레이크가 필요 없는 코너는 노랑까지만): 'red' | 'yellow' | 'green' */
+  /** 차 바로 앞 라인의 표시를 카드에도 그대로 보여 준다. */
   function lineColorNear() {
-    const P = prof();
-    if (!P || !car.trackInfo) return 'green';
-    let sp = null;
-    try {
-      sp = smartProfile(car, track);
-    } catch {}
-    const ref = sp ? sp.speed : P.speed;
-    const idx = idxNow(), v = Math.abs(car.speed);
-    let worst = -9;
-    for (let k = 0, n = Math.round((v * 0.35 + 4) / ds); k <= n; k++) {
-      const i = W(idx + k);
-      worst = Math.max(worst, sp && sp.noBrake[i] ? Math.min(2.2, v - ref[i]) : v - ref[i]);
-    }
-    return worst > 3.5 ? 'red' : worst > 0.8 ? 'yellow' : 'green';
+    return game.lineFx?.nearColor ?? 'green';
   }
-  const COLOR_TXT = { red: [translateText("red"), translateText("break_2"), '#ff5a48'], yellow: [translateText("yellow"), translateText("remove_the_accelerator"), '#ffd23a'], green: [translateText("green"), translateText("you_can_step_on_it"), '#4dff7a'] };
+  const COLOR_TXT = { red: [translateText("red"), translateText("break_2"), '#ff5a48'], yellow: [translateText("yellow"), translateText("line_color_prepare"), '#ffd23a'], green: [translateText("green"), translateText("you_can_step_on_it"), '#4dff7a'] };
   const colorChip = () => {
     const c = COLOR_TXT[lineColorNear()];
     return `<div class="tut-gauge on" style="border-color:${c[2]}"><div class="gt"><span>${translateText("the_front_line_of_the_car")}</span><b style="color:${c[2]}">${c[0]}</b></div><div class="gs">${c[1]}</div></div>`;
@@ -469,7 +455,7 @@ export function startTutorial(game) {
       add({
         id: 'line', ic: '🟩', chip: translateText("line_color"), title: translateText("color_band_on_the_road_racing"),
         card: () => `<p>${translateText("the_belt_on_the_road")} <b>${translateText("the_fastest_way")}</b>${translateText("yeah_the_color_is")} <b>${translateText("i_wonder_if_the_speed_is")}</b> ${translateText("let_me_know")}</p>${SVG.lineColors}
-          <p>${translateText("green_corner_in_a_straight_line")} <b style="color:#ff6b5e">${translateText("red")}</b>${translateText("it_turns_into_when_red_comes", { v1: K('brake'), v2: K('throttle') })}</p>
+          <p>${translateText("line_color_reading", { throttle: K('throttle'), brake: K('brake') })}</p>
           <p class="tut-tip">${translateText("you_can_turn_it_on_and", { v3: K('racingLine') })}</p>`,
         go: translateText("to_the_corner", { v0: cname(LC) }),
         task: () => `${translateText("the_line")} <b style="color:#ff6b5e">${translateText("red")}</b>${translateText("if_it_s", { v0: K('brake') })} <b style="color:#4dff7a">${translateText("green")}</b>${translateText("when_this_happens_again", { v1: K('throttle') })}`,

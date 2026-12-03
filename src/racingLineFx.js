@@ -2,19 +2,18 @@ import { t } from './i18n.js';
 // 레이싱 라인 표시 (F1 게임의 주행 라인 보조처럼) + 에이펙스 알림
 //
 //   도로 위에 얇은 띠로 "가장 빠른 길"을 그립니다. 차 앞 약 170 m만 보이고, 색으로 알려 줍니다.
-//     초록 = 지금 속도로 괜찮음 (밟아도 됨)
-//     노랑 = 조금 빠름 (액셀을 떼요)
-//     빨강 = 너무 빠름 (여기서 브레이크!)
+//     초록 = 계속 가속, 노랑 = 액셀을 떼거나 감속 준비, 빨강 = 지금 브레이크
 //   L 키로 켜고 끔 (브라우저에 기억)
 //   코너 안쪽 연석(에이펙스)을 빠르게 스치면 "에이펙스!" 표시 + 살짝 가속 (판정은 car.js의 checkApex)
 import * as THREE from 'three';
-import { lineCarModel } from './car.js';
-import { smartProfile } from './brakeNeed.js';
+import { latBase, lineCarModel, STEER_OLD, steerRearLoad } from './car.js';
+import { createLineBrakeCue } from './brakeNeed.js';
 
 const HALF = 0.5; // 띠 반폭 (m)
 const LIFT = 0.07; // 도로 위로 띄우는 높이 (연석 0.02~0.04보다 위)
 const AHEAD = 170, BEHIND = 12; // 보이는 범위 (m)
 const GREEN = new THREE.Color('#38e86b'), YELLOW = new THREE.Color('#ffd23a'), RED = new THREE.Color('#ff3b30');
+const steering = { latBase, steerRearLoad, oldSteering: STEER_OLD };
 
 function stripeTexture() {
   const c = document.createElement('canvas');
@@ -42,7 +41,7 @@ export function createRacingLineFx(scene, track, car) {
   const popup = createApexPopup();
   const cornerPop = createCornerPopup();
   const line = track.racingLine;
-  if (!line) return { update() {}, toggle: () => false, apex() {}, visible: false, line: null };
+  if (!line) return { update() {}, toggle: () => false, apex() {}, visible: false, line: null, nearColor: 'green' };
   const N = line.N;
   const prof = line.profile(lineCarModel(car.cfg));
   car._lineProfile = prof; // 에이펙스 판정도 같은 속도 계획을 씀
@@ -104,37 +103,65 @@ export function createRacingLineFx(scene, track, car) {
   mesh.visible = visible;
 
   const ds = track.length / N;
-  const back = Math.round(BEHIND / ds), ahead = Math.round(AHEAD / ds);
+  const back = Math.round(BEHIND / ds), ahead = Math.min(N - back - 1, Math.round(AHEAD / ds));
+  const cue = createLineBrakeCue(track, car, steering);
+  const wet = Uint8Array.from({ length: N }, (_, i) => water(i) ? 1 : 0);
   const tmp = new THREE.Color();
+  let level = 0, end = 0, lastFrame = 0, lastIndex = -1, nearColor = 'green';
+  let lastCar = null, lastSim = 0, lastRed = -Infinity;
 
   function update(car) {
     const show = visible && car.grounded && !car.flying && car.trackInfo && car.trackInfo.dist < track.width + 8;
     mesh.visible = show;
-    if (!show) return;
+    if (!show) {
+      lastIndex = -1;
+      lastRed = -Infinity;
+      nearColor = 'green';
+      return;
+    }
     const ci = car.trackInfo.index % N;
     const start = W(ci - back); // 0 ≤ start < N, 끝은 2N 안
     const count = back + ahead;
-    const speed = Math.abs(car.speed);
-    // 이 차로 브레이크가 이득이 없는 코너(W만 떼도 되는 곳)는 'W 떼기' 계획 속도와 비교하고 빨강(브레이크!) 대신 노랑까지만
-    //   (사용자 요청 2026-11-13 "브레이크 안 밟고 가는 게 빠른 구간에서 브레이크를 밟으라고 함", brakeNeed.js)
-    let sp = null;
-    try {
-      sp = car.cornerInfo ? smartProfile(car, track) : null;
-    } catch {}
-    const ref = sp ? sp.speed : prof.speed;
+    cue.update(car);
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - lastFrame) / 1000);
+    const jump = Math.min(W(ci - lastIndex), W(lastIndex - ci));
+    const sim = car.simT;
+    const reset = lastCar !== car || lastIndex < 0 || sim < lastSim ||
+      jump * ds > Math.max(12, car.speed * Math.max(dt, sim - lastSim) * 2);
+    if (reset) lastRed = -Infinity;
+    if (cue.urgency === 2) lastRed = sim;
+    // 제동 신호는 즉시 띄우고, 빨강이 끝나면 잠깐 노랑을 거쳐 가속 신호를 준다.
+    const color = cue.urgency === 2 ? 'red' : cue.urgency > 0 || sim - lastRed < 0.22 ? 'yellow' : 'green';
+    const nextLevel = color === 'yellow' ? Math.max(0.8, cue.urgency) : cue.urgency;
+    const nextEnd = color === 'green' ? 0 : Math.max(8, cue.end);
+    if (color !== nearColor || reset) {
+      // 페달을 바꿀 때 차 바로 앞 색도 같은 프레임에 바뀐다.
+      level = nextLevel;
+      end = nextEnd;
+    } else {
+      const mix = 1 - Math.exp(-dt * 24);
+      level += (nextLevel - level) * mix;
+      end += (nextEnd - end) * mix;
+    }
+    nearColor = color;
+    lastCar = car;
+    lastSim = sim;
+    lastIndex = ci;
+    lastFrame = now;
+    let d = -back * ds;
+    const fade = Math.max(6, car.speed * 0.24);
     for (let k = 0; k <= count; k++) {
-      const r = start + k, i = W(r);
-      let diff = speed - ref[i];
-      if (sp && sp.noBrake[i]) diff = Math.min(diff, 2.2);
-      if (diff > 3.5) tmp.copy(RED);
-      else if (diff > 0.8) tmp.copy(YELLOW).lerp(RED, (diff - 0.8) / 2.7);
-      else if (diff > -1.5) tmp.copy(GREEN).lerp(YELLOW, (diff + 1.5) / 2.3);
-      else tmp.copy(GREEN);
+      const r = start + k, i = r < N ? r : r - N;
+      if (k === back) d = 0;
+      const value = level * Math.max(0, Math.min(1, 1 - (d - end - 1) / fade));
+      if (value > 1) tmp.copy(YELLOW).lerp(RED, value - 1);
+      else tmp.copy(GREEN).lerp(YELLOW, value);
       // 차 바로 아래와 먼 끝은 흐리게
       let a = 0.94; // 밝은 눈·모래·빛나는 도로에서도 윤곽을 남김
       if (k < back + 4) a *= THREE.MathUtils.clamp((k - back + 4) / 8, 0, 1);
       a *= THREE.MathUtils.clamp((count - k) / (ahead * 0.3), 0, 1);
-      if (water(i)) a = 0;
+      if (wet[i]) a = 0;
       for (let s = 0; s < 2; s++) {
         const o = (r * 2 + s) * 4;
         col[o] = tmp.r;
@@ -142,7 +169,10 @@ export function createRacingLineFx(scene, track, car) {
         col[o + 2] = tmp.b;
         col[o + 3] = a;
       }
+      d += line.seg[i];
     }
+    colAttr.clearUpdateRanges();
+    colAttr.addUpdateRange(start * 8, (count + 1) * 8);
     colAttr.needsUpdate = true;
     geo.setDrawRange(start * 6, count * 6);
   }
@@ -150,6 +180,9 @@ export function createRacingLineFx(scene, track, car) {
   return {
     line,
     profile: prof,
+    get nearColor() {
+      return nearColor;
+    },
     get visible() {
       return visible;
     },
