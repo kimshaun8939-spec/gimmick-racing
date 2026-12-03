@@ -105,7 +105,7 @@ export function createPartsUI(box, o) {
     }
     const t = ++token;
     for (const img of box.querySelectorAll('[data-thumb]')) {
-      partThumb(img.dataset.thumb, { carId: car.id, slot, size: 320, isRelevant: () => t === token && img.isConnected && !!box.offsetParent }).then((url) => { if (!url || t !== token || !img.isConnected) return; img.src = url; img.hidden = false; img.nextElementSibling.hidden = true; }).catch(() => {});
+      partThumb(img.dataset.thumb, { carId: car.id, slot, size: 320, priority: true, isRelevant: () => t === token && img.isConnected && !!box.offsetParent }).then((url) => { if (!url || t !== token || !img.isConnected) return; img.src = url; img.hidden = false; img.nextElementSibling.hidden = true; }).catch(() => {});
     }
     buildStats(car.id, { ...build, [slot]: chosen }, { levels: 'mine' }).then((s) => {
       if (t !== token) return;
@@ -217,7 +217,7 @@ export function createPartsUI(box, o) {
 
     async function thumbs(st) {
       const want = [st.lv, Math.min(st.max, st.lv + 1)];
-      const urls = await Promise.all(want.map((lv) => partThumb(partId, { carId: car.id, slot: p.slot, size: 360, lv }).catch(() => '')));
+      const urls = await Promise.all(want.map((lv) => partThumb(partId, { carId: car.id, slot: p.slot, size: 360, lv, priority: true }).catch(() => '')));
       return { from: urls[0], to: urls[1] };
     }
     async function ask() {
@@ -268,7 +268,7 @@ export function createPartsUI(box, o) {
       body.innerHTML = `<section class="pu-up-result ${ok ? 'ok' : 'no'}"><figure class="pu-up-art big lv${st.lv}"><img alt="" hidden><span>${designIcon('settings','⚙',23)}</span></figure><div><b>${ok ? translateText("lv_enhancement_success", { v0: res.to }) : translateText("it_s_a_waste")}</b><span>${esc(p.name)} ${starsHtml(st.lv)}</span>${ok ? `<small>${translateText("advantages_disadvantages_2", { v0: up.factors(st.lv).pro, v1: up.factors(st.lv).con })}</small>` : `<small>${translateText("the_steps_are_the_same", { v0: st.isMax ? '' : nextPct >= 100 ? translateText("the_next_enhancement_is_100_successful") : `${translateText("next_probability")} <em>${nextPct}%</em>${add > 0 ? ` (+${add}%)` : ''}` })}</small>`}</div></section>${ok ? `<section class="pu-up-stats"><h4>${translateText("what_has_changed", { v0: res.from, v1: res.to })}</h4><ul><li class="pu-up-wait">${translateText("calculating")}</li></ul></section>` : `<section class="pu-up-odds">${oddsHtml(st)}</section>`}${st.isMax ? `<section class="pu-up-cost"><span>${translateText("the_best_stage_there_s_nothing")}</span></section>` : `<section class="pu-up-cost">${costHtml(st)}</section>`}`;
       const img = body.querySelector('.pu-up-art img');
       if (ok) body.querySelector('.pu-up-result > div').insertAdjacentHTML('beforeend', `<small>${st.isMax ? 'MAX' : translateText("next_enhanced", { v0: nextPct, v1: fmt(st.cost) })}</small>`);
-      partThumb(partId, { carId: car.id, slot: p.slot, size: 360, lv: st.lv }).then((u) => { if (u && img.isConnected) { img.src = u; img.hidden = false; img.nextElementSibling.hidden = true; } }).catch(() => {});
+      partThumb(partId, { carId: car.id, slot: p.slot, size: 360, lv: st.lv, priority: true }).then((u) => { if (u && img.isConnected) { img.src = u; img.hidden = false; img.nextElementSibling.hidden = true; } }).catch(() => {});
       el.querySelector('.pu-up-btns').innerHTML = `<button type="button" class="gm-btn" data-up-close>${translateText("close")} <kbd>Esc</kbd></button>${st.isMax ? '' : `<button type="button" class="gm-btn primary" data-up-again ${st.canUpgrade ? '' : 'disabled'}>${st.canUpgrade ? `${translateText("one_more_time", { v0: fmt(st.cost) })} <kbd>Enter</kbd>` : st.owned ? translateText("lack", { v0: fmt(st.missing) }) : esc(st.reason)}</button>`}`;
       el.querySelector('[data-up-again]')?.addEventListener('click', () => { m.thumbs = {}; ask(); });
       (el.querySelector('[data-up-again]:not([disabled])') || el.querySelector('[data-up-close]')).focus({ preventScroll: true });
@@ -324,8 +324,24 @@ export function createPartsUI(box, o) {
   });
   // 다른 곳에서 단계·지갑이 바뀌면 다시 그림 (상점 구매·보상)
   for (const ev of ['gimmick:wallet', 'gimmick:partLv']) window.addEventListener(ev, () => { if (car && !busy && !modal && box.isConnected && box.offsetParent) render(); });
+  // thumbfast 2026-12-03: 차 상세를 열면 조립 탭을 누르기 전에 처음 보일 칸의 부품 그림을 미리 찍어 둠 (다른 칸까지 미리 찍으면 느린 컴퓨터에서 칸을 바꿀 때 오히려 늦어져서 첫 칸만)
+  //   조립 탭이 보이면 render()가 같은 그림을 요청 → 이미 찍은 것은 바로 나옴. 차를 바꾸거나 차고를 떠나면 남은 미리 찍기는 건너뜀
+  let preTimer = 0, preToken = 0;
+  function prefetch() {
+    clearTimeout(preTimer);
+    const c = car, t = ++preToken;
+    if (!c) return;
+    const still = () => t === preToken && car === c && !document.hidden && !!box.closest('.h-view.on') && !!box.closest('.g2-detail');
+    const want = (sid) => parts.listParts(sid, { stock: true, carId: c.id }).map((x) => x.id);
+    preTimer = setTimeout(() => {
+      if (!still()) return;
+      const first = slot;
+      for (const id of want(first)) partThumb(id, { carId: c.id, slot: first, size: 320, isRelevant: still }).catch(() => '');
+    }, 350);
+  }
   return {
-    show(c, unlocked) { if (!car || car.id !== c.id) picked = false; car = c; open = unlocked; if (!picked || slotLockLv(slot)) slot = firstSlot(); chosen = parts.getBuild(c.id)[slot]; render(); },
+    prefetch,
+    show(c, unlocked) { if (!car || car.id !== c.id) picked = false; car = c; open = unlocked; if (!picked || slotLockLv(slot)) slot = firstSlot(); chosen = parts.getBuild(c.id)[slot]; render(); prefetch(); },
     activate() { meta.claimPartsBox?.(); render(); o.preview?.(parts.getBuild(car.id)); const pv = window.home?.preview; if (pv && upOpen()) setTimeout(async () => { if (!box.offsetParent || document.hidden) return; const release = pv.hold?.(); try { await warmLevelShaders(pv.renderer, pv.scene, pv.camera); } catch {} finally { release?.(); } }, 400); },
     openUpgrade,
     get upgradeOpen() { return !!modal; },

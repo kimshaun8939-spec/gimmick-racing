@@ -1,7 +1,7 @@
 // 차고가 기본 차/코스튬/색 사진을 동시에 요청해도 공용 3D 스튜디오는 한 번에 하나만 씀.
 // carThumbs의 공개 API만 사용 (원본 모델/촬영 코드는 변경하지 않음).
 import { loadCarThumbs as renderThumbs } from './carThumbs.js';
-export { thumbUrl } from './carThumbs.js';
+export { thumbUrl, thumbUrlStale } from './carThumbs.js';
 let tail=Promise.resolve();
 const channels=new Map();
 export function loadCarThumbs(cars,opts={}){

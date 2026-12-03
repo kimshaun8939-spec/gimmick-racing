@@ -73,6 +73,17 @@ export function thumbUrl(id) {
   const v = mem.get(id);
   return v ? v.url : null;
 }
+/** thumbfast 2026-12-03: 저장소에 있는 예전 사진이라도 바로 (모델 코드가 바뀌었으면 loadCarThumbs가 다시 찍어 바꿔 끼움). 화면에 먼저 보여 줄 때만 씀 */
+let storeSnap = null;
+export function thumbUrlStale(id) {
+  const v = mem.get(id);
+  if (v) return v.url;
+  if (!storeSnap) {
+    const s = readStore();
+    storeSnap = s.v === THUMB_VER ? s.items || {} : {};
+  }
+  return storeSnap[id]?.url || null;
+}
 
 // ------------------------------------------------------------------ 사진 찍는 3D 그림판 (필요할 때 만들고, 다 쓰면 정리)
 // 홈·로비가 동시에 요청해도 한 작업이 다 쓴 뒤 그림판을 정리하도록 순서를 지킴.
@@ -129,7 +140,9 @@ async function getStudio() {
   const camera = new THREE.PerspectiveCamera(20, W / H, 0.1, 200);
   studio = {
     renderer, scene, camera, shadow, canvas,
+    keep: [],
     dispose() {
+      for (const m of this.keep.splice(0)) m.dispose();
       shadow.geometry.dispose();
       shadow.material.dispose();
       shadowTex.dispose();
@@ -197,73 +210,91 @@ function canvasUrl(canvas) {
  * 사진 한 장: 차를 만들고 → (쉬고) → 셰이더 준비 → 찍고 → 정리 → 압축.
  * 일을 잘게 나눠서 한 번에 화면을 오래 붙잡지 않게. busy = 화면을 붙잡은 가장 긴 시간(ms)
  */
-async function shoot(st, look, timing) {
+async function shoot(st, looks, timing) {
+  // thumbfast 2026-12-03: 여러 대(최대 4)를 한꺼번에 장면에 넣고 셰이더를 한 번에 준비 → 차마다 새 셰이더 1~3개를 GPU가 함께 만듦
+  //   (예전엔 한 대씩: 차마다 새 셰이더 준비를 0.08~0.2초 기다림). 찍는 건 한 대씩 (나머지는 숨김). 사진 모습은 예전과 같음
   let t = performance.now();
   const lap = () => {
     const n = performance.now();
     timing.busy = Math.max(timing.busy, n - t);
     timing.total += n - t;
   };
-  let model;
-  try {
-    model = createCarModel(look && typeof look === 'object' && !Object.keys(look).length ? '#e8463a' : look || '#e8463a');
-  } catch (e) {
-    console.warn('차 사진: 모델 만들기 실패', e);
-    model = createCarModel('#e8463a');
+  const models = [];
+  for (const look of looks) {
+    let model;
+    try {
+      model = createCarModel(look && typeof look === 'object' && !Object.keys(look).length ? '#e8463a' : look || '#e8463a');
+    } catch (e) {
+      console.warn('차 사진: 모델 만들기 실패', e);
+      model = createCarModel('#e8463a');
+    }
+    model.sync(fake, 1, 0);
+    st.scene.add(model.root);
+    models.push(model);
+    lap();
+    await nap(); // 차 한 대 만들 때마다 쉼 (한 번에 화면을 오래 붙잡지 않게)
+    t = performance.now();
   }
-  model.sync(fake, 1, 0);
-  st.scene.add(model.root);
-  const box = visibleBox(model.root);
-  if (box.isEmpty()) box.setFromCenterAndSize(new THREE.Vector3(0, 0.5, 0), new THREE.Vector3(2, 1, 4.5));
-  const size = box.getSize(new THREE.Vector3());
-  const center = box.getCenter(new THREE.Vector3());
-  // 그림자: 바퀴 바로 밑, 차보다 조금 크게
-  st.shadow.position.set(center.x, box.min.y + 0.01, center.z);
-  st.shadow.scale.set(size.x * 1.55, size.z * 1.25, 1);
-
-  // 카메라: 앞쪽 3/4 (차 앞이 화면 왼쪽 아래를 봄), 살짝 위에서
   const cam = st.camera;
-  cam.zoom = 1;
-  cam.clearViewOffset();
-  const dir = new THREE.Vector3(-1.05, 0.5, 1.25).normalize();
-  const r = size.length() / 2;
-  const dist = r / Math.sin(THREE.MathUtils.degToRad(cam.fov / 2));
-  const target = center.clone();
-  cam.position.copy(target).addScaledVector(dir, dist);
-  cam.lookAt(target);
-  cam.updateProjectionMatrix();
-  cam.updateMatrixWorld(true);
-  // 화면에 꽉 차게: 상자 8 귀퉁이를 화면에 비춰 보고 확대·가운데 맞춤
-  let i = 0;
-  for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) corners[i++].set(x, y, z);
-  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-  for (const c of corners) {
-    const p = c.clone().project(cam);
-    x0 = Math.min(x0, p.x), x1 = Math.max(x1, p.x), y0 = Math.min(y0, p.y), y1 = Math.max(y1, p.y);
-  }
-  const zoom = Math.min(0.9 / ((x1 - x0) / 2), 0.8 / ((y1 - y0) / 2));
-  cam.zoom = zoom;
-  cam.updateProjectionMatrix();
-  const cx = ((x0 + x1) / 2) * zoom, cy = ((y0 + y1) / 2) * zoom;
-  // 차가 살짝 아래쪽에 앉게 (위쪽 여백에 등급 글자)
-  cam.setViewOffset(W, H, (cx * W) / 2, (-cy * H) / 2 - H * 0.03, W, H);
-  lap();
-  await nap();
-  t = performance.now();
-  // 셰이더를 미리 준비 (가능하면 GPU가 따로 처리 → 첫 그림이 덜 멈춤)
+  // 셰이더를 미리 준비 (가능하면 GPU가 따로 처리 → 첫 그림이 덜 멈춤). 모든 차가 보이는 채로 한 번에
   if (st.renderer.compileAsync) {
     try {
       await st.renderer.compileAsync(st.scene, cam);
     } catch {}
     t = performance.now();
   }
-  st.renderer.render(st.scene, cam);
-  // 그린 즉시 그림을 떠 둠 (압축은 비동기로)
-  const urlP = canvasUrl(st.canvas);
-  st.scene.remove(model.root);
-  model.dispose();
+  const urls = [];
+  for (const model of models) {
+    for (const m of models) m.root.visible = m === model;
+    const box = visibleBox(model.root);
+    if (box.isEmpty()) box.setFromCenterAndSize(new THREE.Vector3(0, 0.5, 0), new THREE.Vector3(2, 1, 4.5));
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    // 그림자: 바퀴 바로 밑, 차보다 조금 크게
+    st.shadow.position.set(center.x, box.min.y + 0.01, center.z);
+    st.shadow.scale.set(size.x * 1.55, size.z * 1.25, 1);
+
+    // 카메라: 앞쪽 3/4 (차 앞이 화면 왼쪽 아래를 봄), 살짝 위에서
+    cam.zoom = 1;
+    cam.clearViewOffset();
+    const dir = new THREE.Vector3(-1.05, 0.5, 1.25).normalize();
+    const r = size.length() / 2;
+    const dist = r / Math.sin(THREE.MathUtils.degToRad(cam.fov / 2));
+    const target = center.clone();
+    cam.position.copy(target).addScaledVector(dir, dist);
+    cam.lookAt(target);
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld(true);
+    // 화면에 꽉 차게: 상자 8 귀퉁이를 화면에 비춰 보고 확대·가운데 맞춤
+    let i = 0;
+    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) corners[i++].set(x, y, z);
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const c of corners) {
+      const p = c.clone().project(cam);
+      x0 = Math.min(x0, p.x), x1 = Math.max(x1, p.x), y0 = Math.min(y0, p.y), y1 = Math.max(y1, p.y);
+    }
+    const zoom = Math.min(0.9 / ((x1 - x0) / 2), 0.8 / ((y1 - y0) / 2));
+    cam.zoom = zoom;
+    cam.updateProjectionMatrix();
+    const cx = ((x0 + x1) / 2) * zoom, cy = ((y0 + y1) / 2) * zoom;
+    // 차가 살짝 아래쪽에 앉게 (위쪽 여백에 등급 글자)
+    cam.setViewOffset(W, H, (cx * W) / 2, (-cy * H) / 2 - H * 0.03, W, H);
+    st.renderer.render(st.scene, cam);
+    // 그린 즉시 그림을 떠 둠 (압축은 비동기로)
+    urls.push(canvasUrl(st.canvas));
+    lap();
+    await nap();
+    t = performance.now();
+  }
+  for (const model of models) {
+    st.scene.remove(model.root);
+    model.root.visible = true;
+    // 바로 정리하면 셰이더 프로그램도 버려져서 다음 묶음이 같은 셰이더를 다시 만듦 → 마지막 두 대는 조금 늦게 정리 (다 찍으면 studio.dispose()가 정리)
+    st.keep.push(model);
+  }
+  while (st.keep.length > 2) st.keep.shift().dispose();
   lap();
-  return urlP;
+  return urls;
 }
 
 /**
@@ -321,18 +352,20 @@ export function loadCarThumbs(cars, { first, onThumb } = {}) {
         while (queue.length && !cancelled) {
           await new Promise(resolve => window.requestIdleCallback ? requestIdleCallback(resolve, { timeout: 350 }) : setTimeout(resolve, 16));
           if (cancelled) break;
-          const c = queue.shift();
-          let url = '';
+          const group = queue.splice(0, stats.rendered ? 4 : 1); // 첫 장(지금 고른 차)은 혼자 빨리, 그다음은 4대씩
+          let urls = [];
           try {
-            url = await shoot(st, c.look, timing);
+            urls = await shoot(st, group.map((c) => c.look), timing);
           } catch (e) {
-            console.warn('차 사진 실패', c.id, e);
+            console.warn('차 사진 실패', group.map((c) => c.id).join(','), e);
           }
-          if (url) {
+          await Promise.all(group.map(async (c, k) => {
+            const url = await (urls[k] || '');
+            if (!url) return;
             mem.set(c.id, { h: keyOf(c), url });
             stats.rendered++;
-            onThumb && onThumb(c.id, url);
-          }
+            if (!cancelled) onThumb && onThumb(c.id, url);
+          }));
           await nap(12);
         }
         stats.perCar = stats.rendered ? +(timing.total / stats.rendered).toFixed(1) : 0; // 차 한 대에 화면을 붙잡은 시간 합

@@ -20,7 +20,7 @@ import { recKey } from './mapVer.js'; // 코스 버전 (mapver): 구간 기록 �
 import { online } from './online.js';
 import { toastNext as cloudToastNext } from './cloudSave.js'; // 계정 저장: 새로 고침 뒤 알림
 import { createCarModel } from './carModel.js';
-import { loadCarThumbs, thumbUrl } from './garageThumbQueue.js'; // 차 고르기 카드의 진짜 차 사진
+import { loadCarThumbs, thumbUrl, thumbUrlStale } from './garageThumbQueue.js'; // 차 고르기 카드의 진짜 차 사진
 import { profile } from './profile.js'; // 드라이버 카드 (레벨·티어·XP)
 import * as unlocks from './unlocks.js'; // 레벨 잠금(차)·색 고르기 (차고)
 import { pad, padKbd } from './gamepad.js'; // 게임패드로 메뉴 이동 (스틱/D-패드 = 화살표, A = 확인, B = 뒤로)
@@ -331,6 +331,7 @@ export async function runHome() {
     home.classList.toggle('g2-catalog', view === 'car' && !detail);
     preview.setView(view);
     if (view === 'car' && detail) preview.snap?.();
+    if (view === 'car' && detail) partsUI.prefetch?.(); // thumbfast: 조립 탭 부품 그림 미리 찍기
     scheduleViewThumbs();
     requestAnimationFrame(() => { if (view === 'car' && carDetail === detail) { if (detail && carTab === 'custom') costumePicker.refresh(); else costumePicker.suspend(); } });
     if (focus) (detail ? views.car.querySelector('[data-act=pickCar]') : views.car.querySelector('.h-carcard.sel'))?.focus({preventScroll:true});
@@ -514,7 +515,7 @@ export async function runHome() {
         btn.title = c.tag || c.name;
         if (k) btn.style.setProperty('--cc', k.color || '#ffcf3f');
         // 카드: 차 사진(없으면 반짝이는 자리) + 등급 글자 + ✓ / 이름 + 특기
-        const url = thumbUrl(c.id);
+        const url = thumbUrlStale(c.id); // thumbfast: 저장해 둔 사진을 바로
         const [en, ko] = splitTag(c.tag);
         const locked = !isOpen(c.id);
         const st = carState(c.id); // 레벨이 됐는데 안 산 차 = ⬡ 가격 딱지, 아직이면 🔒 Lv.n
@@ -629,9 +630,9 @@ export async function runHome() {
   let thumbScrollTimer;
   function scheduleViewThumbs() {
     clearTimeout(thumbScrollTimer);
-    thumbScrollTimer = setTimeout(startThumbs, 370);
+    thumbScrollTimer = setTimeout(startThumbs, 60); // thumbfast: 370 → 60 ms (저장된 사진은 바로, 새로 찍는 것도 바로 시작)
   }
-  const scheduleThumbs = () => { clearTimeout(thumbScrollTimer); if (view === 'car' && !carDetail) { thumbJob?.cancel(); thumbJob = null; thumbScope = ''; } thumbScrollTimer = setTimeout(startThumbs, 500); };
+  const scheduleThumbs = () => { clearTimeout(thumbScrollTimer); if (view === 'car' && !carDetail) { thumbJob?.cancel(); thumbJob = null; thumbScope = ''; } thumbScrollTimer = setTimeout(startThumbs, 220); };
   carList.addEventListener('scroll', scheduleThumbs, {passive:true});
   addEventListener('resize', () => { if (view === 'car') scheduleThumbs(); });
   document.addEventListener('visibilitychange', () => {
@@ -1394,7 +1395,7 @@ export async function runHome() {
     const im = box.querySelector('img'), ph = box.querySelector('.ph');
     let url = null;
     try {
-      url = thumbUrl(carId);
+      url = thumbUrlStale(carId);
     } catch {}
     if (url) {
       if (im.getAttribute('src') !== url) im.src = url;
@@ -1813,7 +1814,7 @@ ${translateText("press_to_change_the_name")}`;
       if (!root) continue;
       root.querySelector('.f3-ride')?.remove();
       const card = document.createElement('aside'); card.className = 'f3-ride' + (locked ? ' locked' : '');
-      const url = thumbUrl(carId);
+      const url = thumbUrlStale(carId);
       card.innerHTML = (url ? '<img alt="" src="'+esc(url)+'">' : '<span class="f3-photo">🏎️</span>') + `<div><small>${translateText("getting_a_car_now")}</small><strong>`+esc(c.name)+'</strong><span class="f3-chips"><small class="ct-grade" style="--cc:'+esc(classOfId(c.class)?.color || '#b4c4df')+'">'+esc(classOfId(c.class)?.name?.replace(/^[ABC]\s*/, '') || translateText("basic"))+` ${translateText("rating")}</small>`+chips+(locked ? (carState(carId).buy ? '<small>⬡ '+formatNumber(carState(carId).price)+` ${translateText("you_have_to_buy_it")}</small>` : '<small>🔒 Lv.'+carState(carId).level+` ${translateText("necessity")}</small>`) : '')+'</span></div><button class="gm-btn '+(locked?'primary':'')+'" data-act="prepGarage" data-gate="garage" data-coach="map.garageBtn" data-nav>'+(G('garage') ? `${translateText("change_in_the_garage")} <kbd>C</kbd>` : '<span class="fg-garagelock">'+gate.lockText('garage', true)+`</span> ${translateText("garage")}`)+'</button>';
       card.dataset.coach = 'map.ride';
       if (name === 'map') { const bar = root.querySelector('.bar'); const go = bar?.querySelector('[data-act="start"]'); if (go) go.before(card); else root.querySelector('.head').after(card); } else root.querySelector('footer > div:last-child').insertBefore(card, root.querySelector('footer [data-act="start"]'));

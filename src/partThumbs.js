@@ -7,10 +7,14 @@ export {PART_VIEW} from './carParts3d.js';
 import {PART_VIEW,isolatedPart} from './carParts3d.js';
 
 const VERSION=13,STORE='gimmick.partThumbs',mem=new Map();
-let studio,queue=Promise.resolve(),source,storeCache,saveTimer,releaseTimer;
+let studio,source,storeCache,saveTimer,releaseTimer;
+// thumbfast 2026-12-03: 찍는 줄. priority = 지금 화면에 보이는 칸의 그림 → 미리 찍기(prefetch)보다 먼저
+const jobs=[];let running=false;
+function enqueue(fn,priority){return new Promise((resolve,reject)=>{const j={fn,resolve,reject,priority:!!priority};if(priority){const i=jobs.findIndex(x=>!x.priority);jobs.splice(i<0?jobs.length:i,0,j);}else jobs.push(j);pump();});}
+async function pump(){if(running)return;running=true;clearTimeout(releaseTimer);while(jobs.length){const j=jobs.shift();try{j.resolve(await j.fn());}catch(e){j.reject(e);}}running=false;clearTimeout(releaseTimer);if(studio)releaseTimer=setTimeout(()=>disposePartThumbs(),15000);}
 const idle=()=>new Promise(resolve=>window.requestIdleCallback?requestIdleCallback(resolve,{timeout:350}):setTimeout(resolve,16));
 function readStore(){if(!storeCache){try{storeCache=JSON.parse(localStorage.getItem(STORE)||'{}')||{};}catch{storeCache={};}}return storeCache;}
-function saveSoon(key,url){const old=readStore();old[key]=url;storeCache=Object.fromEntries(Object.entries(old).slice(-60));clearTimeout(saveTimer);saveTimer=setTimeout(async()=>{await idle();try{localStorage.setItem(STORE,JSON.stringify(storeCache));}catch{}},400);}
+function saveSoon(key,url){const old=readStore();old[key]=url;storeCache=Object.fromEntries(Object.entries(old).slice(-140));clearTimeout(saveTimer);saveTimer=setTimeout(async()=>{await idle();try{localStorage.setItem(STORE,JSON.stringify(storeCache));}catch{}},400);}
 function encode(canvas){return new Promise(resolve=>canvas.toBlob(blob=>{if(!blob){resolve(canvas.toDataURL('image/webp',.88));return;}const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>resolve('');reader.readAsDataURL(blob);},'image/webp',.88));}
 const hash=(s,seed=2166136261)=>{let h=seed;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return (h>>>0).toString(36);};
 async function sourceHash(){
@@ -46,20 +50,31 @@ const fake=()=>({pos:new T.Vector3(),up:new T.Vector3(0,1,0),fwd:new T.Vector3(0
  * size는 가로 폭, 세로는 2/3. {width,height}도 가능. 순정은 'stock' + slot 옵션.
  * 동시 요청은 차례로 처리하며 실패는 reject. UI 연결은 호출하는 쪽에서 담당.
  */
-export function partThumb(partId,{carId='f1',size=400,slot='engine',lv,isRelevant}={}){
+export function partThumb(partId,{carId='f1',size=400,slot='engine',lv,isRelevant,priority}={}){
  // upgradeD1: lv = 강화 단계 모양 (없으면 내 단계). 캐시 키에 들어감
  lv=Math.max(1,Math.min(5,Math.floor(Number(lv??(partOf(partId)?partLevel(partId):1)))||1));
  clearTimeout(releaseTimer);
- const job=queue.then(async()=>{
-  if(isRelevant&&!isRelevant())return '';
-  const p=partOf(partId);if(!p&&partId!=='stock')throw new Error('알 수 없는 부품: '+partId);
+ // thumbfast 2026-12-03: 이미 찍어 둔 그림(메모리·저장소)은 찍는 줄(queue)을 기다리지 않고 바로 돌려줌. 새로 찍을 것만 줄을 섬
+ const p=partOf(partId);
+ const pre=(async()=>{
+  if(!p&&partId!=='stock')throw new Error('알 수 없는 부품: '+partId);
   slot=p?.slot||slot;if(!PART_VIEW[slot])throw new Error('알 수 없는 부품 칸: '+slot);
   const cars=await listCars(),car=cars.find(c=>c.id===carId);if(!car)throw new Error('알 수 없는 차: '+carId);
   const width=Math.max(64,Math.min(1024,Math.round(typeof size==='number'?size:size.width)||400)),height=Math.max(64,Math.min(1024,Math.round(typeof size==='number'?size*2/3:size.height)||267));
   const key=hash(JSON.stringify([VERSION,partId,carId,slot,width,height,await sourceHash(),car.look,p?.look,lv]));
+  return {car,width,height,key};
+ })();
+ return pre.then(({car,width,height,key})=>{
   if(mem.has(key))return mem.get(key);
   const old=readStore();if(old[key]){mem.set(key,old[key]);return old[key];}
-  await idle();
+  return shootPart({p,partId,slot,car,carId,width,height,key,lv,isRelevant,priority});
+ });
+}
+function shootPart({p,partId,slot,car,carId,width,height,key,lv,isRelevant,priority}){
+ return enqueue(async()=>{
+  if(isRelevant&&!isRelevant())return '';
+  if(mem.has(key))return mem.get(key);
+  if(!priority)await idle();
   if(isRelevant&&!isRelevant())return '';
   const st=await getStudio();
   if(st.carId!==carId){st.model?.dispose();st.model=createCarModel(car.look);st.carId=carId;}
@@ -83,15 +98,15 @@ export function partThumb(partId,{carId='f1',size=400,slot='engine',lv,isRelevan
    for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){q.set(x,y,z).applyMatrix4(inv);q.z+=1;distance=Math.max(distance,q.z+Math.abs(q.x)/(tan*cam.aspect),q.z+Math.abs(q.y)/tan);}
    cam.position.copy(direction).multiplyScalar(distance*1.14);cam.lookAt(0,0,0);cam.updateProjectionMatrix();
    st.product=product;
-   await idle();
+   if(!priority)await idle();
    if(st.renderer.compileAsync)try{await st.renderer.compileAsync(st.scene,cam);}catch{}
-   await idle();
+   if(!priority)await idle();
    st.renderer.setSize(width,height,false);st.renderer.render(st.scene,cam);
    const url=await encode(st.renderer.domElement);mem.set(key,url);
    saveSoon(key,url);
    return url;
   }finally{st.shadow.visible=false;if(st.product){st.product.traverse(o=>{if(o.userData.photoGeometry){o.geometry.dispose();if(!o.material.userData?.lvShared)o.material.dispose();}});st.scene.remove(st.product);st.product=null;}}
- });queue=job.catch(()=>{});queue.then(()=>{clearTimeout(releaseTimer);releaseTimer=setTimeout(()=>disposePartThumbs(),15000);});return job;
+ },priority);
 }
 /** 메뉴 종료 시 GPU 자원 반환. 진행 중인 촬영이 끝난 뒤 실행. */
-export function disposePartThumbs(){const job=queue.then(()=>{if(studio){studio.model?.dispose();studio.shadow.geometry.dispose();studio.shadow.material.dispose();studio.shadowMap.dispose();studio.env.dispose();studio.renderer.dispose();studio.renderer.forceContextLoss();studio=null;}});queue=job.catch(()=>{});return job;}
+export function disposePartThumbs(){return enqueue(()=>{if(studio){studio.model?.dispose();studio.shadow.geometry.dispose();studio.shadow.material.dispose();studio.shadowMap.dispose();studio.env.dispose();studio.renderer.dispose();studio.renderer.forceContextLoss();studio=null;}});}
