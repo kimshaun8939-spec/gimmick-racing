@@ -22,8 +22,11 @@ import { createEngineAudio, createEngineReflection, createOpponentAudio } from '
 import { createAmbience } from './ambience.js';
 import { createRacingLineFx } from './racingLineFx.js';
 import { createKerbFx } from './kerbFx.js';
+import { createCornerBeat } from './cornerBeat.js';
+import { createBeatView } from './beatView.js';
 import { createTransformSfx } from './transformFx.js';
 import { createSpeedFx } from './speedFx.js';
+import { createFeelFx } from './feelFx.js'; // 타이어 자국·불꽃·브레이크·스침 소리·순간 연출·음악 (&fxoff=..로 하나씩 끔)
 import { createGpCorners } from './gpCorners.js';
 import { settings, dialogOpen, graphicsBudget } from './settings.js';
 import { createPauseMenu } from './pauseMenu.js';
@@ -407,6 +410,8 @@ const raceSys = await createRaceSystem({
   loadCarConfig: (id) => (rosterMod ? rosterMod.loadCarConfig(id) : Promise.resolve(carCfg)),
   offlineRace: MODE === 'race' && !ITEM && !ONLINE && !FREE && !params.get('tutorial') && !params.get('academy'), // learnA7: 봇 추월 계획·깜빡이는 길 안전 폭
 });
+// 코너 3박자·스침 (cornerBeat.js, 물리는 안 바꿈). &beat=0 = 끔
+const beat = params.get('beat') === '0' ? null : createCornerBeat({ car, track, raceSys, opponents, view: createBeatView({ quiet: params.has('tutorial') || params.has('academy') }), lineRed: () => lineFx.rawColor === 'red' });
 // 기록 비교 전에 이 맵에서 확정할 수 있는 옛 그리드 기록만 표시.
 if (!FREE && !raceWeekend) records.classifyLegacy(mapName, track, trackData.laps);
 const sectors = createSectors({ mapName: weekendKey ?? mapName, carId });
@@ -460,10 +465,12 @@ const replay = createReplay({
       props.animate(replayTime);
     },
     onStart() {
+      feelFx.hide(true);
       duckAudio(true); // 엔진·효과음 잠시 끔
       if (ghost) ghost.hide();
     },
     onExit() {
+      feelFx.hide(false);
       duckAudio(false);
       snapCamera();
     },
@@ -502,7 +509,10 @@ const sceneSave = createSceneSave({ car, raceSys, race, hud, meta: { map: mapNam
 
 const metaRun = createMetaTracker({ phase: () => race.phase, level: () => raceSys.level, excluded: () => !!(FREE || params.get('academy') || params.get('tutorial')) });
 
+const feelFx = createFeelFx({ scene, track, mapName, car, model, race, raceSys, opponents, offroadFx, laps: totalLaps, online: ONLINE, params });
+
 function resetRace(weekendGrid = false) {
+  feelFx.reset();
   race.feel2Used = false;
   metaRun.reset();
   if (replay.active) replay.stop();
@@ -1242,6 +1252,7 @@ function checkModeChange() {
 function handleEvents() {
   for (const e of car.events) {
     metaRun.event(e, car);
+    feelFx.event(e);
     // 카메라 흔들림은 예전의 절반쯤 (사용자 요청: 진동 줄이기)
     if (e === 'land') hud.shake(0.12);
     if (e === 'bump') hud.shake(0.2);
@@ -1283,14 +1294,15 @@ function handleEvents() {
     if (e === 'autoFly') hud.toast(document.body.classList.contains('touch-on') ? translateText("runway_after_speeding_up_press_to") : translateText("runway_automatic_flight_mode_take_off", { v0: keyLabel('climb', 'Space') }));
     if (e === 'sink') hud.toast(document.body.classList.contains('touch-on') ? translateText("it_has_subsided_press_return_to") : translateText("it_has_subsided_back_on_the", { v0: keyLabel('respawn', 'R') }));
     if (e === 'apex' || e === 'apexPerfect') {
-      lineFx.apex(car.lastApexInfo);
+      if (!beat?.shown) lineFx.apex(car.lastApexInfo);
       if (corners) corners.apexHit(car.lastApexN);
     }
     // 코너 탈출 판정: "T3 깔끔한 코너 / 연계 ×2" + 내 최고 기록과 차이 (−0.12초 초록, +0.08초 빨강)
     if (e === 'corner') {
       const info = car.lastCornerInfo;
       if (race.phase === 'racing') cornerRep.add(info);
-      lineFx.corner(info, cornerBest.delta(info.num, info.time));
+      const delta = cornerBest.delta(info.num, info.time);
+      if (!beat?.exitText(info, delta)) lineFx.corner(info, delta);
     }
   }
   car.events.length = 0;
@@ -1306,6 +1318,7 @@ function stepWorld(controls) {
     scenery.collideCar(car);
     raceWeekend.qualifyingStep(race.time);
     race.best = raceWeekend.qualifyingBest ?? Infinity;
+    beat?.step(race.phase, race.time);
     return;
   }
   const nextClock = race.clock + (race.phase === 'countdown' ? 0 : FIXED_DT);
@@ -1332,6 +1345,7 @@ function stepWorld(controls) {
   raceSys.step(FIXED_DT, race.phase, race.clock, playerProgress());
   metaRun.sample(FIXED_DT, car, raceSys.me.position, opponents.entries.length + 1);
   if (items) items.step(FIXED_DT, race.phase !== 'countdown');
+  beat?.step(race.phase, race.clock);
 }
 
 // --- 설정 적용 (settings.js: 홈·ESC 메뉴에서 바꾸면 바로 여기로) ---
@@ -1962,11 +1976,13 @@ function frame(now, manual = false, launchPrimer = false) {
   lineFx.update(car);
   if (corners) corners.update(car, dt);
   kerbFx.update(car, dt);
+  feelFx.update(dt * tsc, renderCar);
   checkModeChange();
   // 카메라·속도 효과는 게임 시간(dt × 슬로 배율)으로: 실제 dt로 따라가면 슬로 모션 때 차가 느린 것처럼 계산돼
   //   followLead(속도만큼 앞을 겨냥)가 따라가기 지연보다 커져서 카메라가 차에 바짝 붙었음 (2026-11-13 시범 고침)
   const camDt = dt * tsc;
   updateCamera(camDt);
+  feelFx.camera(camera, renderCar);
   _shakeBase.copy(camera.position); // 화면 흔들림 세기(설정): 흔들기 전 위치를 기억해 두었다가 섞음
   offroadFx.shakeCamera(camera);
   if (camViews.effective !== 'cockpit') kerbFx.shakeCamera(camera, car);
@@ -2106,7 +2122,7 @@ const prepareGridView = launchRig && intro.on;
 if (!prepareGridView) drawFirstRaceFrame();
 // 디버그/테스트용 (브라우저 콘솔에서 사용 가능)
 window.game = {
-  car, race, track, scene, camera, model, renderer, postFx, scenery, props, mapName, offroadFx, engineAudio, lineFx, corners, kerbFx, speedFx, input, camCfg: CAM,
+  car, race, track, scene, camera, model, renderer, postFx, scenery, props, mapName, offroadFx, engineAudio, lineFx, corners, kerbFx, beat, speedFx, feelFx, input, camCfg: CAM,
   carId, carName, carCfg, mapTitle, menu, settings, records, get batcher() { return batcher; }, autoRes, autoResTick: (dt) => autoResTick(dt),
   resetRace, raceWeekend,
   mode: MODE, itemMode: ITEM, items, opponents, raceSys, ghost, sectors, champ: CHAMP, intro, replay, photoMode, sceneSave, cornerRep, camViews,

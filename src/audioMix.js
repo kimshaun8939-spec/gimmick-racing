@@ -22,6 +22,7 @@ function level(cat) {
   // 메뉴 소리는 일시정지 중에도 들리며, 전체·효과음 손잡이는 실시간으로 따름.
   if (cat === 'ui') return mix.master * mix.fx;
   if (mix.duck || (worldSilent && cat !== 'result')) return 0;
+  if (cat === 'music') return mix.master; // 레이스 음악: 자기 음량(설정 musicVol)은 raceMusic.js가 곱함
   return mix.master * (cat === 'engine' ? mix.engine : mix.fx);
 }
 function categoryFromStack() {

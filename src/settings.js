@@ -19,6 +19,7 @@ export const SETTING_DEFS = [
   { group: t("sound"), key: 'masterVol', label: t("full_sound_size"), desc: t("all_sounds_in_the_game"), type: 'slider', def: 1 },
   { group: t("sound"), key: 'engineVol', label: t("engine_sound"), desc: t("bureung_bureung_engine_sound"), type: 'slider', def: 1 },
   { group: t("sound"), key: 'fxVol', label: t("sound_effect"), desc: t("transformation_wind_curb_and_menu_sounds"), type: 'slider', def: 1 },
+  { group: t("sound"), key: 'musicVol', label: t("race_music"), desc: t("race_music_help"), type: 'slider', def: 0 }, // 기본 꺼짐: 먼저 들어 보고 켜기 (raceMusic.js)
   { group: t("sound"), key: 'muted', label: t("turn_off_the_sound"), desc: () => t("it_s_the_same_as_the", { v0: keybinds.main('sound') }), type: 'toggle', def: false },
 
   { group: t("display_graphics"), key: 'quality', label: t("graphic_quality"), desc: t("the_phone_s_automatic_saves_the"), type: 'choice',
@@ -41,6 +42,7 @@ export const SETTING_DEFS = [
   { group: t("driving"), key: 'gearbox', label: t("shifting_method"), desc: () => t("also_switch_to_the_key_during", { v0: keybinds.main('gearbox'), v1: keybinds.main('shiftUp'), v2: keybinds.main('shiftDown') }), type: 'choice',
     options: [['auto', t("automatic")], ['manual', t("manual")]], def: 'auto' },
   { group: t("driving"), key: 'racingLine', label: t("racing_line"), desc: () => t("green_acceleration_yellow_speed_reduction_ready", { v0: keybinds.main('racingLine') }), type: 'toggle', def: true },
+  { group: t("driving"), key: 'cornerBeat', label: t("corner_beat"), desc: t("corner_beat_desc"), type: 'toggle', def: true },
   { group: t("driving"), key: 'autoPause', label: t("auto_pause"), desc: t("if_you_look_at_other_windows"), type: 'toggle', def: true },
 
   // 조향 느낌·운전 도움 (input.js·assists.js가 조작 명령에 적용)

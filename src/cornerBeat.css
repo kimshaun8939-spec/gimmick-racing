@@ -1,0 +1,32 @@
+/* 코너 3박자 한 줄 + 스침 (src/beatView.js). 디자인 B: 짙은 회색 판, 얇은 선 */
+.beat-notice, .beat-near {
+  position: fixed; z-index: 3; pointer-events: none; opacity: 0; white-space: nowrap;
+  font: 700 15px/1.3 "Pretendard", "Segoe UI", "Malgun Gothic", sans-serif; color: #f3f1ee;
+  background: rgba(23, 25, 28, .84); border: 1px solid rgba(255, 255, 255, .12); border-radius: 999px;
+  transition: opacity .3s ease-out;
+}
+.beat-notice { left: 50%; top: 24%; transform: translateX(-50%); display: flex; align-items: center; gap: 9px; padding: 5px 13px 5px 6px; }
+.beat-notice.on, .beat-near.on { opacity: 1; transition-duration: .08s; }
+.bt-num { padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, .13); font-size: 12px; }
+.bt-dots { display: flex; gap: 6px; }
+.bt-dots i { width: 13px; height: 13px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .42); }
+.bt-dots i[hidden], .beat-notice.bare .bt-dots { display: none; }
+.bt-dots i.on { border-color: #f3f1ee; background: #f3f1ee; animation: beat-pop .22s ease-out; }
+.bt-dots i.best { border-color: #9ad6b4; background: #9ad6b4; box-shadow: 0 0 0 2px rgba(154, 214, 180, .3); }
+.beat-notice.full .bt-dots i { border-color: #e7c27e; background: #e7c27e; box-shadow: 0 0 7px rgba(231, 194, 126, .7); }
+.beat-notice.full { border-color: rgba(231, 194, 126, .7); }
+.bt-text { display: flex; gap: 9px; min-width: 2em; }
+.bt-text em { font-style: normal; color: #9ad6b4; }
+.bt-text em.slow { color: #ff9b90; }
+.beat-near { left: calc(50% + min(24vw, 250px)); top: 44%; transform: translateX(-50%); padding: 3px 10px; font-size: 12px; }
+.beat-near.left { left: calc(50% - min(24vw, 250px)); }
+@keyframes beat-pop { from { transform: scale(1.7); } }
+.menu-reduce-motion .bt-dots i.on { animation: none; }
+@media (prefers-reduced-motion: reduce) { .bt-dots i.on { animation: none; } }
+/* 휴대폰: 가로로 낮은 화면·좁은 세로 화면 (phoneHud.css와 같은 조건) */
+@media (max-height: 520px) and (orientation: landscape), (max-width: 600px) and (orientation: portrait) {
+  .beat-notice { top: 128px; font-size: 12px; gap: 7px; padding: 3px 10px 3px 4px; }
+  .bt-num { font-size: 11px; }
+  .bt-dots i { width: 10px; height: 10px; }
+  .beat-near { font-size: 11px; top: 172px; }
+}

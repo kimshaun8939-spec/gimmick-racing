@@ -391,6 +391,9 @@ kbd { display: inline-grid; place-items: center; min-width: 28px; height: 28px; 
    ===================================================================== */
 #results { position: fixed; inset: 0; z-index: 40; display: none; place-items: center; background: radial-gradient(ellipse at center, rgba(8, 10, 18, 0.45), rgba(4, 6, 12, 0.8)); }
 #results.on { display: grid; }
+/* 완주 순간 1초 카메라 연출 동안 결과 창이 살짝 늦게 나타남 (momentFx.js). Enter·버튼은 바로 됨 */
+#results.on.fx-finish { animation: fxFinish .95s ease-out both; }
+@keyframes fxFinish { 0%, 55% { opacity: 0; } 100% { opacity: 1; } }
 #results .res { width: min(520px, calc(100vw - 32px)); padding: 26px 28px 22px; border-radius: 22px; text-align: center; background: rgba(13, 19, 36, 0.95); border: 1px solid var(--gm-line2); box-shadow: 0 30px 80px #000b; pointer-events: auto; }
 #results .flag { font-size: 34px; }
 #results h2 { margin: 2px 0 2px; font-family: var(--gm-title); font-weight: 400; font-size: 46px; font-style: italic; color: var(--gm-accent); }

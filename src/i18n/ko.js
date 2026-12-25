@@ -2960,6 +2960,8 @@ export default {
   "some_of_the_lava_underground_worlds": "용암 지하 세계 일부는 난간이 없어요. 연석 밖은 바로 용암이니 넓게 나가지 마세요",
   "sound": "소리",
   "sound_effect": "효과음",
+  "race_music": "레이스 음악",
+  "race_music_help": "접전·마지막 바퀴에 따라 악기가 늘고 줄어요 (처음엔 꺼짐)",
   "sound_screen_driving_help": "소리 · 화면 · 운전 도움",
   "space_dimension_beware_of_asteroids": "SPACE DIMENSION · 소행성 조심!",
   "speed": "🔥 가속",
@@ -3869,5 +3871,11 @@ export default {
   "touch_edit_opacity": "투명도",
   "touch_edit_reset": "기본값으로",
   "touch_edit_conflict": "버튼이 겹쳐요. 빈 자리로 옮기거나 크기를 줄여 주세요.",
-  "touch_edit_save_error": "배치를 저장할 수 없어요. 브라우저 저장 공간을 확인해 주세요."
+  "touch_edit_save_error": "배치를 저장할 수 없어요. 브라우저 저장 공간을 확인해 주세요.",
+  "corner_beat": "코너 리듬",
+  "corner_beat_desc": "브레이크 · 에이펙스 · 탈출을 잘할 때마다 음이 올라가고 점이 채워져요. 아슬아슬하게 스친 간격도 보여요",
+  "beat_brake": "브레이크",
+  "beat_apex": "에이펙스",
+  "beat_exit": "탈출",
+  "beat_near": "스침 {v0} m"
 };

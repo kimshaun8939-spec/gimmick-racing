@@ -2987,6 +2987,8 @@ export default {
   "some_of_the_lava_underground_worlds": "Some of the lava underground worlds do not have railings. It's lava outside the curb, so don't go out wide.",
   "sound": "Audio",
   "sound_effect": "Sound Effects",
+  "race_music": "Race Music",
+  "race_music_help": "Instruments build up in close battles and on the final lap (off by default)",
   "sound_screen_driving_help": "Audio · Display · Driving Assists",
   "space_dimension_beware_of_asteroids": "Space Dimension · Beware of asteroids!",
   "speed": "🔥 Speed",
@@ -3896,5 +3898,11 @@ export default {
   "touch_edit_opacity": "Opacity",
   "touch_edit_reset": "Reset",
   "touch_edit_conflict": "Buttons overlap. Move to an open spot or make the button smaller.",
-  "touch_edit_save_error": "Couldn't save the layout. Check your browser storage."
+  "touch_edit_save_error": "Couldn't save the layout. Check your browser storage.",
+  "corner_beat": "Corner rhythm",
+  "corner_beat_desc": "Good braking, apex and exit each raise a note and fill a dot. Also shows how close you passed a car or wall",
+  "beat_brake": "Brake",
+  "beat_apex": "Apex",
+  "beat_exit": "Exit",
+  "beat_near": "Close {v0} m"
 };
