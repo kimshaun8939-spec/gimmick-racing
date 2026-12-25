@@ -1,0 +1,47 @@
+/* 러시 게이지 (2026-12-25, src/rushFx.js). 색·모서리는 디자인 B 변수(--db-*)를 따름 */
+#rushBox {
+  --ru: var(--db-gold, #efc46a);
+  display: none; position: relative; box-sizing: border-box; width: 216px; padding: 8px 12px 10px;
+  color: var(--db-text, #f3f4f5); background: #202327f5; border: 1px solid var(--db-line, #3a3f45); border-radius: var(--db-card, 10px);
+  font: 700 13px/1.2 var(--db-font, "Pretendard", "Malgun Gothic", sans-serif);
+}
+#rushBox.show { display: block; }
+body.rush-on:not(.touch-on) #slipDock { bottom: calc(var(--hud-edge, 16px) + var(--rush-up, 146px)); }
+#rushBox .ru-row { display: flex; align-items: center; gap: 6px; }
+#rushBox .ru-row b { font-weight: 800; }
+#rushBox kbd { padding: 1px 6px; border: 1px solid var(--db-line, #4a4f56); border-radius: 5px; background: var(--db-raised, #2b2f34); color: var(--db-muted, #b4bac2); font: 700 11px/1.4 inherit; font-family: inherit; }
+#rushBox em { margin-left: auto; font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; }
+#rushBox em.down { color: #ff8892; }
+#rushBox.hot em { color: var(--ru); }
+#rushBox .ru-bar { position: relative; height: 8px; margin-top: 7px; border-radius: 4px; background: var(--db-line, #3a3f45); overflow: hidden; }
+#rushBox .ru-bar i { position: absolute; inset: 0; border-radius: 4px; background: var(--ru); transform: scaleX(0); transform-origin: left; }
+#rushBox .ru-bar u { position: absolute; top: 0; bottom: 0; width: 2px; background: #202327; }
+#rushBox.low .ru-bar i { background: var(--db-muted, #9aa1a9); }
+#rushBox.use .ru-bar i { background: #fff0c9; }
+#rushBox.use, #rushBox.full { border-color: var(--ru); }
+#rushBox.off { opacity: 0.55; }
+/* 완벽한 탈출 창: 테두리와 키가 잠깐 빛남 */
+#rushBox.open { border-color: #fff3d2; box-shadow: 0 0 0 2px var(--ru); }
+#rushBox.open kbd, #rushBox.use kbd { color: #1b1d20; background: var(--ru); border-color: var(--ru); }
+#rushBox.perfect { box-shadow: 0 0 0 2px #fff3d2; }
+#rushBox .ru-note { position: absolute; right: calc(100% + 8px); top: 50%; transform: translateY(-50%); padding: 5px 10px; border-radius: var(--db-chip, 8px); background: #202327e0; color: var(--ru); font-size: 13px; white-space: nowrap; opacity: 0; transition: opacity 0.18s; pointer-events: none; }
+#rushBox .ru-note.on { opacity: 1; }
+#rushBox .ru-note.hint { color: var(--db-text, #f3f4f5); border: 1px solid var(--ru); }
+
+/* 휴대폰: 게이지 = 러시 버튼 (상승 버튼 자리, 비행 중에는 상승 버튼이 대신 나옴). #rushBox는 보너스 글자만 */
+body.touch-on #rushBox { width: auto; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; opacity: 1; }
+body.touch-on #rushBox :is(.ru-row, .ru-bar) { display: none; }
+body.touch-on #rushBox .ru-note { position: static; transform: none; font-size: 12px; }
+:is(#touchCtl, .te-preview) .tc-rush { display: none; }
+body.rush-on #touchCtl.tc-placed:not(.fly) .tc-rush {
+  --ru: var(--db-gold, #efc46a);
+  display: grid; position: absolute; inset: var(--tc-y) auto auto var(--tc-x); translate: -50% -50%; scale: var(--tc-scale); opacity: var(--tc-opacity);
+  width: calc(76px * var(--s)); height: calc(76px * var(--s)); overflow: hidden;
+}
+#touchCtl .tc-rush::before { content: ""; position: absolute; inset: 0; background: var(--ru); opacity: 0.42; transform: scaleY(var(--rush, 0)); transform-origin: bottom; }
+#touchCtl .tc-rush.low::before { background: var(--db-muted, #9aa1a9); }
+#touchCtl .tc-rush.use::before { opacity: 0.6; }
+#touchCtl .tc-rush > * { position: relative; text-shadow: 0 1px 3px #000, 0 0 2px #000; opacity: 1; }
+#touchCtl .tc-rush:is(.full, .use) { border-color: var(--ru); }
+#touchCtl .tc-rush.open { border-color: #fff3d2; box-shadow: 0 0 0 3px var(--ru); }
+#touchCtl .tc-rush.off { filter: saturate(0.3) brightness(0.75); }

@@ -151,6 +151,25 @@
   "_items": "아이템전(?mode=item) 물리 값: boostTop 부스터 최고 속도 배수, boostAccel 부스터 가속(m/s²), shockTop 전기 충격 최고 속도 배수. 나머지 값은 src/items.js CFG",
   "items": { "boostTop": 1.22, "boostAccel": 16, "shockTop": 0.75 },
   "boost": { "speedFactor": 1.2, "accel": 30 },
+  "_rush": "러시 게이지 (2026-12-25, src/rush.js). rate = 계속 차는 양 %/초(drive는 refSpeed m/s에서 이만큼), hit = 한 번에 차는 양 %, 모두 기세(heat.steps, every초마다 한 단계) 곱함. heat: offSec초 잔디 = 한 단계 내려감, lossCool = 연달아 깎이지 않는 시간. 쓸 때: accel m/s², topGain 최고 속도, topCap = 슬립스트림·견인·DRS·아이템까지 합친 상한, fullSec = 가득이면 몇 초, min = 켜는 데 필요한 %, ramp = 세기가 차오르는 시간. exit = 완벽한 탈출(코너 탈출 뒤 window초 안에 켜면 time초 동안 power배 세고 drain배로 닳음). bot = 실력마다 언제 쓰는지(need/needChase 켤 게이지 %, room/stop 앞 직선 초, fightAhead/Behind 다툼 거리 m, gap = 같은 줄 앞차와 이만큼은 떨어져야 켬 m, react 탈출 뒤 반응 초)",
+  "rush": {
+    "refSpeed": 65,
+    "rate": { "drive": 1.75, "slip": 1.6, "side": 1.6 },
+    "hit": { "apex": 1.5, "apexPerfect": 2.5, "corner": 4.5, "pass": 8, "brake": 2, "exit": 3, "full": 3, "near": 3 },
+    "heat": { "steps": [1, 1.25, 1.5, 1.75, 2], "every": 6, "offSec": 0.35, "lossCool": 1.5 },
+    "minSpeed": 5,
+    "accel": 5.5, "topGain": 0.1, "topCap": 1.3,
+    "fullSec": 4, "min": 12, "ramp": 0.15,
+    "exit": { "window": 0.6, "time": 1, "power": 1.4, "drain": 0.5 },
+    "side": { "len": 4.5, "min": 1.5, "max": 5 },
+    "pass": { "gap": 3, "cool": 12 },
+    "bot": {
+      "easy": { "need": 100, "needChase": 100, "hold": 2, "stop": 0.3, "chase": 0, "react": 1.5 },
+      "normal": { "need": 100, "needChase": 70, "hold": 2.5, "stop": 0.3, "chase": 30, "react": 0.6 },
+      "hard": { "need": 100, "needChase": 60, "hold": 2.5, "stop": 0.25, "chase": 35, "react": 0.25 },
+      "master": { "need": 100, "needChase": 55, "hold": 2.2, "stop": 0.2, "chase": 40, "react": 0.1 }
+    }
+  },
   "gravity": 32,
   "stepHeight": 0.9,
   "wallMinSpeed": 8,

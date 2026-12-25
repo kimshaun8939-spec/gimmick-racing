@@ -1,4 +1,13 @@
 export default {
+  "rush": "Rush",
+  "rush_use": "Rush (hold)",
+  "rush_key_desc": "In races against others, on road and water",
+  "rush_help": "Driving fills the gauge; hold to go faster. Let go to save the rest. It fills faster the longer you drive cleanly, and hits harder if you start it right as you leave a corner. Only in races against others.",
+  "rush_tip": "⚡ Rush: driving fills the gauge. Hold {v0} to go faster. It hits harder if you start it right after a corner, while the border glows.",
+  "rush_hint": "Hold {v0} to go faster",
+  "rush_hint_touch": "Hold ⚡ Rush to go faster",
+  "rush_src_pass": "Overtake",
+  "rush_src_corner": "Clean corner",
   "season_total_distance": "{n} races · ~{km}",
   "season_total_distance_one": "{n} race · ~{km}",
   "season_estimated_time": "~{minutes} min · Varies by car and skill",

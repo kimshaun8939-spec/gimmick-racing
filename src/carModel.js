@@ -1265,7 +1265,7 @@ export function createCarModel(lookOrColor = '#e8463a', options = {}) {
       // 비행 모드 (땅에선 날개가 살짝 들리고, 날면 펴짐)
       poseFly(flyP, gearP);
       // 주행 모드 (스파이크가 정한 body.position.y에 더함)
-      poseAccel(accelP, time, thr, spd, dt);
+      poseAccel(accelP, time, thr + 0.6 * (car.rush?.active ? car.rush.k ?? 1 : 0), spd, dt); // 러시를 쓰면 불꽃이 세짐
       // 선외기: 물 위에선 물속으로 내리고(살짝 트림), 땅이나 공중에선 들어 올림
       costumeFx?.update(time, boatP);
       poseBoat(boatP, boatOn, THREE.MathUtils.lerp(1.25, 0.08, waterK));

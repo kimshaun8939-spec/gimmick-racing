@@ -10,7 +10,7 @@ import { ACTIONS, keybinds, actionVisible } from './keybinds.js';
 const STORE = 'gimmick.pad';
 // 표준 배치 버튼 번호: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 View, 9 Menu, 10 LS, 11 RS, 12 ↑, 13 ↓, 14 ←, 15 →, 16 Home
 export const PAD_DEF = {
-  throttle: 7, brake: 6, left: 14, right: 15, booster: 2, climb: 0, dive: 1, // drift(A)는 2026-11-15에 없앰 (A = 비행 상승)
+  throttle: 7, brake: 6, left: 14, right: 15, booster: 2, rush: 0, climb: 0, dive: 1, // drift(A)는 2026-11-15에 없앰 (A = 비행 상승)
   gearbox: 10, shiftUp: 5, shiftDown: 4, respawn: 3, restart: 8, menu: 9, racingLine: 12, sound: null, map: null, camView: 11, // camView = 시점 바꾸기 (RS 누르기, 2026-11-12)
 };
 const LOCKED = new Set(['menu']); // Menu(Start) 버튼 = 항상 메뉴
@@ -36,6 +36,9 @@ function load() {
       if (!(id in PAD_DEF) || LOCKED.has(id)) continue;
       b[id] = Number.isInteger(v) && v >= 0 && v < 17 && v !== MENU_BTN ? v : null;
     }
+    // 러시 버튼이 생기기 전에 저장한 배치: A를 땅에서 이미 쓰면 빈 버튼으로
+    if (saved.binds && !('rush' in saved.binds))
+      b.rush = [0, 13, 1].find((v) => !Object.keys(b).some((id) => id !== 'rush' && b[id] === v && overlap(BY_ID[id], BY_ID.rush))) ?? null;
   } catch {}
   return b;
 }

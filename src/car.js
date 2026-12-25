@@ -35,7 +35,7 @@ const _v = new THREE.Vector3();
 
 // 복귀(R)하면 안 되는 곳 표 (트랙마다 한 번만 만듦): 1 = 루프·자석 도로·튜브·점프·점프대·파도 근처
 const _respawnMasks = new WeakMap();
-function respawnMask(tr) {
+export function respawnMask(tr) {
   let bad = _respawnMasks.get(tr);
   if (bad) return bad;
   const S = tr.samples, M = S.length - 1, ds = tr.length / M;
@@ -336,7 +336,7 @@ export class Car {
     if (twK > 0) m *= 1 + (TW.topGain ?? 0) * twK;
     if (this.slingT > 0) m *= 1 + (DR.slingTop ?? 0.06);
     if (this.drs > 0) m *= 1 + (cfg.drs?.topGain ?? 0.04) * Math.min(1, this.drs);
-    return m;
+    return this.rush ? this.rush.top(m, this.itemBoostT > 0 ? cfg.items?.boostTop ?? 1.22 : 1) : m; // 러시 게이지 (rush.js)
   }
   /** 지금 공기 저항 배수 (슬립스트림·기차·견인·DRS; 물리 step의 draftK와 같은 식). 봇 제동 계산용 (mastoff 2026-11-24) */
   dragMul() {
@@ -716,6 +716,7 @@ export class Car {
       c = { ...c, throttle: 0 };
       this.rpm = 0;
     }
+    if (this.rush) this.rush.input(c);
     this.updatePedals(dt, c);
     this.updateGearbox(dt, c);
     if (this.launchTime > 0) this.launchTime -= dt;
@@ -961,6 +962,7 @@ export class Car {
     if (this.slingT > 0 && f > 5 && f < maxSpeed && this.thr > 0.3) f = Math.min(maxSpeed, f + (DR.slingAccel ?? 6) * dt); // 슬링샷 (&slip=sling일 때만): 앞차 옆으로 튀어 나감
     // 슬립스트림 끌림 (2026-11-13 슬링샷 대신): 뒤에 붙어 있는 동안 바로 가속 +pullAccel × draft (기차면 더, 최고 속도 안에서)
     if (drK > 0 && DR.pullAccel && f > 5 && f < maxSpeed && this.thr > 0.3) f = Math.min(maxSpeed, f + DR.pullAccel * drK * trK * dt);
+    if (this.rush) f = this.rush.shove(f, maxSpeed, dt); // 러시 게이지
     if (FLK && f > 5 && f < maxSpeed && this.thr > 0.3) f = Math.min(maxSpeed, f + (FLK.kickAccel ?? 5) * dt); // fly2 부드러운 착지 가속
     if (f > maxSpeed) f = THREE.MathUtils.lerp(f, maxSpeed, 1 - Math.exp(-(flyGround ? 5 : FLK ? FLK.keepRate ?? 0.8 : 2.5) * dt));
     if (offK > 0) f -= f * cfg.offroad.drag * offK * (this.runoff ? 0.3 : 1) * dt;
@@ -1559,6 +1561,7 @@ export class Car {
     const IT = cfg.items || {};
     if (this.itemBoostT > 0) (maxF *= IT.boostTop ?? 1.22), (thrust += IT.boostAccel ?? 16); // 아이템 부스터 (물 위)
     if (this.itemSlowT > 0) maxF *= IT.shockTop ?? 0.75;
+    if (this.rush) (maxF *= this.rush.top(1, this.itemBoostT > 0 ? IT.boostTop ?? 1.22 : 1)), (thrust += this.rush.push); // 러시 게이지 (물 위)
     // 물살 가속 (부표 게이트·급류): 잠깐 최고 속도·추진력이 올라감
     const SG = b.surge;
     if (this.surgeT > 0 && SG) {

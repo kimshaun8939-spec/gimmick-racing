@@ -17,6 +17,7 @@ export const ACTIONS = [
   { group: t("driving_2"), id: 'left', label: t("to_the_left"), desc: t("turn_left_during_flight_and_turn"), def: ['KeyA', 'ArrowLeft'] },
   { group: t("driving_2"), id: 'right', label: t("to_the_right"), desc: t("tilt_to_the_right_during_flight"), def: ['KeyD', 'ArrowRight'] },
   { group: t("driving_2"), id: 'booster', label: t("use_of_items"), desc: t("write_items_in_power_up_races"), def: ['KeyE', null] },
+  { group: t("driving_2"), id: 'rush', label: t("rush_use"), desc: t("rush_key_desc"), def: ['Space', null], ctx: 'ground' },
   { group: t("flight_2"), id: 'climb', label: t("takeoff_rise"), desc: t("take_off_at_about_94_km"), def: ['Space', null], ctx: 'fly' },
   { group: t("flight_2"), id: 'dive', label: t("descent_2"), desc: t("the_rider_down"), def: ['ShiftLeft', null], ctx: 'fly' },
   { group: t("shifting"), id: 'gearbox', label: t("auto_manual_shifting"), desc: '', def: ['KeyT', null] },
@@ -97,6 +98,9 @@ function load() {
       const a = BY_ID[id];
       b[id] = Array.from({ length: 2 }, (_, i) => i).map((s) => ((a.lock || []).includes(s) ? a.def[s] : typeof keys[s] === 'string' && keys[s] ? keys[s] : null));
     }
+    // 러시 키가 생기기 전(2026-12-25)에 저장한 '내 설정': 기본 키를 이미 다른 데 쓰면 빈 키로
+    if (!(saved.binds || saved).rush)
+      b.rush = [['Space', 'KeyF', 'KeyC', 'KeyB', 'KeyQ'].find((k) => !bindingConflicts({ ...b, rush: [k, null] }).some((c) => c.id === 'rush' || c.other === 'rush')) || null, null];
   } catch {}
   return b;
 }

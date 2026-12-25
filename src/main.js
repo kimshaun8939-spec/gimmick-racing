@@ -48,6 +48,7 @@ import { createCornerReport } from './cornerReport.js';
 import { online } from './online.js';
 import { liveGaps } from './standingsGap.js'; // 순위표 간격 순서 고침 (2026-11-14)
 import { createItems } from './items.js'; // 아이템전 (?mode=item)
+import { rushAllowed, RUSH_FORCED } from './rush.js'; // 러시 게이지
 import { createMetaTracker } from './meta.js';
 import './profile.js'; // 완주 이벤트(gimmick:raceDone)를 듣고 경험치 표시
 import { ready as wheelReady, go as wheelGo } from './wheelTransition.js'; // 화면 전환 바퀴 (wheelfx)
@@ -137,7 +138,7 @@ const MAP_TIPS = {
   glacier: [translateText("there_are_many_long_straight_lines"), translateText("4_long_straight_end_corners_start"), translateText("even_if_the_road_is_wide")],
 };
 const tipList = MAP_TIPS[mapName] || LOAD_TIPS;
-loadScreenTips(MAP_TIPS[mapName], [...LOAD_TIPS, translateText("in_bot_races_auto_towing_helps")]);
+loadScreenTips(MAP_TIPS[mapName], [...LOAD_TIPS, translateText("in_bot_races_auto_towing_helps"), translateText("rush_tip", { v0: keybinds.label('rush') })]);
 loadScreenKeys(translateText("throttle_brake_steer", { v0: keybinds.label('throttle'), v1: keybinds.label('brake'), v2: keybinds.label('left'), v3: keybinds.label('right') }));
 ld('ldTip', '💡 ' + (params.get('rookie') === '1' && mapName === 'starter'
   ? '한 바퀴에 변신을 다 해 봐요: 직선에서 가속 모드, 물길에서 배, 활주로에서 비행기!'
@@ -401,13 +402,15 @@ const raceWeekend = weekendMod?.createRaceWeekend({
   isMuted: () => engMuted, setQualifyingClock: time => props.setRaceClock?.(time ?? race.time),
 });
 const weekendKey = weekendMod?.weekendRecordKey(mapName, weekendRules);
+const botCount = FREE ? 0 : ONLINE ? parseInt(params.get('bots'), 10) || 0 : CHAMP ? CHAMP.state.bots : MODE === 'race' ? settings.values.bots ?? 5 : 0;
 const raceSys = await createRaceSystem({
   track, car, scenery, opponents, laps: totalLaps, weekend: raceWeekend, carId, carName, color: lookColor(carCfg.look),
   gridPlayerFront: model.normalBounds.front,
-  botCount: FREE ? 0 : ONLINE ? parseInt(params.get('bots'), 10) || 0 : CHAMP ? CHAMP.state.bots : MODE === 'race' ? settings.values.bots ?? 5 : 0,
+  botCount,
   botLevel: (ONLINE && params.get('botLevel')) || (CHAMP && CHAMP.state.level) || settings.values.botLevel || 'normal',
   seed: ONLINE ? params.get('room') : CHAMP ? 'champ' + CHAMP.state.seed : null,
   loadCarConfig: (id) => (rosterMod ? rosterMod.loadCarConfig(id) : Promise.resolve(carCfg)),
+  rush: rushAllowed({ rivals: ONLINE || botCount > 0, practice: FREE || params.has('tutorial') || params.has('academy') }),
   offlineRace: MODE === 'race' && !ITEM && !ONLINE && !FREE && !params.get('tutorial') && !params.get('academy'), // learnA7: 봇 추월 계획·깜빡이는 길 안전 폭
 });
 // 코너 3박자·스침 (cornerBeat.js, 물리는 안 바꿈). &beat=0 = 끔
@@ -1218,7 +1221,7 @@ function updateCamera(dt) {
 
   // 속도감: 빠를수록, 부스터일 때 시야각 넓어짐
   const boosting = car.boostTime > 0 || car.form === 'spike' || car.itemBoostT > 0;
-  cam.boostK = THREE.MathUtils.lerp(cam.boostK, boosting ? 1 : 0, 1 - Math.exp(-(boosting ? 5 : 2) * dt));
+  cam.boostK = THREE.MathUtils.lerp(cam.boostK, boosting ? 1 : 0.4 * (car.rush?.k || 0), 1 - Math.exp(-(boosting ? 5 : 2) * dt));
   const targetFov = CAM.fovBase + camViews.fovAdd + (CAM.fovSpeed * cam.sk + CAM.fovBooster * cam.boostK) * camViews.fovSpeedK; // 시점마다 시야 조금씩 (1인칭은 빠를 때 덜 넓어짐)
   camera.fov = THREE.MathUtils.lerp(camera.fov, fovForAspect(targetFov), 1 - Math.exp(-CAM.fovRate * dt));
   camera.updateProjectionMatrix();
@@ -1250,6 +1253,7 @@ function checkModeChange() {
   lastFxForm = car.form;
 }
 function handleEvents() {
+  raceSys.rush?.note(raceSys.me, car.events);
   for (const e of car.events) {
     metaRun.event(e, car);
     feelFx.event(e);
@@ -1626,7 +1630,7 @@ function recordMode() {
 function canSaveRecords() {
   // 테스트 자동 운전·튜토리얼(차를 순간이동시킴) 중에는 기록·고스트·구간 기록을 저장하지 않음
   // 아이템전·봇·온라인 상대가 있는 레이스도 비교 조건이 달라 저장 안 함
-  return !raceWeekend && !ITEM && !withRivals() && realPlay();
+  return !raceWeekend && !ITEM && !withRivals() && !RUSH_FORCED && realPlay();
 }
 function showFinish() {
   raceWeekend?.finish();

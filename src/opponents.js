@@ -67,6 +67,8 @@ function applyShadowTier(root, tier) {
   });
 }
 
+const REMOTE_RUSH = { active: true };
+
 /** 모델(carModel.sync)이 읽는 값만 가진 가짜 차 (온라인 상대·고스트용) */
 export function fakeCar() {
   return {
@@ -369,6 +371,7 @@ export function createOpponents(scene, gridDisplayView) {
     if (s.up) v.up.lerp(_x.fromArray(s.up), mix).normalize();
     v.forwardSpeed = v.speed = sp;
     v.thr = sp > 1 ? 1 : 0;
+    v.rush = s.rush ? REMOTE_RUSH : null; // 상대가 러시를 쓰는 중 (예전 버전은 안 보냄)
     v.vel.copy(v.fwd).multiplyScalar(sp);
   }
 
@@ -416,6 +419,7 @@ export function createOpponents(scene, gridDisplayView) {
     v.up.normalize();
     v.forwardSpeed = v.speed = speed;
     v.thr = speed > 1 ? 1 : 0;
+    v.rush = s.rush ? REMOTE_RUSH : null;
     v.flying = !!s.flying;
     v.grounded = s.grounded ?? !v.flying;
     return v;

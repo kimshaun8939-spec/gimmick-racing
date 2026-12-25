@@ -1,4 +1,13 @@
 export default {
+  "rush": "러시",
+  "rush_use": "러시 쓰기 (누르는 동안)",
+  "rush_key_desc": "상대가 있는 레이스에서, 땅과 물 위",
+  "rush_help": "달리면 차고, 누르는 동안 빨라져요. 떼면 남은 만큼 아껴 둬요. 실수 없이 달릴수록 빨리 차고, 코너를 빠져나온 직후에 켜면 더 세요. 상대가 있는 레이스에서만 나와요",
+  "rush_tip": "⚡ 러시: 달릴수록 게이지가 차요. {v0}를 누르는 동안 빨라지고, 코너를 빠져나온 직후 테두리가 빛날 때 켜면 더 세요",
+  "rush_hint": "{v0}를 누르는 동안 빨라져요",
+  "rush_hint_touch": "⚡ 러시를 누르는 동안 빨라져요",
+  "rush_src_pass": "추월",
+  "rush_src_corner": "깔끔한 코너",
   "loading_key_item": "아이템",
   "loading_pad_ready": "🎮 패드 OK",
   "academy_license_alt": "{grade} 라이선스",

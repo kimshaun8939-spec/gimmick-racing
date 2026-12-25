@@ -250,7 +250,7 @@ function buildFire(body,emitters,id,colour){
    if((on>.03&&previous<=.03)||(on<.94&&previous>=.94))popAge=0;
    popAge+=Math.min(.1,Math.max(0,dt));previous=on;
    state.pop=Math.max(0,1-popAge/.18);state.time=time;
-   const goal=clamp(throttle),blend=dt>=1?1:1-Math.exp(-Math.max(0,dt)*15);
+   const goal=Math.max(0,Math.min(1.6,throttle)),blend=dt>=1?1:1-Math.exp(-Math.max(0,dt)*15);
    state.power+=(goal-state.power)*blend;state.speed=clamp(Math.abs(speed)/70);state.on=on;
    mesh.visible=on>.001;
    body.updateWorldMatrix(true,false);inv.copy(body.matrixWorld).invert();

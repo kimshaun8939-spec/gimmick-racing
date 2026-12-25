@@ -124,7 +124,7 @@ export async function startNetRace(game, params) {
     if (pl.opp)
       pl.opp.set({
         pos: s.p, fwd: s.f, up: s.u, speed: s.v, lap: s.l, progress: s.pr, finished: !!s.fin, finishTime: s.ft ?? null, bestLap: s.bl ?? null,
-        mode: s.m, form: s.fo || null, flying: !!s.fl, grounded: s.g === undefined ? !s.fl : !!s.g,
+        mode: s.m, form: s.fo || null, rush: !!s.ru, flying: !!s.fl, grounded: s.g === undefined ? !s.fl : !!s.g,
         velocity: s.dv, raceTime: race.clock - age, sampleTime: s.ts,
         displayTime: hasTime ? s.ts - (isHost ? 0 : net.link.clock.offset) : undefined,
       });
@@ -178,6 +178,7 @@ export async function startNetRace(game, params) {
       m: c.mode,
       fo: c.form || undefined,
       fl: c.flying ? 1 : undefined,
+      ru: c.rush?.active ? 1 : undefined, // 러시 불꽃 (보기만)
       fin: finished ? 1 : undefined,
       ft: finished ? r2(totalTime()) : undefined,
       bl: Number.isFinite(race.best) ? r2(race.best) : undefined,

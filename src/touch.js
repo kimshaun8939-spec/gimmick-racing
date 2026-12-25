@@ -32,7 +32,7 @@ window.addEventListener('pointerdown', (e) => {
   syncTouchMode();
 }, { capture: true, passive: true });
 
-const state = { steer: 0, throttle: 0, brake: 0, climb: false, dive: false };
+const state = { steer: 0, throttle: 0, brake: 0, climb: false, dive: false, rush: false };
 const actionListeners = new Set();
 let releaseAll = () => {};
 let root = null, mounted = false, lastTouchUse = 0, tiltVal = 0, tiltOn = false, tiltReady = false;
@@ -96,6 +96,7 @@ export function touchButtons() {
     <button type="button" class="tc-btn tc-gas" data-touch-key="throttle" data-hold="throttle" aria-label="${t("acceleration")}"><b>${designIcon('arrowUp', '▲', 20)}</b><small>${t("acceleration")}</small></button>
     <button type="button" class="tc-btn tc-brake" data-touch-key="brake" data-hold="brake" aria-label="${t("brake")}"><b>${designIcon('brake', '▼', 20)}</b><small class="lb">${t("brake")}</small></button>
     <button type="button" class="tc-btn tc-climb" data-touch-key="climb" data-hold="climb" aria-label="${t("rising")}"><b>${designIcon('arrowUp', '⬆', 20)}</b><small>${t("rising")}</small></button>
+    <button type="button" class="tc-btn tc-rush" data-hold="rush" aria-label="${t("rush")}"><b>${designIcon('bolt', '⚡', 20)}</b><small>${t("rush")}</small></button>
     <button type="button" class="tc-btn tc-dive" data-touch-key="dive" data-hold="dive" aria-label="${t("descent_2")}"><b>${designIcon('arrowDown', '⬇', 20)}</b><small>${t("descent_2")}</small></button>
     <div class="tc-small"><button type="button" class="tc-btn tc-mini" data-touch-key="respawn" data-tap="respawn" aria-label="${t("return_to_the_road")}">${designIcon('restart', '↺', 16)}<small>${t("comeback")}</small></button><button type="button" class="tc-btn tc-mini tc-cam" data-touch-key="camView" data-tap="camView" aria-label="${t("change_the_point_of_view")}">${designIcon('eye', '👁', 16)}<small>${t("point_of_view")}</small></button></div>
     <button type="button" class="tc-btn tc-mini tc-menu" data-touch-key="menu" data-tap="menu" aria-label="${t("menu_2")}">${designIcon('menu', '☰', 16)}<small>${t("menu_2")}</small></button>`;
@@ -216,12 +217,16 @@ function gridTouchButtons({ buttons, bounds }, layout) {
 
 export function drawTouchButtons(surface, geometry, positions) {
   surface.classList.add('tc-placed');
-  for (const { el, id } of geometry.buttons) {
+  // 러시 버튼은 상승 버튼과 같은 자리 (땅에서는 러시, 비행 중에는 상승)
+  const rush = surface.querySelector('.tc-rush');
+  for (const { el: button, id } of geometry.buttons) {
     const { x, y, fit, opacity } = positions[id];
-    el.style.setProperty('--tc-x', `${x}px`);
-    el.style.setProperty('--tc-y', `${y}px`);
-    el.style.setProperty('--tc-scale', fit);
-    el.style.setProperty('--tc-opacity', opacity);
+    for (const el of id === 'climb' && rush ? [button, rush] : [button]) {
+      el.style.setProperty('--tc-x', `${x}px`);
+      el.style.setProperty('--tc-y', `${y}px`);
+      el.style.setProperty('--tc-scale', fit);
+      el.style.setProperty('--tc-opacity', opacity);
+    }
   }
 }
 
@@ -235,13 +240,14 @@ function build() {
     <div id="rotateHint"><div class="box"><div class="ph">📱</div><b>${t("please_turn_it_horizontally")}</b><small>${t("the_horizontal_screen_looks_much_better")}</small><button class="gm-btn small" data-rot>${t("i_ll_do_it_vertically")}</button></div></div>`;
   document.body.appendChild(root);
 
-  const held = { left: new Set(), right: new Set(), throttle: new Set(), brake: new Set(), climb: new Set(), dive: new Set() };
+  const held = { left: new Set(), right: new Set(), throttle: new Set(), brake: new Set(), climb: new Set(), dive: new Set(), rush: new Set() };
   const steering = new Map();
   const holdButtons = [...root.querySelectorAll('[data-hold]')];
   const sync = () => {
     state.throttle = held.throttle.size ? 1 : 0;
     state.brake = held.brake.size ? 1 : 0;
     state.dive = held.dive.size > 0;
+    state.rush = held.rush.size > 0;
     state.climb = held.climb.size > 0; // 상승 버튼은 비행 중에만 보임
     holdButtons.forEach((b) => b.classList.toggle('on', held[b.dataset.hold].size > 0));
   };
@@ -503,7 +509,7 @@ export const touch = {
   },
   /** 지금 터치 입력 (메뉴가 떠 있거나 꺼져 있으면 0) */
   read() {
-    const out = { steer: 0, steerButton: 0, throttle: 0, brake: 0, climb: false, dive: false };
+    const out = { steer: 0, steerButton: 0, throttle: 0, brake: 0, climb: false, dive: false, rush: false };
     update();
     if (!root || !root.classList.contains('show')) return out;
     out.steer = tiltOn ? tiltVal : state.steer;
@@ -514,6 +520,7 @@ export const touch = {
     out.brake = state.brake;
     out.climb = state.climb;
     out.dive = state.dive;
+    out.rush = state.rush;
     return out;
   },
   /** 마지막에 쓴 게 터치인가 */

@@ -659,6 +659,7 @@ export function createControlsPage(opts = {}) {
       el.innerHTML = `<section class="gm-touchctl"><h3>${t('touch_controls')}</h3>
         ${touchRow(touchSteeringCue(), 'steering', touchSteeringHint())}
         ${touchRow('▲ ▼', 'acceleration_break_2', t('touch_pedal_help'))}
+        ${touchRow('⚡', 'rush_use', t('rush_help'))}
         ${touchRow('⬆ ⬇', 'ascending_falling', t('buttons_only_appear_on_airplanes'))}
         ${touchRow('👁 ↺ ☰', 'vision_return_menu', t('touch_quick_help'))}
         ${opts.onEditKeys ? `<button type="button" class="gm-btn small" data-nav data-editkeys>${t('touch_edit_title')}</button>` : ''}
@@ -672,6 +673,7 @@ export function createControlsPage(opts = {}) {
       ${row(K('brake'), t("break_reverse"), t("press_while_standing_to_go_back"))}
       ${row(slotKeys('left', 'right'), t("change_direction"), t("the_faster_the_handle_the_less"))}
       ${row(designIcon('settings', '🧪', 16), t("new_driving_sense_test"), t("setting_driving_helping_the_front_wheel"))}
+      ${row(K('rush'), t("rush_use"), t("rush_help"))}
       ${actionVisible('booster') ? row(K('booster'), t("use_of_items"), t("write_items_in_power_up_races")) : ''}
     </section>
     <section><h3>${t("race")}</h3>
@@ -697,6 +699,7 @@ export function createControlsPage(opts = {}) {
     <section class="gm-padctl${pad.connected() ? ' on' : ''}"><h3>${t("gamepad_2", { v22: pad.connected() ? `<span class="ok">${t("connected")}</span>` : `<small>${t("connect_and_use_immediately_after_pressing")}</small>` })}</h3>
       ${row(`<kbd class="pad">${t("l_stick")}</kbd>`, t("steering"), t("it_bends_as_much_as_it"))}
       ${row(pad.html('throttle') + pad.html('brake'), t("acceleration_break_2"), t("as_much_as_you_step_on"))}
+      ${row(pad.html('rush'), t("rush_use"), t("rush_key_desc"))}
       ${row(pad.html('climb'), t("take_off_and_ascend_flying"), t("descent", { v0: pad.html('dive') }))}
       ${actionVisible('booster') ? row(pad.html('booster') + pad.html('respawn'), t("use_of_items_and_return")) : row(pad.html('respawn'), t("return_to_the_road"))}
       ${row(pad.html('shiftDown') + pad.html('shiftUp'), t("gear_down_lifting_manual"), t("auto_manual_racing_line_viewpoint", { v0: pad.html('gearbox'), v1: pad.html('racingLine'), v2: pad.html('camView') }))}

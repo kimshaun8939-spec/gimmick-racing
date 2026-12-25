@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { lineCarModel, STEER_OLD, steerLatCap, steerLatCapMax, steerLoadFor, latBase } from './car.js';
 import { hitboxFor, obbOverlap } from './carHitbox.js';
+import { botRush } from './rush.js';
 import { createShortcutDriver } from './botShortcut.js'; // 그랑프리 판자 지름길 (2026-11-14)
 import { learnedLineFor } from './learnedLine.js';
 import { brakeZoneFollow } from './botBrakeFollow.js'; // brakefollow (2026-11-26): 브레이크 구간 앞차 판단 하나로 (&bfollow=0 = 예전)
@@ -326,11 +327,13 @@ function aeroPlan(line, cfg, base, car, cache, master = false, circuit = false) 
   };
   const slip = q(car.draft), tow = q(car.tow), drs = q(car.drs);
   const train = 1 + Math.min(2, car.draftTrain || 0) * (D.trainGain || 0);
-  if (!slip && !tow && !drs && !(car.slingT > 0)) return base;
-  const top = (1 + Math.min(D.topMax ?? 1, slip * (D.topGain ?? .04) * train)) * (1 + tow * (T.topGain || 0)) * (1 + drs * (R.topGain ?? .04)) * (car.slingT > 0 ? 1 + (D.slingTop ?? .06) : 1);
+  const rush = car.rush?.active ? car.rush.R : null; // 러시 게이지를 쓰는 중 (rush.js)
+  if (!slip && !tow && !drs && !(car.slingT > 0) && !rush) return base;
+  let top = (1 + Math.min(D.topMax ?? 1, slip * (D.topGain ?? .04) * train)) * (1 + tow * (T.topGain || 0)) * (1 + drs * (R.topGain ?? .04)) * (car.slingT > 0 ? 1 + (D.slingTop ?? .06) : 1);
   const drag = (1 - Math.min(.75, slip * (D.dragCut ?? .3) * train)) * (1 - tow * (T.dragCut || 0)) * (1 - drs * (R.dragCut ?? .25));
-  const power = 1 + tow * (T.powerGain || 0), pull = slip * (D.pullAccel || 0) * train;
-  const key = [slip, tow, drs, train, car.slingT > 0].join('/');
+  const power = 1 + tow * (T.powerGain || 0), pull = slip * (D.pullAccel || 0) * train + (rush ? rush.accel : 0);
+  if (rush) top = Math.max(top, Math.min(top * (1 + rush.topGain), rush.topCap));
+  const key = [slip, tow, drs, train, car.slingT > 0].join('/') + (rush ? '/r' : '');
   if (cache.has(key)) return cache.get(key);
   const cm = master ? masterDriveModel(cfg) : lineCarModel(cfg);
   const A = cfg.modes.accel, auto = A && !cfg.modes.manualSelect ? A.autoSpeed / 3.6 : Infinity;
@@ -860,6 +863,30 @@ export function createBotDriver(car, track, prof, level, seed = 1, opts = {}) {
 
   // 사람에게도 있는 수동 변속/완벽한 변속을 실제 입력으로 얻는다.
   // 점프·특수 노면·활주로 진입 전에는 자동으로 돌려 변속 중 이륙을 피한다.
+  /** 러시 게이지: 앞차·남은 직선만 모아서 rush.js botRush()에 물어봄 */
+  function wantRush(ctx, c, i0, speed, follow) {
+    let ahead = Infinity, block = 5, straight = 0;
+    const lat = car.trackInfo?.lateral || 0, go = L.offset[i0] + st.laneTarget; // 지금 줄과 가려는 줄
+    for (const o of ctx.others) {
+      if (o.fin || o.progM <= 0) continue;
+      if (!o.rush) ahead = Math.min(ahead, o.progM); // 앞차도 쓰는 중이면 지금 써도 못 따라잡음
+      if (Math.min(Math.abs(o.lat - lat), Math.abs(o.lat - go)) < 4) block = Math.min(block, (o.progM - 6) / Math.max(1, speed - o.speed + 6)); // 그쪽 앞차에 닿을 때까지 (러시로 6 m/s쯤 더 빨라진다고 봄)
+    }
+    // 앞 직선(초): 켤 때는 지금보다 3 m/s 넘게 빨라질 수 있는 곳까지 (쉬움·보통은 실력 k만큼 느린 계획), 켠 뒤에는 계획 속도가 더 안 오르는 굽이까지
+    const k = Math.min(1, pace);
+    for (let q = 3, v = Math.max(20, speed + 2); q < N && straight < 5; q += 3) {
+      const i = W(i0 + q), p = prof.speed[i];
+      if (prof.brake[i] || ((k < 1 || p < vTop * 0.9) && p * k < speed + 3 && !(car.rush.active && (p >= vTop * 0.9 || p > prof.speed[W(i - 3)] + 0.01)))) break;
+      straight = (q * ds) / v;
+    }
+    // 켤 때는 액셀을 다 밟고 핸들이 거의 곧을 때만. 켠 뒤에는 브레이크를 밟거나 액셀을 떼야 멈춤 (자꾸 켰다 껐다 하지 않게)
+    const drive = !ctx.finished && ctx.since >= st.react && !st.mistake && c.brake < 0.05;
+    const clear = drive && (car.rush.active ? c.throttle > 0.4 : c.throttle > 0.8 && Math.abs(c.steer) < 0.3 && !(follow < speed + 4));
+    // 코너 안(제동 시작 ~ 탈출점)이면 탈출점을 지나자마자 켜려고 기다림 (완벽한 탈출)
+    let exit = car.rush.sinceExit;
+    for (const t0 of car.cornerStart.values()) if (car.simT - t0 < 6) exit = 0;
+    return botRush(car.rush, { room: Math.min(straight, block), straight, ahead, exit, clear });
+  }
   function masterShift(c, dt) {
     if (!level.master || RUBBER_BAND) return c;
     st.shiftLock = Math.max(0, (st.shiftLock || 0) - dt);
@@ -1761,7 +1788,7 @@ export function createBotDriver(car, track, prof, level, seed = 1, opts = {}) {
     // 슬립스트림(기차)·견인·슬링샷·DRS로 차 최고 속도가 올라가면 목표 속도도 같이 (사람과 똑같이 효과를 받게, 2026-11-12 drs)
     //   직선(계획 속도가 최고 속도의 75~95%)일수록 다 받고 코너는 그대로. 예전엔 계획 속도 × k가 직선 상한이라 봇은 슬립스트림을 받아도 직선에서 더 빨라지지 않았음
     const tailwind = windZones.some(w => w.type === 'tail' && w.dir > 0 && ti.t >= w.t0 && ti.t <= w.t1);
-    const aeroTop = (!BOT_AERO ? 1 : car.mode === 'boat' ? car.waterAeroTop || 1 : car.aeroTopMul ? car.aeroTopMul(true) : 1) * (tailwind ? 1.08 : 1);
+    const aeroTop = (!BOT_AERO ? 1 : car.mode === 'boat' ? (car.rush ? car.rush.top(car.waterAeroTop || 1) : car.waterAeroTop || 1) : car.aeroTopMul ? car.aeroTopMul(true) : 1) * (tailwind ? 1.08 : 1);
     const aeroRef = car.mode === 'boat' && cm.boat ? cm.boat.vMax : vTop;
     // 일반 3단계는 앞차가 제한을 걸면 기존 추종/추월 판단을 유지한다.
     // 앞이 열린 경우에만 새 공력 계획을 써서 받은 견인의 나머지를 활용한다.
@@ -1853,6 +1880,7 @@ export function createBotDriver(car, track, prof, level, seed = 1, opts = {}) {
       st.draftT = (car.draft || 0) > 0.05 ? 0 : (st.draftT ?? 99) + dt;
       if (BP_TOP_FREE && (level.topK || 1) >= 0.99 && !st.calm && car.grounded && (st.draftT < 1.5 || (st.overtake && st.overtake.phase === 'pass'))) topCap = Infinity;
     }
+    if (car.rush?.active) topCap = Infinity; // 러시 게이지를 쓰는 동안은 차가 낼 수 있는 만큼 (사람처럼)
     tgt = Math.min(tgt, topCap);
     if (tgt < tgtPreTop - 0.01) tgtWhy = 'top';
     // 앞이 막혀 거의 멈춰 있으면 추월 경로를 다시 준비
@@ -1940,6 +1968,7 @@ export function createBotDriver(car, track, prof, level, seed = 1, opts = {}) {
         st.boostCool = 3.5 + rand() * 3;
       }
     }
+    if (car.rush) c.rush = wantRush(ctx, c, i0, speed, follow);
     return masterShift(c,dt);
   }
 

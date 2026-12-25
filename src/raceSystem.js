@@ -9,7 +9,7 @@ import { getLanguage, t } from './i18n.js';
 //   진행(progress) = 지난 바퀴 수 + 이번 바퀴 위치(0~1). 출발선 뒤 그리드에서는 조금 음수
 //   간격: 한 바퀴를 M개 지점으로 나눠 각 차가 지점을 지난 시각을 적어 두고, 같은 지점을 지난 시각 차이 = 간격 (F1 방식)
 import * as THREE from 'three';
-import { Car } from './car.js';
+import { Car, respawnMask } from './car.js';
 import { hitboxFor, obbOverlap, advanceHitbox, constrainHitbox } from './carHitbox.js';
 import { createBotDriver, BOT_LEVELS, BOT_NAMES, pickBotCars, profileFor, rng, flightPlan, CLOSE, PACK, RUBBER_BAND } from './bots.js';
 import { fmtTime, records } from './records.js';
@@ -17,6 +17,8 @@ import { fastTrack } from './fastTrack.js';
 import { settings } from './settings.js';
 import { createSlipFx } from './slipFx.js';
 import { createDrs } from './drs.js';
+import { createRush } from './rush.js';
+import { createRushFx } from './rushFx.js';
 
 const RESTITUTION = 0.25;
 const SIDE_SCRUB = 0.0003; // 옆으로 비빌 때 닿은 스텝마다 두 차가 잃는 앞 속도 비율 (100스텝 ≈ 0.8초 = 3%)
@@ -271,6 +273,7 @@ export async function createRaceSystem(o) {
     for (const b of bots) b.car.draft = b.car.assistDraft = b.car.tow = b.car.slingT = 0;
     car.draft = car.tow = car.slingT = 0;
     if (drs) drs.reset();
+    if (rush) rush.reset();
     fastest = null;
     notices.length = 0;
     for (const key in botCornerBest) delete botCornerBest[key];
@@ -967,7 +970,7 @@ export async function createRaceSystem(o) {
   }
   const stepOthers = [], otherSlots = [], stepRemotes = [];
   let stepBodies = [];
-  const addOther = (id, progM, lat, speed, human, fwd, hitbox, pos, fin) => { const i = stepOthers.length; const slot = otherSlots[i] || (otherSlots[i] = {}); slot.id=id; slot.progM=progM; slot.lat=lat; slot.speed=speed; slot.human=human; slot.fwd=fwd; slot.hitbox=hitbox; slot.pos=pos; slot.fin=fin; stepOthers.push(slot); };
+  const addOther = (id, progM, lat, speed, human, fwd, hitbox, pos, fin, rush) => { const i = stepOthers.length; const slot = otherSlots[i] || (otherSlots[i] = {}); slot.id=id; slot.progM=progM; slot.lat=lat; slot.speed=speed; slot.human=human; slot.fwd=fwd; slot.hitbox=hitbox; slot.pos=pos; slot.fin=fin; slot.rush=rush; stepOthers.push(slot); };
   let paceT = 0, racingNow = false;
   /** 물리 한 스텝 (main.js의 고정 스텝마다) */
   function step(dt, phase, time, playerProgress) {
@@ -1004,10 +1007,10 @@ export async function createRaceSystem(o) {
             if (dx * dx + dy * dy + dz * dz > 3600) continue;
             const fl = Math.hypot(bc.fwd.x, bc.fwd.z) || 1, fx = bc.fwd.x / fl, fz = bc.fwd.z / fl;
             if (Math.abs(dy) > 4 && !(b.offMain && e.offMain)) continue; // 한쪽은 하늘, 한쪽은 땅
-            addOther(e.id, dx * fx + dz * fz, (b.lateral || 0) + (fx * dz - fz * dx), Math.abs(e.view.speed || 0), human, e.view.fwd, hitboxFor(e.view), ep, !!e.finished);
+            addOther(e.id, dx * fx + dz * fz, (b.lateral || 0) + (fx * dz - fz * dx), Math.abs(e.view.speed || 0), human, e.view.fwd, hitboxFor(e.view), ep, !!e.finished, !!e.view.rush?.active);
             continue;
           }
-          addOther(e.id, near(b, e), e.lateral, e.speed, human, e.view.fwd, hitboxFor(e.view), e.view.pos, !!e.finished);
+          addOther(e.id, near(b, e), e.lateral, e.speed, human, e.view.fwd, hitboxFor(e.view), e.view.pos, !!e.finished, !!e.view.rush?.active);
         }
         const c = b.driver.controls({ since: time, dt, me: { progM: 0, lat: b.lateral }, others, finished: b.finished });
         b.__ssCtl = c; // F8 장면 기록에는 피트 보정 전의 봇 조작을 남긴다.
@@ -1020,6 +1023,7 @@ export async function createRaceSystem(o) {
       }
       scenery.collideCar(bc);
       if (bc.events.length) {
+        if (rush) rush.note(b, bc.events);
         if (bc.events.includes('respawn')) b.driver.reset();
         // 코너 분석(결과 화면): 봇 중 가장 빠른 코너 시간
         if (racing && !b.finished && bc.events.includes('corner')) {
@@ -1126,6 +1130,7 @@ export async function createRaceSystem(o) {
     updateTow(dt, time, racing);
     // DRS
     if (drs) drs.step(dt, time, racing);
+    if (rush) rush.step(dt, time, racing);
     for (const x of [me, ...bots]) waterAero(x, dt, racing);
     // 간격 기록
     if (racing) {
@@ -1332,6 +1337,14 @@ export async function createRaceSystem(o) {
   } catch (err) {
     console.warn(t("failed_to_create_drs"), err);
   }
+  // 러시 게이지 (rush.js): 상대가 있는 레이스에서만 (o.rush = main.js가 정함), 사람·봇 같은 규칙
+  let rush = null, rushFx = null;
+  if (o.rush && car.cfg.rush) {
+    const mask = respawnMask(track);
+    const at = (arr, k) => arr && arr[Math.min(arr.length - 1, Math.max(0, Math.floor(k * arr.length)))];
+    rush = createRush({ cfg: car.cfg.rush, me, bots, all, near, level: levelName, calm: (ti) => at(towCalm, ti.t) || at(mask, ti.t) });
+    rushFx = createRushFx(rush.me);
+  }
   let slipFx = null;
   try {
     slipFx = createSlipFx({ getScene: findScene, draftCfg: DC, sling: SLING });
@@ -1351,6 +1364,7 @@ export async function createRaceSystem(o) {
       me.slingFx = false;
     }
     if (drs) drs.update(dt, racingNow);
+    if (rushFx) rushFx.update(racingNow && !me.finished);
   }
 
   /** 미니맵 점 */
@@ -1389,6 +1403,7 @@ export async function createRaceSystem(o) {
     slipInfo: () => ({ old: SLIP_OLD, towOn: towOn(), me: { draft: me.draft, slip: me.slip, slings: me.slings, tow: me.tow, towUsed: me.towUsed, sling: car.slingT }, bots: bots.map((b) => ({ name: b.name, draft: +(b.draft || 0).toFixed(2), slip: +(b.slip || 0).toFixed(2), slings: b.slings || 0, tow: +(b.tow || 0).toFixed(2), towMax: +(b.towMax || 0).toFixed(2) })) }),
     slipFx,
     drs,
+    rush,
     /** 테스트용: DRS 구간·상태 */
     drsInfo: () => ({ ...(drs ? drs.info() : { zones: [] }), me: { drs: +(car.drs || 0).toFixed(2), armed: !!me.drsZ }, bots: bots.map((b) => ({ name: b.name, drs: +(b.car.drs || 0).toFixed(2), armed: !!b.drsZ })) }),
     _draftFor: (x) => draftFor(x || me),

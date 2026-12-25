@@ -29,14 +29,14 @@ settings.onChange(syncPadConfig);
 // 키보드 핸들 서서히 꺾기: 초당 얼마나 (돌아올 때는 2.5배 빠르게)
 const RAMP = { instant: 0, fast: 7, smooth: 3.2 };
 
-/** @typedef {{ throttle:number, brake:number, steer:number, climb:boolean, dive:boolean, booster:boolean, mode:(null|'normal'|'accel'|'boat'|'fly'), shiftUp:boolean, shiftDown:boolean }} ControlState */
+/** @typedef {{ throttle:number, brake:number, steer:number, climb:boolean, dive:boolean, booster:boolean, mode:(null|'normal'|'accel'|'boat'|'fly'), shiftUp:boolean, shiftDown:boolean, rush:boolean }} ControlState */
 
 export function emptyControls() {
-  return { throttle: 0, brake: 0, steer: 0, climb: false, dive: false, booster: false, mode: null, shiftUp: false, shiftDown: false };
+  return { throttle: 0, brake: 0, steer: 0, climb: false, dive: false, booster: false, mode: null, shiftUp: false, shiftDown: false, rush: false };
 }
 
 // 운전 키는 브라우저 기본 동작(스크롤 등)을 막음
-const DRIVE_ACTIONS = ['throttle', 'brake', 'left', 'right', 'climb', 'dive', 'booster'];
+const DRIVE_ACTIONS = ['throttle', 'brake', 'left', 'right', 'climb', 'dive', 'booster', 'rush'];
 
 export function createKeyboardInput() {
   const down = new Set();
@@ -143,6 +143,8 @@ export function createKeyboardInput() {
         // 비행 모드: 상승(이륙) / 하강 (기본 Space / Shift)
         climb: held('climb') || tc.climb,
         dive: held('dive') || tc.dive,
+        // 러시 게이지: 누르는 동안 (땅·물 위에서만, rush.js가 판단)
+        rush: held('rush') || tc.rush,
         // 부스터 (누른 순간 한 번만)
         booster: hit('booster'),
         // 주행 모드: 1 일반 / 2 가속 / 3 배 / 4 비행 (누른 순간 한 번만. 지금은 자동 변신이라 car.json에서 꺼 둠 → 바꾸는 키 없음)
