@@ -4,6 +4,7 @@
 //   match  : 자리가 없으면 → 앞차 뒤 시간 간격을 지키며 앞차의 '곧 될 속도'(실제 감속도로 미리 봄)에 맞춤. 앞차보다 더 많이는 안 줄임
 //   safety : 둘 다 못 지키는 진짜 위험(범퍼가 곧 닿음)만 '닿지 않을 만큼' 제동
 //   사람·봇 같은 규칙, 운전 판단만 (차 성능·물리 그대로). 숫자는 모두 BF에.
+const BRAKEGAP = new URLSearchParams(globalThis.location?.search || '').get('brakegap') !== '0'; // &brakegap=0 = 앞차의 지금 감속만 봄 (예전)
 export const BF = {
   look: 70,        // 앞차를 찾는 거리 (범퍼 간격, m)
   overlap: 0.08,   // '같은 줄' = 옆 간격이 차 폭 + 이 값보다 작음 (m)
@@ -20,6 +21,7 @@ export const BF = {
   pushed: 0.3,     // 길이 좁아져 내 줄이 이만큼 넘게 밀리면 밀려 들어갈 줄의 앞차도 따라감 (m)
   react: 0.15,     // 페달 지연 (초)
   myBrake: 0.8,    // 안전 계산에 쓰는 내 제동력 비율
+  soon: 1,         // 앞차 앞쪽 계획 속도를 보는 거리 (초)
   aRelMin: 2,      // 앞차가 나만큼 세게 밟을 때도 남겨 두는 상대 감속 (m/s²)
   faster: 2.5,     // 옆 추월: 내 계획 속도가 앞차 곧 될 속도보다 이만큼 빠름 (m/s)
   sideGap: 0.5,    // 옆 줄 = 앞차 줄 ± (차 폭 + 이 값)
@@ -42,12 +44,22 @@ function timeToHit(gap, closing, dec) {
   return closing > 0.1 ? gap / closing : Infinity;
 }
 
+// 앞차가 곧 낼 감속: 지금 감속과, 앞 soon초 거리의 계획 속도(코너)에 맞추려면 필요한 감속 중 큰 쪽
+//   (지금 감속만 보면 제동 지점 직전에 '앞차는 안 밟는다'고 보고 바짝 다가가다, 앞차가 밟는 순간 못 멈춤)
+function soonDec(o, me) {
+  let a = Math.max(0, -o.acc);
+  if (BRAKEGAP) for (let d = 6; d <= o.v * BF.soon; d += 6) a = Math.max(a, (o.v * o.v - me.planAt(o.dm + d) ** 2) / (2 * d));
+  return a;
+}
+
 // 범퍼에 안 닿는 가장 빠른 속도 (내 제동력 − 앞차 감속으로 남는 간격을 다 씀)
 function safeSpeed(o, me) {
-  const room = o.gap - BF.margin - Math.max(0, me.v - o.v) * BF.react;
-  if (room <= 0) return Math.max(0, o.v - BF.cut);
-  const aRel = Math.max(BF.aRelMin, BF.myBrake * me.aBrake - Math.max(0, -o.acc));
-  return o.v + Math.sqrt(2 * aRel * room);
+  const dec = soonDec(o, me);
+  const v = BRAKEGAP ? Math.max(0, o.v - Math.max(0, Math.min(dec, me.aBrake) - me.brk * me.aBrake) * BF.react) : o.v; // 내 페달이 그만큼 먹을 때쯤 앞차 속도 (이미 밟고 있는 몫은 뺌)
+  const room = o.gap - BF.margin - Math.max(0, me.v - v) * BF.react;
+  if (room <= 0) return Math.max(0, v - BF.cut);
+  const aRel = Math.max(BF.aRelMin, BF.myBrake * me.aBrake - dec);
+  return v + Math.sqrt(2 * aRel * room);
 }
 
 // 앞차 뒤에서 맞춰 가기: 앞차만큼 밟음(앞차 실제 감속) + 속도 차·간격 차를 천천히 메움. 앞차보다 느려졌으면 더 안 밟음
@@ -115,7 +127,7 @@ function sideLimit(o, isLead, side, me) {
 }
 
 /**
- * me:   { v, lane(라인 기준 지금 옆 거리), cmdLane(지금 지시한 줄), turnSide, aBrake(내 제동 m/s²), pedal(브레이크 = (속도−목표)×pedal), planAt(m 앞 → 내 계획 속도) }
+ * me:   { v, brk(지금 브레이크 페달 0~1), lane(라인 기준 지금 옆 거리), cmdLane(지금 지시한 줄), turnSide, aBrake(내 제동 m/s²), pedal(브레이크 = (속도−목표)×pedal), planAt(m 앞 → 내 계획 속도) }
  * cars: [{ key, dm(가운데끼리 앞뒤, + = 앞), len(범퍼가 겹치는 앞뒤 길이), gap(범퍼 간격 m), dLat(옆 간격, 도로 기준), width(겹치지 않을 옆 간격), lane(라인 기준), latV(라인 기준 옆 속도), v, acc(실제 가감속) }]
  * env:  { sidejoin(나란히 차 판단 켬), laneOK(off, key): 그 줄에 차 전체가 들어가고 그 줄 근처에 (key 말고) 다른 차가 없나, room(side, sec): 앞 (25+속도×sec) m 동안 그쪽 도로 끝 }
  * → { mode: 'side'|'match'|'safety'|null, side(옆으로 빠지는 중), lane, rate, speed(앞차 때문의 속도 한계, 없으면 Infinity), key }

@@ -1221,7 +1221,7 @@ export function createBotDriver(car, track, prof, level, seed = 1, opts = {}) {
     }
     function bfDecide(){
       const kPlan=(exactMaster?1:pace*st.paceMul)*eq.kMul;
-      const me={v:speed,lane:actualLane,cmdLane:st.lane,turnSide,pedal:1/3,aBrake:(level.brakeK??0.95)*gHere*cm.aBrake(speed),planAt:m=>prof.speed[W(i0+Math.round(Math.max(0,m)/ds))]*kPlan};
+      const me={v:speed,brk:car.brk||0,lane:actualLane,cmdLane:st.lane,turnSide,pedal:1/3,aBrake:(level.brakeK??0.95)*gHere*cm.aBrake(speed),planAt:m=>prof.speed[W(i0+Math.round(Math.max(0,m)/ds))]*kPlan};
       const sgOf=o=>st.sideSight?.get(keyOf(o)),lenOf=o=>(ownBox.front+ownBox.back+boxOf(o).front+boxOf(o).back)*.5; // sidejoin: 범퍼가 겹친 뒤쪽 차도 넘김
       const cars=sensedPeers.filter(o=>actualGap(o)>(SIDEJOIN?-lenOf(o):0)).map(o=>({key:keyOf(o),dm:actualGap(o),len:lenOf(o),gap:actualGap(o)-rearSpace(o),dLat:o.lat-myLat,width:sideSpace(o),lane:o.lane,latV:sgOf(o)?.ov||0,v:o.speed,acc:sgOf(o)?.acc||0}));
       const lo=off=>Math.min(off,actualLane),hi=off=>Math.max(off,actualLane); // 지금 자리 → 그 줄까지 지나가는 폭 전체에 다른 차가 없어야 함
