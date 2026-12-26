@@ -16,7 +16,7 @@ import { hitboxFor, obbOverlap } from './carHitbox.js';
 import { botRush } from './rush.js';
 import { createShortcutDriver } from './botShortcut.js'; // 그랑프리 판자 지름길 (2026-11-14)
 import { learnedLineFor } from './learnedLine.js';
-import { brakeZoneFollow } from './botBrakeFollow.js'; // brakefollow (2026-11-26): 브레이크 구간 앞차 판단 하나로 (&bfollow=0 = 예전)
+import { brakeZoneFollow, safeSpeed, BRAKEGAP2 } from './botBrakeFollow.js'; // brakefollow (2026-11-26): 브레이크 구간 앞차 판단 하나로 (&bfollow=0 = 예전)
 import { createPlanner, PL } from './botPlanner.js'; // planner (2026-11-26): 차 사이 판단 = 후보 길을 미리 달려 보고 고르기 (&planner=1) // [learned hook 1] 학습 라인 (2026-11-14, &learned=0 = 예전)
 
 // 2026-12-01 learnD2 (53회차): 오프라인 봇 레이스의 어려움·마스터 봇은 코너·브레이크 구간에서 다른 차 때문에 줄·속도를 바꾸지 않고
@@ -1010,6 +1010,7 @@ export function createBotDriver(car, track, prof, level, seed = 1, opts = {}) {
       st.laneHold = 2;
       st.gridLat = myLat;
     }
+    const onLoop = BRAKEGAP2 && car.surface === 'magnet'; // 루프: 코스 거리·수평 거리는 실제보다 훨씬 짧게 나옴 → 간격·차 크기를 차 앞 방향(3D)으로 잼
     const dropMatch45 = diagnostic45 === 'D2' && (brakeSoon || cornerSoon) &&
       car.grounded && car.mode !== 'boat' && car.mode !== 'fly' && car.surface !== 'magnet';
     const noCornerLane45 = dropMatch45;
@@ -1035,6 +1036,7 @@ export function createBotDriver(car, track, prof, level, seed = 1, opts = {}) {
     const tangent = ti.sample?.tan || car.fwd;
     const tl = Math.hypot(tangent.x,tangent.z)||1, tx=tangent.x/tl, tz=tangent.z/tl;
     const projection = (box,fwd,front) => {
+      if(onLoop)return front==null?box.half:box[front?'front':'back'];
       const f=fwd||tangent, fl=Math.hypot(f.x,f.z)||1;
       const along=Math.abs((f.x*tx+f.z*tz)/fl), across=Math.abs((f.x*tz-f.z*tx)/fl);
       return front==null ? box.half*along+Math.max(box.front,box.back)*across : box[front?'front':'back']*along+box.half*across;
@@ -1073,6 +1075,7 @@ export function createBotDriver(car, track, prof, level, seed = 1, opts = {}) {
     const keyOf=o=>o.id??o.pos;
     const actualGap=o=>{
       if(!o.pos||Math.abs(o.dm)>60)return o.dm;
+      if(onLoop)return car.fwd.dot(o.pos)-car.fwd.dot(car.pos);
       const dx=o.pos.x-car.pos.x,dz=o.pos.z-car.pos.z,tan=ti.sample?.tan||car.fwd;
       const gap=(dx*tan.x+dz*tan.z)/Math.max(.01,Math.hypot(tan.x,tan.z));
       return Math.hypot(dx,dz)<65&&Math.abs(o.pos.y-car.pos.y)<5&&Math.abs(gap-o.dm)<10?gap:o.dm;
@@ -1219,14 +1222,15 @@ export function createBotDriver(car, track, prof, level, seed = 1, opts = {}) {
       }
       return false;
     }
+    const kPlan=(exactMaster?1:pace*st.paceMul)*eq.kMul;
+    const bfMe={stuck:BRAKEGAP2&&(risky||narrowSoon||mergeHazard),v:speed,brk:car.brk||0,lane:actualLane,cmdLane:st.lane,turnSide,pedal:1/3,aBrake:(level.brakeK??0.95)*gHere*cm.aBrake(speed),planAt:m=>prof.speed[W(i0+Math.round(Math.max(0,m)/ds))]*kPlan};
+    const sgOf=o=>st.sideSight?.get(keyOf(o)),lenOf=o=>(ownBox.front+ownBox.back+boxOf(o).front+boxOf(o).back)*.5; // sidejoin: 범퍼가 겹친 뒤쪽 차도 넘김
+    const bfCar=o=>({key:keyOf(o),dm:actualGap(o),len:lenOf(o),gap:actualGap(o)-rearSpace(o),dLat:o.lat-myLat,width:sideSpace(o),lane:o.lane,latV:sgOf(o)?.ov||0,v:o.speed,acc:sgOf(o)?.acc||0});
     function bfDecide(){
-      const kPlan=(exactMaster?1:pace*st.paceMul)*eq.kMul;
-      const me={v:speed,brk:car.brk||0,lane:actualLane,cmdLane:st.lane,turnSide,pedal:1/3,aBrake:(level.brakeK??0.95)*gHere*cm.aBrake(speed),planAt:m=>prof.speed[W(i0+Math.round(Math.max(0,m)/ds))]*kPlan};
-      const sgOf=o=>st.sideSight?.get(keyOf(o)),lenOf=o=>(ownBox.front+ownBox.back+boxOf(o).front+boxOf(o).back)*.5; // sidejoin: 범퍼가 겹친 뒤쪽 차도 넘김
-      const cars=sensedPeers.filter(o=>actualGap(o)>(SIDEJOIN?-lenOf(o):0)).map(o=>({key:keyOf(o),dm:actualGap(o),len:lenOf(o),gap:actualGap(o)-rearSpace(o),dLat:o.lat-myLat,width:sideSpace(o),lane:o.lane,latV:sgOf(o)?.ov||0,v:o.speed,acc:sgOf(o)?.acc||0}));
+      const cars=sensedPeers.filter(o=>actualGap(o)>(SIDEJOIN?-lenOf(o):0)).map(bfCar);
       const lo=off=>Math.min(off,actualLane),hi=off=>Math.max(off,actualLane); // 지금 자리 → 그 줄까지 지나가는 폭 전체에 다른 차가 없어야 함
       const laneOK=(off,key)=>fits(off,.9)&&!crosses(off)&&!outsideRailBend(off)&&!bpLaneSlow(off)&&!peers.some(p=>keyOf(p)!==key&&p.dm>-rearSpace(p)-2&&p.dm<rearSpace(p)+12&&p.lane>lo(off)-sideSpace(p)-.15&&p.lane<hi(off)+sideSpace(p)+.15);
-      return brakeZoneFollow(me,cars,{sidejoin:SIDEJOIN,laneOK,room:bpRoom,ablation:dropMatch45 ? diagnostic45 : null});
+      return brakeZoneFollow(bfMe,cars,{sidejoin:SIDEJOIN,laneOK,room:bpRoom,ablation:dropMatch45||onLoop ? diagnostic45 : null});
     }
     // planner: 땅 위·위험/좁은 길/합류 위험/출발 줄 아님·근처(뒤 25 m ~ 앞 max(60, 속도×2.5+30) m)에 차가 있을 때만. 아니면 예전 운전 그대로
     const plNear=!!planner&&sensedPeers.some(o=>!(o.fin&&!o.human)&&o.dm>-25&&o.dm<Math.max(60,v*2.5+30));
@@ -1237,7 +1241,7 @@ export function createBotDriver(car, track, prof, level, seed = 1, opts = {}) {
     if(planner&&(!plOn||noCornerLane45))st.plC=null;
     // brakefollow: 브레이크 구간·코너 앞이면 앞차 판단은 brakeZoneFollow 하나 (예전 추월 줄·따라가기 규칙은 legacy일 때만)
     const bfOn=BFOLLOW&&!plOn&&!ctx.finished&&car.grounded&&car.mode!=='boat'&&car.mode!=='fly'&&car.surface!=='magnet'&&!risky&&!narrowSoon&&!mergeHazard&&(brakeSoon||cornerSoon)&&speed>12&&ctx.since>Math.max(6,st.react);
-    const bfC=bfOn?bfDecide():null, legacy=!plOn&&!bfOn;
+    const bfC=bfOn||onLoop||BRAKEGAP2&&noCornerLane45&&!plOn?bfDecide():null, legacy=!plOn&&!bfOn;
     if (legacy && cliffs.length) laneRoom = legacyCliffLaneRoom(i0, carHalf, 25 + v * 1.1, localCliffRoom);
     if(bfOn){st.overtake=null;st.sideRetreat=null;}
     let move=st.overtake;
@@ -1590,8 +1594,8 @@ export function createBotDriver(car, track, prof, level, seed = 1, opts = {}) {
         setF(cap, 'plSafe');
       }
     }
-    else if(bfOn){if(bfC.speed<Infinity)setF(bfC.speed,'bf'+bfC.mode);}
-    else if(noCornerLane45){
+    else if(bfC){if(bfC.speed<Infinity)setF(bfC.speed,'bf'+bfC.mode);} // 좁은 길·점프 앞·루프도 같은 계산 (brakegap2)
+    else if(noCornerLane45){ // &brakegap2=0 일 때만
       // Same final rear guard as the legacy branch, with no escape-lane exception.
       for (const o of sensedPeers) {
         const gap = actualGap(o), closing = Math.max(0, speed - o.speed);
@@ -1651,7 +1655,8 @@ export function createBotDriver(car, track, prof, level, seed = 1, opts = {}) {
         // 앞날개가 뒷범퍼에 닿기 전에는 반드시 제동. 나란히 확보한 옆 접촉과 구별.
         // 슬립스트림 추월로 옆으로 빠르게 비키는 중이면, 다 비키는 시간이 범퍼에 닿는 시간의 70%보다 짧을 때는 안 밟음
         const sideClear=target&&evadeTc<Infinity&&evadeTc<Math.max(0,gap-rearSpace(o))/Math.max(closing,.1)*.7||target&&slingNow&&move.sepV>1&&Math.max(0,width+.08-Math.abs(dLat))/move.sepV<Math.max(0,gap-rearSpace(o))/Math.max(closing,.1)*.7;
-        if(!sideClear&&gap<envelope+closing*.2+closing*closing/(16*gHere))setF(Math.max(0,o.speed-2),'safe'+(o.human?'H':'B'));
+        if(BRAKEGAP2){if(!sideClear)setF(safeSpeed(bfCar(o),bfMe),'safe'+(o.human?'H':'B'));}
+        else if(!sideClear&&gap<envelope+closing*.2+closing*closing/(16*gHere))setF(Math.max(0,o.speed-2),'safe'+(o.human?'H':'B'));
       }
     }
     const inSide=move&&turnSide===move.side?1:0;
@@ -1892,7 +1897,7 @@ export function createBotDriver(car, track, prof, level, seed = 1, opts = {}) {
     }
     // 자석 도로(루프·벽): 위로 올라가는 동안 진행 거리가 짧게 계산되어 앞차가 아주 가까워 보임 → 앞차 때문에 줄이지 않음 (멈추면 떨어짐)
     const onMagnet = car.surface === 'magnet' || (ti.sample && ti.sample.roll) || car.up.y < 0.8;
-    if (!onMagnet) {
+    if (!onMagnet || onLoop) {
       // 앞차 때문에 속도를 줄이고 있는 시간 → 1.5초 넘으면 '추월 시도' 4초 (그동안 또 막히면 계속)
       if (follow < tgt - 0.3 && speed > 10 && !ctx.finished) st.heldT += dt;
       else st.heldT = Math.max(0, st.heldT - dt * 0.5);

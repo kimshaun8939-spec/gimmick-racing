@@ -5,6 +5,7 @@
 //   safety : 둘 다 못 지키는 진짜 위험(범퍼가 곧 닿음)만 '닿지 않을 만큼' 제동
 //   사람·봇 같은 규칙, 운전 판단만 (차 성능·물리 그대로). 숫자는 모두 BF에.
 const BRAKEGAP = new URLSearchParams(globalThis.location?.search || '').get('brakegap') !== '0'; // &brakegap=0 = 앞차의 지금 감속만 봄 (예전)
+export const BRAKEGAP2 = new URLSearchParams(globalThis.location?.search || '').get('brakegap2') !== '0'; // &brakegap2=0 = 좁은 길·점프 앞·루프에서는 앞차의 지금 속도만 보거나 안 봄 (예전)
 export const BF = {
   look: 70,        // 앞차를 찾는 거리 (범퍼 간격, m)
   overlap: 0.08,   // '같은 줄' = 옆 간격이 차 폭 + 이 값보다 작음 (m)
@@ -53,13 +54,14 @@ function soonDec(o, me) {
 }
 
 // 범퍼에 안 닿는 가장 빠른 속도 (내 제동력 − 앞차 감속으로 남는 간격을 다 씀)
-function safeSpeed(o, me) {
+export function safeSpeed(o, me) {
   const dec = soonDec(o, me);
   const v = BRAKEGAP ? Math.max(0, o.v - Math.max(0, Math.min(dec, me.aBrake) - me.brk * me.aBrake) * BF.react) : o.v; // 내 페달이 그만큼 먹을 때쯤 앞차 속도 (이미 밟고 있는 몫은 뺌)
   const room = o.gap - BF.margin - Math.max(0, me.v - v) * BF.react;
-  if (room <= 0) return Math.max(0, v - BF.cut);
+  const ff = me.stuck ? Math.min(1, Math.max(0, -o.acc) / Math.max(1, me.aBrake)) / me.pedal : 0; // 옆으로 못 빠지는 곳: 페달 = (속도 − 한계) × pedal → 앞차가 지금 밟는 만큼 나도 밟으려면 한계를 그만큼 낮춤
+  if (room <= 0) return Math.max(0, v - BF.cut - ff);
   const aRel = Math.max(BF.aRelMin, BF.myBrake * me.aBrake - dec);
-  return v + Math.sqrt(2 * aRel * room);
+  return Math.max(0, v + Math.sqrt(2 * aRel * room) - ff);
 }
 
 // 앞차 뒤에서 맞춰 가기: 앞차만큼 밟음(앞차 실제 감속) + 속도 차·간격 차를 천천히 메움. 앞차보다 느려졌으면 더 안 밟음
@@ -127,7 +129,7 @@ function sideLimit(o, isLead, side, me) {
 }
 
 /**
- * me:   { v, brk(지금 브레이크 페달 0~1), lane(라인 기준 지금 옆 거리), cmdLane(지금 지시한 줄), turnSide, aBrake(내 제동 m/s²), pedal(브레이크 = (속도−목표)×pedal), planAt(m 앞 → 내 계획 속도) }
+ * me:   { stuck(좁은 길·점프 앞이라 옆으로 못 빠짐), v, brk(지금 브레이크 페달 0~1), lane(라인 기준 지금 옆 거리), cmdLane(지금 지시한 줄), turnSide, aBrake(내 제동 m/s²), pedal(브레이크 = (속도−목표)×pedal), planAt(m 앞 → 내 계획 속도) }
  * cars: [{ key, dm(가운데끼리 앞뒤, + = 앞), len(범퍼가 겹치는 앞뒤 길이), gap(범퍼 간격 m), dLat(옆 간격, 도로 기준), width(겹치지 않을 옆 간격), lane(라인 기준), latV(라인 기준 옆 속도), v, acc(실제 가감속) }]
  * env:  { sidejoin(나란히 차 판단 켬), laneOK(off, key): 그 줄에 차 전체가 들어가고 그 줄 근처에 (key 말고) 다른 차가 없나, room(side, sec): 앞 (25+속도×sec) m 동안 그쪽 도로 끝 }
  * → { mode: 'side'|'match'|'safety'|null, side(옆으로 빠지는 중), lane, rate, speed(앞차 때문의 속도 한계, 없으면 Infinity), key }
