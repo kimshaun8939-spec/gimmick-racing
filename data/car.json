@@ -204,18 +204,24 @@
       "flare": { "soft": 3.5, "yawTol": 0.21, "bankTol": 0.35, "kickSec": 1.0, "kickAccel": 5, "kickTop": 0.05, "keepRate": 0.8, "yawBad": 0.45, "skewRange": 0.6, "skewLoss": 0.15, "crashSpeed": 13, "crashRange": 16 } }
   },
   "camera": {
-    "_설명": "속도감 카메라. 속도 비율 = fxFromKmh(0) → topKmh(1) km/h. fovBase 서 있을 때 시야각(도), fovSpeed 최고 속도에서 더 넓어지는 각도, fovBooster 부스터 때 더, fovRate 바뀌는 빠르기. followLead 0~1: 빠를 때 카메라가 뒤로 처지는 것을 얼마나 없앨지 (0 = 예전처럼 209 km/h에서 7 m 뒤로 처짐, 1 = 안 처짐). speedBack/speedUp 최고 속도에서 카메라 거리·높이 변화(m, 음수 = 가깝게·낮게). accelPull 가속도(m/s²)마다 뒤로 밀리는 거리(m), accelPullMax/brakePullMax 최대. lookAhead 빠를 때 더 멀리 보는 거리(m), lookSlip 미끄러질 때 가는 쪽을 보는 비율. buzz 최고 속도 근처 노면 잔진동 크기(m, buzzFromKmh부터)",
-    "fovBase": 68, "fovSpeed": 16, "fovBooster": 7, "fovRate": 3, "fxFromKmh": 60, "topKmh": 250,
-    "followLead": 0.75, "speedBack": -0.5, "speedUp": -0.3, "accelPull": 0.05, "accelPullMax": 0.8, "brakePullMax": 0.45,
+    "_설명": "속도감 카메라. 속도 비율 = fxFromKmh(0) → topKmh(1) km/h. fovBase 서 있을 때 시야각(도), fovSpeed 최고 속도에서 더 넓어지는 각도, fovBooster 러시·부스터 때 더, fovKick 켜는 순간만 잠깐 더, boostPull 켜는 순간 차가 앞으로 튀어 나가 보이게 카메라가 뒤로 남는 거리(m), fovRate 바뀌는 빠르기. followLead 0~1: 빠를 때 카메라가 뒤로 처지는 것을 얼마나 없앨지 (0 = 예전처럼 209 km/h에서 7 m 뒤로 처짐, 1 = 안 처짐). speedBack/speedUp 최고 속도에서 카메라 거리·높이 변화(m, 음수 = 가깝게·낮게). accelPull 가속도(m/s²)마다 뒤로 밀리는 거리(m), accelPullMax/brakePullMax 최대. lookAhead 빠를 때 더 멀리 보는 거리(m), lookSlip 미끄러질 때 가는 쪽을 보는 비율. buzz 최고 속도 근처 노면 잔진동 크기(m, buzzFromKmh부터)",
+    "fovBase": 68, "fovSpeed": 19, "fovBooster": 8,
+    "fovKick": 6,
+    "boostPull": 1.3, "fovRate": 3, "fxFromKmh": 60, "topKmh": 230,
+    "followLead": 0.75, "speedBack": -0.8, "speedUp": -0.55, "accelPull": 0.05, "accelPullMax": 0.8, "brakePullMax": 0.45,
     "lookAhead": 3, "lookSlip": 0.5, "buzz": 0.012, "buzzFromKmh": 190
   },
   "speedFx": {
-    "_설명": "속도감 연출 (src/speedFx.js). 바람 줄기: streaks 개수, streakFromKmh부터 보이기 시작해 streakFullKmh에서 가장 진함, streakOpacity 밝기, streakTime 줄기 길이 = 속도 × 이 시간(초), streakWidth 굵기(m), streakNear/streakFar 앞쪽 거리 범위(m), streakRadius 차에서 떨어진 거리 범위(m), boosterStreak 부스터 때 배수. 화면 가장자리 속도선: lines 개수, linesFromKmh~linesFullKmh, lineOpacity, boosterLines 부스터 배수. vignette 화면 가장자리 어둡게(vignetteFromKmh부터), boosterVignette 부스터 때 더. wind 바람 소리 크기, windBooster 부스터 때 배수. 0으로 하면 그 효과가 꺼짐",
-    "streaks": 90, "streakFromKmh": 120, "streakFullKmh": 250, "streakOpacity": 0.45, "streakTime": 0.05, "streakWidth": 0.035,
+    "_설명": "속도감 연출 (src/speedFx.js). 바람 줄기: streaks 개수, streakFromKmh부터 보이기 시작해 streakFullKmh에서 가장 진함, streakOpacity 밝기, streakTime 줄기 길이 = 속도 × 이 시간(초), streakWidth 굵기(m), streakNear/streakFar 앞쪽 거리 범위(m), streakRadius 차에서 떨어진 거리 범위(m), boosterStreak 부스터 때 배수. 화면 가장자리 속도선: lines 개수, linesFromKmh~linesFullKmh, lineOpacity, boosterLines 부스터 배수. vignette 화면 가장자리 어둡게(vignetteFromKmh부터), boosterVignette 부스터 때 더. blur 화면 가장자리가 흐르듯 번지는 정도(blurFromKmh~blurFullKmh), boosterBlur 러시·부스터 때 더. wind 바람 소리 크기, windBooster 부스터 때 배수. 0으로 하면 그 효과가 꺼짐",
+    "streaks": 150, "streakFromKmh": 80, "streakFullKmh": 230, "streakOpacity": 0.45, "streakTime": 0.06, "streakWidth": 0.035,
     "streakNear": 2.5, "streakFar": 75, "streakRadius": [3.5, 14], "boosterStreak": 1.6,
-    "lines": 26, "linesFromKmh": 170, "linesFullKmh": 260, "lineOpacity": 0.3, "boosterLines": 1.8,
+    "lines": 26, "linesFromKmh": 140, "linesFullKmh": 250, "lineOpacity": 0.3, "boosterLines": 3,
     "vignette": 0.28, "vignetteFromKmh": 180, "boosterVignette": 0.14,
-    "wind": 0.2, "windBooster": 1.4
+    "blur": 0.1,
+    "blurFromKmh": 130,
+    "blurFullKmh": 260,
+    "boosterBlur": 0.12,
+    "wind": 0.23, "windBooster": 2
   },
   "booster": {
     "_꺼둠": "사용자 요청 2026-11-09로 부스터를 일단 끔 (E 키·화면 버튼·설명 숨김). 다시 켜려면 enabled를 true로",

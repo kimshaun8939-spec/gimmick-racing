@@ -874,7 +874,7 @@ const camUp = new THREE.Vector3(0, 1, 0);
 const CAM_BACK = 6.0, CAM_UP = 2.3;
 // 속도감 카메라 (data/car.json "camera"): 빠를수록 시야가 넓어지고 조금 낮고 가깝게, 세게 가속하면 살짝 뒤로 밀렸다가 제자리
 const CAM = {
-  fovBase: 68, fovSpeed: 16, fovBooster: 7, fovRate: 3, fxFromKmh: 60, topKmh: 250,
+  fovBase: 68, fovSpeed: 16, fovBooster: 7, fovKick: 0, boostPull: 0, fovRate: 3, fxFromKmh: 60, topKmh: 250,
   followLead: 0.75, speedBack: -0.5, speedUp: -0.3, accelPull: 0.05, accelPullMax: 0.8, brakePullMax: 0.45,
   lookAhead: 3, lookSlip: 0.5, buzz: 0.012, buzzFromKmh: 190,
   // 같은 쪽으로 오래 돌 때 쏠림 되돌리기 (camturn, 사용자 요청 2026-11-24): 처음 꺾을 땐 지금처럼 카메라가 옆으로 갔다가,
@@ -892,7 +892,9 @@ const CAM = {
   feelLag: 0.5, feelLagT: 0.22, feelWashT: 1.2, feelBackT: 0.7, feelKeep: 0.3, feelMax: 0.2, feelOmega: 8, feelRateK: 25, feelSmoothK: 9, feelFirm: 0.35,
   ...(carCfg.camera || {}),
 };
-const cam = { sk: 0, acc: 0, pull: 0, prevSpeed: 0, boostK: 0, t: 0 };
+const cam = { sk: 0, acc: 0, pull: 0, prevSpeed: 0, boostK: 0, boostSlow: 0, fovAdd: 0, t: 0 };
+/** 러시·부스터를 막 켠 순간만 솟았다가 약 1초에 사라지는 값 (빠른 값 − 느린 값) */
+const boostKick = () => Math.max(0, cam.boostK - cam.boostSlow);
 // 표시 자세에서만 계산: 물리/표시 보간의 이력에는 손대지 않음.
 const chaseFeel = { yawVel: 0, side: 0, strength: 0, turn: 0, lastFwd: null, rf: 0, fresh: 1, fresh1: 1, rt: 0, lag: 0, target: null, dYaw: 0 };
 // &cam=old: camturn(2026-11-24) 전 예전 추격 카메라 (turnWash는 그쪽에서만, game.camCfg.turnWash)
@@ -1079,7 +1081,7 @@ function cameraTarget(outPos, outLook) {
   // 차 바로 뒤, 낮게 붙어서 따라감 (CAM_BACK을 키우면 멀어짐). 빠를수록 조금 가깝고 낮게 (땅이 더 빨리 흘러 보임)
   //   시점(camViews.dist): 가까운 추격·먼 추격은 거리·높이·보는 곳에 배율
   const vk = camViews.dist;
-  const back = (CAM_BACK + CAM.speedBack * cam.sk) * vk.back + cam.pull;
+  const back = (CAM_BACK + CAM.speedBack * cam.sk) * vk.back + cam.pull + CAM.boostPull * boostKick();
   const up = (CAM_UP + CAM.speedUp * cam.sk) * vk.up;
   outPos.copy(car.pos).addScaledVector(camFwd, -back).addScaledVector(camUp, up);
   chaseSide.crossVectors(camUp, camFwd).normalize();
@@ -1221,9 +1223,14 @@ function updateCamera(dt) {
 
   // 속도감: 빠를수록, 부스터일 때 시야각 넓어짐
   const boosting = car.boostTime > 0 || car.form === 'spike' || car.itemBoostT > 0;
-  cam.boostK = THREE.MathUtils.lerp(cam.boostK, boosting ? 1 : 0.4 * (car.rush?.k || 0), 1 - Math.exp(-(boosting ? 5 : 2) * dt));
-  const targetFov = CAM.fovBase + camViews.fovAdd + (CAM.fovSpeed * cam.sk + CAM.fovBooster * cam.boostK) * camViews.fovSpeedK; // 시점마다 시야 조금씩 (1인칭은 빠를 때 덜 넓어짐)
-  camera.fov = THREE.MathUtils.lerp(camera.fov, fovForAspect(targetFov), 1 - Math.exp(-CAM.fovRate * dt));
+  const boostTo = boosting ? 1 : car.rush?.k || 0;
+  cam.boostK = THREE.MathUtils.lerp(cam.boostK, boostTo, 1 - Math.exp(-(boostTo > cam.boostK ? 10 : 3) * dt));
+  cam.boostSlow = THREE.MathUtils.lerp(cam.boostSlow, boostTo, 1 - Math.exp(-1.5 * dt));
+  const targetFov = CAM.fovBase + camViews.fovAdd + CAM.fovSpeed * cam.sk * camViews.fovSpeedK; // 시점마다 시야 조금씩 (1인칭은 빠를 때 덜 넓어짐)
+  // 러시·부스터 몫은 천천히 따라가기(fovRate)를 거치지 않고 바로 더함 → 켜는 순간 확 넓어짐
+  const fov = THREE.MathUtils.lerp(camera.fov - cam.fovAdd, fovForAspect(targetFov), 1 - Math.exp(-CAM.fovRate * dt));
+  cam.fovAdd = (CAM.fovBooster * cam.boostK + CAM.fovKick * boostKick()) * camViews.fovSpeedK;
+  camera.fov = fov + cam.fovAdd;
   camera.updateProjectionMatrix();
   // 시점 (camViews.js): 보닛·운전석이면 카메라를 차에 붙임. 그리드 소개·결과 화면·튜토리얼 시범·테스트 카메라에서는 기본 시점
   const tut = window.game && window.game.tutorial;
@@ -1356,7 +1363,7 @@ function stepWorld(controls) {
 const _shakeBase = new THREE.Vector3();
 let shakeK = 1; // 화면 흔들림 세기 (0 끔 ~ 1 보통)
 const FX_BASE = { ...speedFx.cfg };
-const CAM_BASE = { fovBase: CAM.fovBase, fovSpeed: CAM.fovSpeed, fovBooster: CAM.fovBooster, buzz: CAM.buzz };
+const CAM_BASE = { fovBase: CAM.fovBase, fovSpeed: CAM.fovSpeed, fovBooster: CAM.fovBooster, fovKick: CAM.fovKick, boostPull: CAM.boostPull, buzz: CAM.buzz };
 const fpsEl = document.getElementById('fps');
 let engMuted = false;
 function setModuleMute(m) {
@@ -1504,7 +1511,12 @@ function applySettings(key) {
   speedFx.cfg.vignette = FX_BASE.vignette * Math.min(1, k);
   speedFx.cfg.boosterVignette = FX_BASE.boosterVignette * Math.min(1, k);
   CAM.fovSpeed = CAM_BASE.fovSpeed * k;
+  const calm = s.reducedMotion ? 0 : k; // 움직임 줄이기: 화면 번짐과 켜는 순간의 밀림은 끔
+  speedFx.cfg.blur = FX_BASE.blur * calm;
+  speedFx.cfg.boosterBlur = FX_BASE.boosterBlur * calm;
   CAM.fovBooster = CAM_BASE.fovBooster * k;
+  CAM.fovKick = CAM_BASE.fovKick * calm;
+  CAM.boostPull = CAM_BASE.boostPull * calm;
   CAM.fovBase = CAM_BASE.fovBase + s.fov;
   shakeK = s.shake;
   CAM.buzz = CAM_BASE.buzz * s.shake;
@@ -2012,7 +2024,8 @@ function frame(now, manual = false, launchPrimer = false) {
   hud.shakeCamera(camera, dt);
   const shk = shakeK * camViews.shakeMul; // 1인칭(보닛·운전석)은 흔들림을 줄임
   if (!co && shk !== 1) camera.position.lerpVectors(_shakeBase, camera.position, shk);
-  if (!co) speedFx.update(renderCar, camera, camDt);
+  if (!co) speedFx.update(renderCar, camera, camDt, camViews.effective === 'cockpit' ? 0.35 : 1);
+  postFx?.setSpeedBlur(co ? 0 : speedFx.state.blurK, speedFx.state.fx, speedFx.state.fy);
   track.animate(elapsed);
   scenery.animate(elapsed, dt, car);
   props.animate(elapsed);

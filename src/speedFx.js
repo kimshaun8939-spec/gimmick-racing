@@ -3,6 +3,8 @@
 //      (세상에 고정된 줄기라 실제 속도만큼 지나감 → 텅 빈 곳에서도 얼마나 빠른지 느껴짐)
 //   2) 화면 가장자리 속도선: 아주 빠를 때(가속 모드·부스터) 화면 바깥쪽에만 짧은 선이 가는 방향에서 퍼져 나감
 //   3) 비네트: 아주 빠를 때 화면 가장자리가 살짝 어두워져 시야가 앞으로 모이는 느낌
+//   5) 가장자리 번짐: 화면 바깥쪽이 가는 방향으로 흐르듯 번짐 (postFx.js가 state.blurK·fx·fy를 읽어 그림, 낮음 화질·휴대폰은 없음)
+//   러시·부스터(boostK) 때는 모두 세짐. 눈·모래처럼 밝은 맵에서도 보이게 줄기·선의 절반은 어두운 색
 //   4) 바람 소리: 속도에 따라 "쉬이이익" 하는 바람 소리가 커지고 높아짐 (N 키로 엔진 소리와 같이 꺼짐)
 //   카메라 흔들림은 넣지 않음 (사용자 요청으로 진동을 줄였음)
 import * as THREE from 'three';
@@ -18,6 +20,7 @@ export function createSpeedFx(scene, cfg = {}) {
     streakNear: 2.5, streakFar: 75, streakRadius: [3.5, 14], boosterStreak: 1.6,
     lines: 26, linesFromKmh: 170, linesFullKmh: 260, lineOpacity: 0.3, boosterLines: 1.8,
     vignette: 0.28, vignetteFromKmh: 180, boosterVignette: 0.14,
+    blur: 0, blurFromKmh: 130, blurFullKmh: 260, boosterBlur: 0,
     wind: 0.2, windBooster: 1.4,
     ...cfg,
   };
@@ -25,22 +28,22 @@ export function createSpeedFx(scene, cfg = {}) {
   // --- 1) 바람 줄기 (3D) ---
   const N = C.streaks;
   const pos = new Float32Array(N * 4 * 3);
-  const col = new Float32Array(N * 4 * 3);
+  const col = new Float32Array(N * 4 * 4);
   const idx = [];
   for (let i = 0; i < N; i++) idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 2, i * 4 + 1, i * 4 + 3);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 4).setUsage(THREE.DynamicDrawUsage));
   geo.setIndex(idx);
   const mat = new THREE.MeshBasicMaterial({
-    vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide, toneMapped: false,
+    vertexColors: true, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, toneMapped: false,
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;
   mesh.renderOrder = 5;
   mesh.visible = false;
   scene.add(mesh);
-  const S = Array.from({ length: N }, () => ({ p: new THREE.Vector3(), b: 0, alive: false }));
+  const S = Array.from({ length: N }, (_, i) => ({ p: new THREE.Vector3(), b: 0, alive: false, road: i % 5 < 2, dark: i % 5 === 3 })); // 열에 넷은 길바닥에 붙은 줄기
 
   const dir = new THREE.Vector3(0, 0, 1), side = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const tmp = new THREE.Vector3(), tail = new THREE.Vector3(), wv = new THREE.Vector3(), toCam = new THREE.Vector3();
@@ -48,10 +51,17 @@ export function createSpeedFx(scene, cfg = {}) {
 
   /** 진행 방향 앞쪽, 길 양옆 낮은 공중에 줄기 하나 놓기 (차가 보이는 길 가운데와 카메라 바로 옆·머리 위는 비워 둠) */
   function spawn(s, camPos, near, far) {
+    if (s.road) {
+      const x = (Math.random() < 0.5 ? -1 : 1) * (1.3 + Math.random() * 7);
+      s.p.copy(camPos).addScaledVector(dir, near + Math.random() * (Math.min(far, 45) - near)).addScaledVector(side, x).addScaledVector(up, base.y + 0.05);
+      s.b = 0.4 + Math.random() * 0.4;
+      s.alive = true;
+      return;
+    }
     for (let k = 0; k < 8; k++) {
       const along = near + Math.random() * (far - near);
       const x = (Math.random() < 0.5 ? -1 : 1) * (C.streakRadius[0] + Math.random() * (C.streakRadius[1] - C.streakRadius[0]));
-      const y = -0.9 + Math.random() ** 1.6 * 4; // 도로 위 0.3 m ~ 4.3 m, 낮은 쪽이 많게
+      const y = 0.3 + Math.random() ** 1.6 * 4; // 도로 위 0.3 m ~ 4.3 m, 낮은 쪽이 많게
       if (Math.hypot(x, y + base.y) < 4.5) continue; // 카메라에 너무 가까우면 굵은 빛기둥처럼 보임
       s.p.copy(camPos).addScaledVector(dir, along).addScaledVector(side, x).add(tmp.copy(up).multiplyScalar(y + base.y));
       s.b = 0.45 + Math.random() * 0.55;
@@ -73,7 +83,15 @@ export function createSpeedFx(scene, cfg = {}) {
   let overlayDirty = true;
   const focus = new THREE.Vector3();
 
-  function drawOverlay(dt, lineK, vigK, boostK, camera, car) {
+  /** 퍼져 나가는 중심 = 차가 가는 방향 60 m 앞을 화면에 비춘 곳 (0~1, 위가 0) */
+  function findFocus(camera, car) {
+    focus.copy(car.pos).addScaledVector(dir, 60).addScaledVector(up, 1.2).project(camera);
+    const seen = focus.z < 1 && Math.abs(focus.x) < 1.5 && Math.abs(focus.y) < 1.5;
+    state.fx = seen ? THREE.MathUtils.clamp((focus.x + 1) / 2, 0.3, 0.7) : 0.5;
+    state.fy = 1 - (seen ? THREE.MathUtils.clamp((1 - focus.y) / 2, 0.25, 0.65) : 0.45); // 셰이더처럼 아래가 0
+  }
+
+  function drawOverlay(dt, lineK, vigK, boostK) {
     const W = Math.max(1, Math.round(innerWidth)), H = Math.max(1, Math.round(innerHeight));
     if (overlay.width !== W || overlay.height !== H) (overlay.width = W), (overlay.height = H), (overlayDirty = true);
     const active = lineK > 0.01 || vigK > 0.01;
@@ -83,12 +101,7 @@ export function createSpeedFx(scene, cfg = {}) {
     }
     overlayDirty = true;
     g2.clearRect(0, 0, W, H);
-    // 퍼져 나가는 중심 = 차가 가는 방향 60 m 앞을 화면에 비춘 곳
-    focus.copy(car.pos).addScaledVector(dir, 60).addScaledVector(up, 1.2).project(camera);
-    let fx = W / 2, fy = H * 0.45;
-    if (focus.z < 1 && Math.abs(focus.x) < 1.5 && Math.abs(focus.y) < 1.5) (fx = ((focus.x + 1) / 2) * W), (fy = ((1 - focus.y) / 2) * H);
-    fx = THREE.MathUtils.clamp(fx, W * 0.3, W * 0.7);
-    fy = THREE.MathUtils.clamp(fy, H * 0.25, H * 0.65);
+    const fx = state.fx * W, fy = (1 - state.fy) * H;
     const R = Math.hypot(W, H) / 2;
     // 비네트
     if (vigK > 0.01) {
@@ -100,7 +113,7 @@ export function createSpeedFx(scene, cfg = {}) {
     }
     // 속도선: 가장자리(중심에서 화면 끝까지 거리의 55% 넘는 곳)에만, 짧게 살다가 사라짐
     const want = Math.round(C.lines * lineK * (1 + (C.boosterLines - 1) * boostK));
-    const tint = boostK > 0.3 ? '210, 255, 205' : '235, 245, 255';
+    const tint = boostK > 0.3 ? '255, 240, 205' : '235, 245, 255';
     g2.lineCap = 'round';
     for (let i = 0; i < L.length; i++) {
       const l = L[i];
@@ -120,7 +133,7 @@ export function createSpeedFx(scene, cfg = {}) {
       const env = Math.sin(Math.PI * t);
       const r0 = (l.r + l.v * l.life) * l.e, r1 = r0 + l.len * l.e;
       const ca = Math.cos(l.a), sa = Math.sin(l.a);
-      g2.strokeStyle = `rgba(${tint}, ${(C.lineOpacity * env * Math.min(1, lineK * 1.4)).toFixed(3)})`;
+      g2.strokeStyle = `rgba(${i % 3 === 2 ? '18, 26, 42' : tint}, ${(C.lineOpacity * env * Math.min(1, lineK * 1.4)).toFixed(3)})`;
       g2.lineWidth = l.w;
       g2.beginPath();
       g2.moveTo(fx + ca * r0, fy + sa * r0);
@@ -182,7 +195,7 @@ export function createSpeedFx(scene, cfg = {}) {
   });
 
   let boostK = 0, time = 0;
-  const state = { kmh: 0, streakK: 0, lineK: 0, vigK: 0, boostK: 0 };
+  const state = { kmh: 0, streakK: 0, lineK: 0, vigK: 0, boostK: 0, blurK: 0, fx: 0.5, fy: 0.5 };
 
   return {
     overlay,
@@ -199,16 +212,17 @@ export function createSpeedFx(scene, cfg = {}) {
       g2.clearRect(0, 0, overlay.width, overlay.height);
     },
     /** 매 프레임: 카메라 위치가 정해진 뒤에 부름 */
-    update(car, camera, dt) {
+    update(car, camera, dt, edge = 1) { // edge: 화면 가장자리 효과 배율 (운전석은 계기판·팔을 덮지 않게 약하게)
       time += dt;
       const v = car.grounded ? Math.abs(car.forwardSpeed) : car.vel.length();
       const kmh = v * 3.6;
-      const boosting = car.form === 'spike' || car.boostTime > 0;
-      boostK = THREE.MathUtils.lerp(boostK, boosting ? 1 : 0, 1 - Math.exp(-(boosting ? 5 : 2) * dt));
+      const boostTo = car.form === 'spike' || car.boostTime > 0 || car.itemBoostT > 0 ? 1 : car.rush?.k || 0;
+      boostK = THREE.MathUtils.lerp(boostK, boostTo, 1 - Math.exp(-(boostTo > boostK ? 9 : 3) * dt));
       const streakK = Math.min(1.4, smooth(kmh, C.streakFromKmh, C.streakFullKmh) * (1 + (C.boosterStreak - 1) * boostK));
-      const lineK = Math.max(smooth(kmh, C.linesFromKmh, C.linesFullKmh), boostK * smooth(kmh, 60, 160));
+      const lineK = edge * Math.max(smooth(kmh, C.linesFromKmh, C.linesFullKmh), boostK * smooth(kmh, 60, 160));
       const vigK = C.vignette * smooth(kmh, C.vignetteFromKmh, C.streakFullKmh + 10) + C.boosterVignette * boostK;
-      Object.assign(state, { kmh, streakK, lineK, vigK, boostK });
+      const blurK = edge * (C.blur * smooth(kmh, C.blurFromKmh, C.blurFullKmh) + C.boosterBlur * boostK * smooth(kmh, 60, 160));
+      Object.assign(state, { kmh, streakK, lineK, vigK, boostK, blurK });
 
       // 진행 방향 기준 좌표 (공중·벽 위에서도 차 기준)
       if (v > 1) dir.copy(car.vel).normalize();
@@ -216,8 +230,9 @@ export function createSpeedFx(scene, cfg = {}) {
       up.copy(car.up);
       side.crossVectors(dir, up).normalize();
       up.crossVectors(side, dir).normalize();
-      base.set(0, 1.2 - 2.3, 0); // 카메라(차 위 약 2.3 m)보다 조금 아래가 줄기들의 가운데
       const camPos = camera.position;
+      base.set(0, tmp.subVectors(car.pos, camPos).dot(up), 0); // 카메라에서 본 길바닥 높이
+      findFocus(camera, car);
 
       // 바람 줄기
       mesh.visible = streakK > 0.01;
@@ -242,21 +257,23 @@ export function createSpeedFx(scene, cfg = {}) {
           tmp.subVectors(s.p, camPos);
           const a = tmp.dot(dir);
           const rr = tmp.addScaledVector(dir, -a).length(); // 카메라에서 옆으로 떨어진 거리: 가까이 스치는 줄기는 흐리게 (굵은 빛기둥 방지)
-          const fade = s.alive ? smooth(a, -3, near + 2) * (1 - smooth(a, far * 0.6, far)) * smooth(rr, 3.5, 9) : 0;
+          const fade = s.alive ? smooth(a, -3, near + 2) * (1 - smooth(a, far * 0.6, far)) * (s.road ? smooth(rr, 1.2, 2.6) * (car.grounded ? 1 : 0) : smooth(rr, 3.5, 8)) : 0;
           const k = Math.min(1, C.streakOpacity * streakK * s.b * fade);
           tail.copy(s.p).addScaledVector(dir, -len);
           toCam.subVectors(camPos, s.p);
-          wv.crossVectors(dir, toCam).normalize().multiplyScalar(C.streakWidth * (1 + Math.max(0, a) * 0.015));
+          wv.crossVectors(dir, toCam).normalize().multiplyScalar(C.streakWidth * (s.road ? 0.6 : 1) * (1 + Math.max(0, a) * 0.015));
           pos[o] = s.p.x + wv.x, pos[o + 1] = s.p.y + wv.y, pos[o + 2] = s.p.z + wv.z;
           pos[o + 3] = s.p.x - wv.x, pos[o + 4] = s.p.y - wv.y, pos[o + 5] = s.p.z - wv.z;
           pos[o + 6] = tail.x + wv.x, pos[o + 7] = tail.y + wv.y, pos[o + 8] = tail.z + wv.z;
           pos[o + 9] = tail.x - wv.x, pos[o + 10] = tail.y - wv.y, pos[o + 11] = tail.z - wv.z;
-          // 앞쪽(머리)이 밝고 꼬리로 갈수록 사라짐 (더하기 혼합이라 검정 = 투명). 부스터 때는 살짝 초록빛
-          const rk = 1 - 0.25 * boostK, bk = 1 - 0.3 * boostK;
-          col[o] = col[o + 3] = rk * k;
-          col[o + 1] = col[o + 4] = k;
-          col[o + 2] = col[o + 5] = bk * k;
-          col[o + 6] = col[o + 7] = col[o + 8] = col[o + 9] = col[o + 10] = col[o + 11] = 0;
+          // 앞쪽(머리)이 진하고 꼬리로 갈수록 투명. 러시·부스터 때는 살짝 금빛
+          const c = i * 16;
+          for (let j = 0; j < 16; j += 4) {
+            col[c + j] = s.dark ? 0.02 : 1;
+            col[c + j + 1] = s.dark ? 0.035 : 1 - 0.12 * boostK;
+            col[c + j + 2] = s.dark ? 0.08 : 1 - 0.4 * boostK;
+            col[c + j + 3] = j < 8 ? k : 0;
+          }
         }
         geo.attributes.position.needsUpdate = true;
         geo.attributes.color.needsUpdate = true;
@@ -265,7 +282,7 @@ export function createSpeedFx(scene, cfg = {}) {
         for (const s of S) s.alive = false;
       }
 
-      drawOverlay(dt, lineK, vigK, boostK, camera, car);
+      drawOverlay(dt, lineK, vigK, boostK);
 
       // 바람 소리
       if (ctx && A) {

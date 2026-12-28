@@ -123,7 +123,7 @@ export function createRushFx(s) {
 
 // ---------------------------------------------------------------- 소리: 모두 합성음, 공용 믹서(audioMix.js)를 지나므로 볼륨·N·일시정지를 그대로 따름
 function createRushSound() {
-  let ctx = null, noise = null, loop = null, on = false;
+  let ctx = null, noise = null, loop = null, turbine = null, turbineGain = null, on = false;
   const wake = () => {
     if (ctx) return;
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -144,6 +144,21 @@ function createRushSound() {
       loop.gain.value = 0;
       src.connect(bp).connect(loop).connect(ctx.destination);
       src.start();
+      // 터빈: 쓰는 동안 음이 점점 올라감 → 계속 더 빨라지는 느낌
+      const soft = ctx.createBiquadFilter();
+      soft.type = 'lowpass';
+      soft.frequency.value = 900;
+      turbineGain = ctx.createGain();
+      turbineGain.gain.value = 0;
+      soft.connect(turbineGain).connect(ctx.destination);
+      turbine = [1, 1.507].map((mul) => {
+        const o = ctx.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.value = 130 * mul;
+        o.connect(soft);
+        o.start();
+        return { o, mul };
+      });
     } catch {
       ctx = null;
     }
@@ -192,7 +207,13 @@ function createRushSound() {
     hold(want) {
       if (!ctx || want === on) return;
       on = want;
-      loop.gain.setTargetAtTime(want ? 0.05 : 0, ctx.currentTime, want ? 0.12 : 0.06);
+      const now = ctx.currentTime;
+      loop.gain.setTargetAtTime(want ? 0.09 : 0, now, want ? 0.12 : 0.06);
+      turbineGain.gain.setTargetAtTime(want ? 0.022 : 0, now, want ? 0.15 : 0.12);
+      for (const { o, mul } of turbine) {
+        o.frequency.cancelScheduledValues(now);
+        o.frequency.setTargetAtTime((want ? 330 : 130) * mul, now, want ? 1.3 : 0.2);
+      }
     },
   };
 }
