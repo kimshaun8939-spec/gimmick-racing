@@ -53,6 +53,9 @@ function touchButtons(mode) {
   if (mode.buttons) mode.buttons.forEach((t, i) => add('m', t, 'm' + (i + 1), 20 + (2 - i) * 76)); else if (mode.how[1]) add('a', mode.act || ACT[mode.id], 'act');
   if (mode.fire) { T.lastChild.style.right = '150px'; add('a', mode.fire, 'fire'); }
 }
+// 에너지 바: 모은 양, 쓰는 중 남은 양(흐리게), 흰 선 = 쓸 수 있는 최소
+const enBar = document.createElement('div'); enBar.id = 'en'; enBar.innerHTML = '<kbd>W</kbd><div><u></u><i></i><s></s></div>'; hud.append(enBar);
+function bar(e, left, min) { enBar.style.setProperty('--e', e.toFixed(3)); enBar.style.setProperty('--b', left.toFixed(3)); enBar.style.setProperty('--m', min); enBar.className = e >= 1 ? 'ok full' : e >= min ? 'ok' : ''; $('#touch .a:last-child')?.classList.toggle('dim', e < min); }
 let steer = 0;
 function controls(dt) {
   const want = (held.has('r') ? 1 : 0) - (held.has('l') ? 1 : 0); steer += (want - steer) * ease(want ? 14 : 18, dt);
@@ -76,20 +79,21 @@ async function start(mode, { auto = false } = {}) {
     hit(k, text) { this.hits++; if (mode.guard?.(this, k)) return; this.st.v *= 1 - k; this.boost = 0; sound.bad(); this.say(text, 'bad'); this.sparkAt(player.view.pos, '#ffb27a', 16); },
     say(text, cls = '') { const p = $('#pill'); p.textContent = text; p.className = 'on ' + cls; this.sayT = this.t + 0.9; },
     cue(t) { if (coarse) t = t.replace(/Space|Shift/, mode.act || ACT[mode.id]).replace('W ', '').replace(/ \([JKL]\)/, ''); const c = $('#cue'); if (c.textContent !== t) c.textContent = t; }, info(t) { const c = $('#hInfo'); if (c.textContent !== t) c.textContent = t; },
+    bar,
     sparkAt(p, col, n) { this.sparks.emit(p, player.view.vel.clone().multiplyScalar(0.7), col, n); },
     spark(col, n, side = 0) { const v = player.view, p = v.pos.clone().addScaledVector(v.up, 0.2).addScaledVector(v.fwd, -1.8); if (side) p.addScaledVector(new THREE.Vector3().crossVectors(v.fwd, v.up), side * 0.9); this.sparks.emit(p, v.vel.clone().multiplyScalar(0.75), col, n, 3); },
   };
   window.game = G; G.post = createPostFx(renderer, scene, camera, () => coarse ? 'low' : 'high', mode.post || 'lab');
   mode.build(G); $('#hName').textContent = mode.name; $('#pill').className = ''; G.cue(''); G.info('');
   $('#keys').innerHTML = mode.how.map(([k, t]) => `<div>${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')}${t}</div>`).join('') + '<div><kbd>R</kbd>처음부터 <kbd style="margin-left:8px">Esc</kbd>목록</div>';
-  touchButtons(mode); hud.hidden = false; frame(0.001);
+  touchButtons(mode); enBar.hidden = !mode.fire; hud.hidden = false; frame(0.001);
   try { await renderer.compileAsync(scene, camera); } catch {}
   history.replaceState(null, '', location.pathname + location.search + '#' + mode.id);
   panel.innerHTML = ''; last = performance.now(); raf = requestAnimationFrame(loop);
   if (auto || data[mode.id]?.best) go(); else intro(mode);
 }
 function intro(mode) {
-  const k = coarse ? mode.how.map(([a, t], i) => [i ? (i > 1 ? mode.fire : mode.act || ACT[mode.id] || '오른쪽 버튼') : '◀ ▶', t.replace(/ \((?:(?:1 2 3|↑ )도 돼요|양쪽 Shift, Space)\)/, '')]) : mode.how;
+  const k = coarse ? mode.how.map(([a, t], i) => [i ? (i > 1 ? mode.fire : mode.act || ACT[mode.id] || '오른쪽 버튼') : '◀ ▶', t.replace(/ \((?:(?:1 2 3|↑ )도 돼요|Space도)\)/, '')]) : mode.how;
   panel.innerHTML = `<div class="sheet"><div class="box"><h2>${mode.name}</h2><p>${mode.tip}</p><div class="how">${k.map(([a, t]) => `<div><span>${(coarse ? [a] : a.split(' ')).map((x) => `<kbd>${x}</kbd>`).join('')}</span><span>${t}</span></div>`).join('')}</div><p style="margin:-6px 0 18px">가속은 자동이고 브레이크는 없어요. ${mode.note || ''}</p><div class="btns"><button class="main" data-a="go">달리기</button><button data-a="demo">시범 보기</button><button data-a="menu">목록</button></div></div></div>`;
 }
 function go() { if (!G) return; panel.innerHTML = ''; held.clear(); pressed.clear(); G.state = 'run'; sound.tone(300, 600, 0.3, 0.12); if (G.auto) G.say('시범 운전'); }
