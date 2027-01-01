@@ -80,7 +80,7 @@ async function start(mode, { auto = false, pick = false, race = !auto && data.ra
   const car = carOf(data.car), look = mode.hero ? { create: car.create } : cfg[0].cars.find((c) => c.id === mode.car).look;
   const player = new Player(scene, track, look, cfg[1].speedFx, cfg[1].camera); player.fx.setMuted(muted);
   G = {
-    main: true, mode, car, fxId: Q.get('fx') || fxOf(), scene, track, home: track, world, sections, player, sound, auto, state: 'ready', t: 0, boost: 0, combo: 0, wins: 0, hits: 0, top: 0, frames: [],
+    main: true, mode, car, fxId: Q.get('fx'), scene, track, home: track, world, sections, player, sound, auto, state: 'ready', t: 0, boost: 0, combo: 0, wins: 0, hits: 0, top: 0, frames: [],
     st: { s: 12, x: 0, th: 0, h: 0, v: 55, vx: 0, nose: 0, roll: 0, steer: 0 }, sparks: new Sparks(scene),
     gain(a, text) { this.st.v += a; this.boost = Math.min(1, this.boost + 0.35 + a * 0.06); this.wins++; sound.good(this.combo); if (text) this.say(text, 'good'); },
     hit(k, text) { this.hits++; if (mode.guard?.(this, k)) return; this.st.v *= 1 - k; this.boost = 0; sound.bad(); this.say(text, 'bad'); this.sparkAt(player.view.pos, '#ffb27a', 16); },
@@ -145,9 +145,6 @@ function finish() {
   setTimeout(() => { if (G !== g) return; const r = G.result;
     panel.innerHTML = `<div class="sheet"><div class="box"><h2>${auto ? '시범 끝' : old && r.time < old ? '최고 기록!' : '도착!'}</h2><p>${g.rivals ? `<b class="place">${g.place}등</b> / ${g.rivals.list.length + 1}대 · ` : ''}${m.name}${!auto && old ? ` · 내 최고 ${Math.min(old, r.time).toFixed(1)}초` : ''}</p><div class="nums"><div><b>${r.time.toFixed(1)}초</b><span>시간</span></div><div><b>${r.avg}</b><span>평균 km/h</span></div><div><b>${r.top}</b><span>최고 km/h</span></div><div><b>${r.wins}번</b><span>빨라진 횟수</span></div></div>${auto ? '' : `<div class="rate"><span>재미있었나요?</span>${[1, 2, 3, 4, 5].map((n) => `<button data-star="${n}" class="${n <= (d.star || 0) ? 'on' : ''}" aria-label="${n}점">★</button>`).join('')}</div>`}<div class="btns"><button class="main" data-a="again">${auto ? '직접 달리기' : '한 번 더'}</button><button data-a="next" data-id="${nx.id}">다음: ${nx.name}</button><button data-a="menu">목록</button></div></div></div>`; }, 900);
 }
-/** 에너지 모습 후보 고르기 */
-const EFFECTS = FX.EFFECTS || [], fxOf = () => (EFFECTS.find((f) => f.id === data.fx) || EFFECTS[0])?.id;
-const looks = () => EFFECTS.length < 2 ? '' : `<div class="looks" role="radiogroup" aria-label="에너지 모습"><span>에너지 모습</span>${EFFECTS.map((f) => `<button role="radio" aria-checked="${f.id === fxOf()}" data-fx="${f.id}" title="${f.line || ''}">${f.name}</button>`).join('')}</div>`;
 /** 차 고르기: 메뉴에서는 차고 아래 줄, 설명 창에서는 작은 줄 */
 const picks = () => { const now = carOf(data.car).id; return `<div class="picks" role="radiogroup" aria-label="차 고르기">${CARS.map((c) => `<button class="pick" role="radio" aria-checked="${c.id === now}" data-car="${c.id}" style="--c:${c.color}"><b>${c.name}</b><span>${c.kind}</span></button>`).join('')}</div>`; };
 const spec = (c) => `<h2 style="--c:${c.color}">${c.name}<small>${c.kind}</small></h2><p>${c.line}</p><dl style="--c:${c.color}">${Object.entries(c.bars).map(([k, v]) => `<dt>${k}</dt><dd style="--v:${v / 5}"></dd>`).join('')}</dl>`;
@@ -156,16 +153,15 @@ function roomLoop(now) { raf = requestAnimationFrame(roomLoop); const dt = (now 
 function menu() {
   stop(); hud.hidden = true; history.replaceState(null, '', location.pathname + location.search); const mine = MODES.filter((m) => m.hero), old = MODES.filter((m) => !m.hero);
   const card = (m, i) => { const d = data[m.id] || {}; return `<button class="map${i ? '' : ' lead'}" data-id="${m.id}"><img src="lab/img/${m.id}.jpg" alt="" ${i > 3 ? 'loading="lazy"' : ''}><div><b>${m.name}</b><p>${m.line}</p><small>${d.best ? `내 최고 ${d.best.toFixed(1)}초` : ''}</small></div></button>`; };
-  panel.innerHTML = `<div class="lobby"><section class="stage"><header><h1>에너지 드리프트</h1><a href="./">원래 게임으로</a></header><div class="view" title="끌어서 돌려 보기"></div><div class="spec">${spec(carOf(data.car))}</div>${looks()}${picks()}</section><section class="maps"><h2>맵을 고르면 바로 달려요</h2><div class="vs" role="radiogroup" aria-label="달리는 방식">${[['1', '상대 3대와'], ['0', '혼자 기록 재기']].map(([v, t]) => `<button role="radio" data-race="${v}" aria-checked="${(data.race !== false) === (v === '1')}">${t}</button>`).join('')}</div>${mine.map(card).join('')}<details><summary>먼저 만든 다른 주행 방식 ${old.length}가지</summary><div>${old.map((m) => card(m, 9)).join('')}</div></details></section></div>`;
-  room ||= new Garage(renderer, data.car, fxOf()); last = performance.now(); raf = requestAnimationFrame(roomLoop);
+  panel.innerHTML = `<div class="lobby"><section class="stage"><header><h1>에너지 드리프트</h1><a href="./">원래 게임으로</a></header><div class="view" title="끌어서 돌려 보기"></div><div class="spec">${spec(carOf(data.car))}</div>${picks()}</section><section class="maps"><h2>맵을 고르면 바로 달려요</h2><div class="vs" role="radiogroup" aria-label="달리는 방식">${[['1', '상대 3대와'], ['0', '혼자 기록 재기']].map(([v, t]) => `<button role="radio" data-race="${v}" aria-checked="${(data.race !== false) === (v === '1')}">${t}</button>`).join('')}</div>${mine.map(card).join('')}<details><summary>먼저 만든 다른 주행 방식 ${old.length}가지</summary><div>${old.map((m) => card(m, 9)).join('')}</div></details></section></div>`;
+  room ||= new Garage(renderer, data.car, Q.get('fx')); last = performance.now(); raf = requestAnimationFrame(roomLoop);
 }
 panel.addEventListener('pointerdown', (e) => { if (e.target.closest('.view')) grab = e.clientX; }); addEventListener('pointermove', (e) => { if (grab != null) { pull += e.clientX - grab; grab = e.clientX; } }); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { grab = null; });
 panel.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.star) { data[G.mode.id].star = +b.dataset.star; save(data); panel.querySelectorAll('[data-star]').forEach((x) => x.classList.toggle('on', +x.dataset.star <= +b.dataset.star)); return; }
-  if (b.dataset.car) { const same = b.dataset.car === carOf(data.car).id; data.car = b.dataset.car; save(data); if (G?.state === 'ready') return same ? 0 : start(G.mode, { pick: true }); if (!same) { room?.load(data.car, fxOf()); $('.spec').innerHTML = spec(carOf(data.car)); } panel.querySelectorAll('[data-car]').forEach((x) => x.setAttribute('aria-checked', x === b)); return; }
+  if (b.dataset.car) { const same = b.dataset.car === carOf(data.car).id; data.car = b.dataset.car; save(data); if (G?.state === 'ready') return same ? 0 : start(G.mode, { pick: true }); if (!same) { room?.load(data.car, Q.get('fx')); $('.spec').innerHTML = spec(carOf(data.car)); } panel.querySelectorAll('[data-car]').forEach((x) => x.setAttribute('aria-checked', x === b)); return; }
   if (b.dataset.race) { data.race = b.dataset.race === '1'; save(data); panel.querySelectorAll('[data-race]').forEach((x) => x.setAttribute('aria-checked', x === b)); return; }
-  if (b.dataset.fx) { data.fx = b.dataset.fx; save(data); room?.load(data.car, data.fx); panel.querySelectorAll('[data-fx]').forEach((x) => x.setAttribute('aria-checked', x === b)); return; }
   const a = b.dataset.a, id = b.dataset.id;
   if (id) return start(MODES.find((m) => m.id === id));
   if (a === 'go') { b.blur(); go(); } if (a === 'demo') start(G.mode, { auto: true }); if (a === 'menu') menu(); if (a === 'again') { const m = G.mode; start(m); }

@@ -26,6 +26,11 @@ function orbits(t, gates) {
   return out;
 }
 
+/** 길 위를 흐르는 플라즈마: x = 퍼진 몸통, y = 밝은 심. x는 -1~1, y는 길 거리(m) */
+export const FLOW = `float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),f.x),f.y);}
+      vec2 flow(float x,float y,float t){float sway=(n2(vec2(y*.07-t*.8,3.))-.5)*.7,u=x-sway*(1.-x*x);float w=n2(vec2(u*1.3+7.,y*.12-t*1.3));
+      float a=n2(vec2(u*3.2+w*2.6,y*.11-t*2.1)),b=n2(vec2(u*6.5-w*3.1,y*.2-t*3.1+9.)),e=exp(-u*u*4.5)*smoothstep(1.,.7,abs(x));
+      float r1=pow(1.-abs(2.*a-1.),5.),r2=pow(1.-abs(2.*b-1.),7.);return vec2((.22+.5*a+r1*.65+r2*.3)*e,(pow(r1,2.5)+r2*r1*.8)*exp(-u*u*6.)*smoothstep(1.,.7,abs(x)));}`;
 const time = { value: 0 }, live = { value: 0 };
 function railMesh(list) {
   const P = [], A = [], I = [], o = spot();
@@ -33,12 +38,10 @@ function railMesh(list) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('a', new THREE.Float32BufferAttribute(A, 4)); g.setIndex(I);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, blending: THREE.AdditiveBlending, uniforms: { t: time, on: live, at: { value: 0 }, c: { value: new THREE.Color('#59ffd2') } },
     vertexShader: 'attribute vec4 a;varying vec4 v;void main(){v=a;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec4 v;uniform float t,on,at;uniform vec3 c;float h(float n){return fract(sin(n)*43758.5);}float no(float x){float i=floor(x),f=fract(x);return mix(h(i),h(i+1.),f*f*(3.-2.*f));}
-      void main(){float x=v.x,y=v.y,me=on*(1.-step(.5,abs(v.w-at)));
-      float w=(no(y*.55-t*9.)-.5)*.5+(no(y*1.9+t*14.)-.5)*.22, w2=(no(y*.5+t*7.+40.)-.5)*.7, d=fwidth(x)*.8;
-      float core=smoothstep(.09+d,.02,abs(x-w*(1.+me)))+.55*smoothstep(.06+d,.01,abs(x-w2*(1.+me))), halo=exp(-x*x*7.)*.3;
-      float edge=smoothstep(.05+d,.0,abs(abs(x)-.93)), chev=smoothstep(.62,.7,fract((y-abs(x)*2.2)/9.-t*1.5))*smoothstep(.95,.3,abs(x))*.28;
-      gl_FragColor=vec4((c*(core*(.9+me)+halo*(1.+me*1.6)+edge*.55+chev)+vec3(1.)*core*.35*(1.+me))*v.z,1.);}` }));
+    fragmentShader: `varying vec4 v;uniform float t,on,at;uniform vec3 c;${FLOW}
+      void main(){float x=v.x,y=v.y,me=on*(1.-step(.5,abs(v.w-at)));vec2 q=flow(x/(1.+.35*me),y,t*(1.+.25*me));
+      float d=fwidth(x),edge=smoothstep(.04+d,.0,abs(abs(x)-.95))*.35,chev=smoothstep(.62,.7,fract((y-abs(x)*2.2)/9.-t*1.5))*smoothstep(.95,.3,abs(x))*.16;
+      gl_FragColor=vec4((c*(q.x*(.75+.7*me)+edge+chev)+mix(c,vec3(1.),.6)*q.y*(.8+.6*me))*v.z,1.);}` }));
   m.frustumCulled = false; m.renderOrder = 2; return m;
 }
 /** 문: 안쪽으로 휘어 오르는 금속 날개 한 쌍. 안쪽 날을 따라 빛줄, 바닥에는 화살 세 개. k: 빛나는 정도(0이면 금속), u: 빛이 흐르는 자리 */

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { Body, clamp, lerp, spot } from './core.js';
 import { CARS } from './cars.js';
 import * as FX from './energy.js';
+import { FLOW } from './gimmicks.js';
 
 const LEN = 5, NODES = 260, LIFE = 5, WAVE = 0.25, REACH = 190;
 const mute = Object.fromEntries(['tone', 'good', 'bad', 'tick', 'burst', 'leap', 'charge', 'sip'].map((k) => [k, () => {}]));
@@ -45,14 +46,14 @@ export class Rivals {
     const q = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), C = (n, k) => new THREE.InstancedBufferAttribute(new Float32Array(n * k), k).setUsage(THREE.DynamicDrawUsage); q.setAttribute('ic', this.nc = C(NODES, 3)); q.setAttribute('il', this.nl = C(NODES, 2)); this.time = { value: 0 };
     const mat = (vs, fs) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -5, uniforms: { t: this.time }, vertexShader: `attribute vec3 ic;attribute vec2 il;varying vec3 c;varying vec2 l,u;varying vec3 p;void main(){c=ic;l=il;u=uv;p=position;${vs}}`, fragmentShader: `varying vec3 c;varying vec2 l,u;varying vec3 p;uniform float t;${fs}` });
     const AT = 'gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);';
-    this.floor = new THREE.InstancedMesh(q, mat(AT, `void main(){float x=u.x*2.-1.,y=l.y*${LEN}.+u.y*${LEN}.,w=sin(y*.9-t*5.)*.22+sin(y*2.3+t*7.)*.1,a=exp(-pow((x-w)*6.,2.))+.55*exp(-pow((x+w*1.4)*8.,2.)),g=exp(-x*x*5.)*.22;float s=step(.82,fract(sin(dot(floor(vec2(x*9.,y*3.)),vec2(12.9,78.2)))*43758.5+t*.7));gl_FragColor=vec4((c*(a+g+s*.5*exp(-x*x*3.))+vec3(1.)*a*.25)*l.x,1.);}`), NODES);
+    this.floor = new THREE.InstancedMesh(q, mat(AT, `${FLOW}void main(){float x=u.x*2.-1.,y=l.y*${LEN}.+u.y*${LEN}.;vec2 q=flow(x,y,t*.55);gl_FragColor=vec4((c*q.x*1.1+mix(c,vec3(1.),.55)*q.y)*l.x,1.);}`), NODES);
     const P = [], U = [], I = []; for (let i = 0; i <= 24; i++) { const a = (i / 24 - 0.5) * 2, x = a * 4.4, z = -a * a * 3.4; for (const h of [0, 1]) { P.push(x * (1 - h * 0.06), h * 1.7 * (1 - a * a * 0.75), z - h * 0.9); U.push(i / 24, h); } if (i < 24) { const b = i * 2; I.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); } }
     const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); w.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); w.setIndex(I); w.setAttribute('ic', this.wc = C(8, 3)); w.setAttribute('il', this.wl = C(8, 2));
     this.crest = new THREE.InstancedMesh(w, mat(AT, 'void main(){float e=1.-pow(abs(u.x*2.-1.),3.),b=pow(1.-u.y,1.6),r=smoothstep(.6,1.,sin(u.x*70.+u.y*9.-t*30.)*.5+.5)*.5*(1.-u.y);gl_FragColor=vec4((c*(b*1.2+r)+vec3(1.)*smoothstep(.16,.0,u.y)*.8)*e*l.x,1.);}'), 8);
     for (const m of [this.floor, this.crest]) { m.frustumCulled = false; m.count = 0; m.renderOrder = 3; scene.add(m); }
   }
   /** 길에 에너지를 흘림 */
-  drop(g, s, x, e, own) { const n = this.nodes[this.next = (this.next + 1) % NODES]; if (s < 1 || s > g.track.length - 1) return; Object.assign(n, { life: LIFE, track: g.track, s, x: clamp(x, -g.track.W + 1, g.track.W - 1), e, own, col: new THREE.Color(g.car.color), gone: 0 }); g.track.place(n.s, n.x, 0.09, this.o); n.m = new THREE.Matrix4().makeBasis(this.o.right.clone().multiplyScalar(2.6), this.o.up.clone(), this.o.fwd.clone().multiplyScalar(LEN)).setPosition(this.o.pos); }
+  drop(g, s, x, e, own) { const n = this.nodes[this.next = (this.next + 1) % NODES]; if (s < 1 || s > g.track.length - 1) return; for (const o of this.nodes) if (o !== n && o.life > 0 && o.track === g.track && Math.abs(o.s - s) < LEN * 0.8 && Math.abs(o.x - x) < 2) o.gone = 1; Object.assign(n, { life: LIFE, track: g.track, s, x: clamp(x, -g.track.W + 1, g.track.W - 1), e, own, col: new THREE.Color(g.car.color), gone: 0 }); g.track.place(n.s, n.x, 0.09, this.o); n.m = new THREE.Matrix4().makeBasis(this.o.right.clone().multiplyScalar(2.6), this.o.up.clone(), this.o.fwd.clone().multiplyScalar(LEN)).setPosition(this.o.pos); }
   /** 충격파 쏘기 */
   wave(g) {
     if (g.e < WAVE) { g.say('충격파에는 에너지가 조금 더 필요해요', ''); return false; } if (high(g) > 1.5 || this.waves.length > 7) return false;
@@ -103,7 +104,7 @@ export class Rivals {
       const b = R.player, v = b.view; b.track = R.track; b.pose(R.st, dt, G.t, R.boost); b.first = false; const d = v.pos.distanceTo(G.player.view.pos), near = d < 420; b.model.root.visible = near; if (!near) b.blob.visible = false;
       const q = R.burn, left = q ? 1 - q.t / q.T : 0; R.fx.hold = R.hold; if (near) R.fx.update(Math.max(R.e, q ? q.e * left : 0), R.dir && !q ? R.load : 0, q ? (0.45 + 0.55 * q.e) * Math.min(1, 0.35 + left) : 0, dt, G.t, left);
     }
-    let n = 0; for (const q of this.nodes) if (q.life > 0) { this.floor.setMatrixAt(n, q.m); this.nc.setXYZ(n, q.col.r, q.col.g, q.col.b); this.nl.setXY(n, Math.min(1, q.life / 1.4) * (q.gone ? 1.6 : 1), Math.round(q.s / LEN) % 64); n++; } this.floor.count = n;
+    let n = 0; for (const q of this.nodes) if (q.life > 0) { this.floor.setMatrixAt(n, q.m); this.nc.setXYZ(n, q.col.r, q.col.g, q.col.b); this.nl.setXY(n, Math.min(1, q.life / 1.4) * (q.gone ? 1.1 : 0.72), Math.round(q.s / LEN) % 64); n++; } this.floor.count = n;
     let k = 0; for (const w of this.waves) { w.track.place(w.s, w.x, 0.05, this.o); this.crest.setMatrixAt(k, this.M.makeBasis(this.o.right, this.o.up, this.o.fwd).setPosition(this.o.pos)); this.wc.setXYZ(k, w.col.r, w.col.g, w.col.b); this.wl.setXY(k, clamp(3 - w.d / REACH * 1.5, 0, 1), 0); k++; } this.crest.count = k;
     for (const m of [this.floor, this.crest]) { m.instanceMatrix.needsUpdate = true; } for (const a of [this.nc, this.nl, this.wc, this.wl]) a.needsUpdate = true;
     const t = `${G.state === 'done' ? G.place : this.place()} / ${this.all.length}`; if (this.rank.textContent !== t) this.rank.textContent = t;
