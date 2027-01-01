@@ -4,9 +4,10 @@ import { makeTrack, buildWorld, Player, Sparks, sound, envMap, clamp, lerp, ease
 import { MODES as MORE } from './modes.js';
 import { energy } from './energyMode.js';
 import { dam } from './damMode.js';
+import { port } from './portMode.js';
 import { createPostFx } from '../src/postFx.js';
 
-const MODES = [dam, energy, ...MORE];
+const MODES = [port, dam, energy, ...MORE];
 const $ = (q) => document.querySelector(q), hud = $('#hud'), panel = $('#panel'), Q = new URLSearchParams(location.search);
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (v) => { try { localStorage.setItem('gimmick.lab', JSON.stringify(v)); } catch {} };
@@ -68,12 +69,12 @@ async function start(mode, { auto = false } = {}) {
   panel.innerHTML = '<div class="load">코스를 만드는 중…</div>'; await new Promise((r) => setTimeout(r, 30));
   cfg ||= await Promise.all(['cars', 'car'].map((f) => fetch(`data/${f}.json`).then((r) => r.json())));
   const scene = new THREE.Scene(); scene.environment = ENV ||= envMap(renderer);
-  const track = makeTrack(mode.track), sections = mode.sections?.(track.length);
+  const track = mode.net ? mode.net() : makeTrack(mode.track), sections = mode.sections?.(track.length);
   const world = mode.world ? mode.world(scene, track) : buildWorld(scene, track, mode.theme, mode.id.length * 97 + mode.id.charCodeAt(0), { sections, avoid: mode.track.arc && track.turns.map((t) => { const f = track.frame((t.s0 + t.s1) / 2), k = t.sign * t.R / Math.hypot(f.r.x, f.r.z); return { x: f.p.x + f.r.x * k, z: f.p.z + f.r.z * k, r: t.R }; }) });
   const look = mode.hero ? { hero: true } : cfg[0].cars.find((c) => c.id === mode.car).look;
   const player = new Player(scene, track, look, cfg[1].speedFx, cfg[1].camera); player.fx.setMuted(muted);
   G = {
-    mode, scene, track, world, sections, player, sound, auto, state: 'ready', t: 0, boost: 0, combo: 0, wins: 0, hits: 0, top: 0, frames: [],
+    mode, scene, track, home: track, world, sections, player, sound, auto, state: 'ready', t: 0, boost: 0, combo: 0, wins: 0, hits: 0, top: 0, frames: [],
     st: { s: 12, x: 0, th: 0, h: 0, v: 55, vx: 0, nose: 0, roll: 0, steer: 0 }, sparks: new Sparks(scene),
     gain(a, text) { this.st.v += a; this.boost = Math.min(1, this.boost + 0.35 + a * 0.06); this.wins++; sound.good(this.combo); if (text) this.say(text, 'good'); },
     hit(k, text) { this.hits++; if (mode.guard?.(this, k)) return; this.st.v *= 1 - k; this.boost = 0; sound.bad(); this.say(text, 'bad'); this.sparkAt(player.view.pos, '#ffb27a', 16); },
@@ -105,7 +106,7 @@ function step(dt) {
   G.mode.step(G, dt, c);
   if (s.v > BASE) s.v -= (0.5 + (s.v - BASE) * 0.04) * dt; else s.v += 9 * dt; // 잘하면 쌓이고 쉬면 천천히 식음
   s.v = clamp(s.v, 42, 140); G.top = Math.max(G.top, s.v); G.boost = Math.max(0, G.boost - dt * 1.1); G.acc = lerp(G.acc || 0, (s.v - v0) / dt, 0.05);
-  if (s.s > G.track.length - 60) finish();
+  if (G.track === G.home && s.s > G.track.length - 60) finish();
 }
 function autoControls() { const a = G.mode.auto(G), act = !!a.act, c = { steer: a.steer || 0, act, actP: act && !G.pa, fire: !!a.fire, fireP: !!a.fire && !G.pf, m: a.m || 0 }; G.pa = act; G.pf = !!a.fire; return c; }
 let acc = 0;
@@ -117,7 +118,7 @@ function frame(dt) {
   G.world.sky.position.copy(camera.position); G.world.lamp.position.copy(camera.position).addScaledVector(camera.up, 12); G.world.lamp.target.position.copy(G.player.view.pos);
   const f = G.player.fx.state; G.post.setSpeedBlur(matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : f.blurK, f.fx, f.fy); G.post.render();
   sound.engine(G.st.v, G.state === 'run');
-  $('#hSpd').textContent = Math.round(G.st.v * 3.6); $('.spd').className = 'spd ' + (G.boost > 0.3 ? 'up' : ''); $('#hTime').textContent = (G.end ?? G.t).toFixed(1); $('.bar i').style.width = clamp(G.st.s / (G.track.length - 60) * 100, 0, 100) + '%';
+  $('#hSpd').textContent = Math.round(G.st.v * 3.6); $('.spd').className = 'spd ' + (G.boost > 0.3 ? 'up' : ''); $('#hTime').textContent = (G.end ?? G.t).toFixed(1); $('.bar i').style.width = clamp((G.track.map?.(G.st.s) ?? G.st.s) / (G.home.length - 60) * 100, 0, 100) + '%';
   $('#keys').style.opacity = G.state === 'run' && G.t > 12 ? 0 : 1;
   if (G.sayT && G.t > G.sayT) { $('#pill').className = $('#pill').className.replace('on', ''); G.sayT = 0; }
 }
@@ -128,7 +129,7 @@ function loop(now) {
   frame(dt);
 }
 function finish() {
-  G.state = 'done'; G.end = G.t; sound.charge(0, 0); G.cue(''); held.clear(); sound.good(5); const m = G.mode, d = data[m.id] ||= {}, auto = G.auto; G.result = { time: +G.t.toFixed(2), avg: Math.round(G.track.length / G.t * 3.6), top: Math.round(G.top * 3.6), wins: G.wins, hits: G.hits };
+  G.state = 'done'; G.end = G.t; sound.charge(0, 0); G.cue(''); held.clear(); sound.good(5); const m = G.mode, d = data[m.id] ||= {}, auto = G.auto; G.result = { time: +G.t.toFixed(2), avg: Math.round((G.dist ?? G.home.length) / G.t * 3.6), top: Math.round(G.top * 3.6), wins: G.wins, hits: G.hits };
   const old = d.best; if (!auto) { d.plays = (d.plays || 0) + 1; if (!old || G.t < old) d.best = +G.t.toFixed(2); save(data); }
   const g = G, i = MODES.indexOf(m), nx = MODES[(i + 1) % MODES.length];
   setTimeout(() => { if (G !== g) return; const r = G.result;
@@ -136,7 +137,7 @@ function finish() {
 }
 function menu() {
   stop(); hud.hidden = true; history.replaceState(null, '', location.pathname + location.search);
-  panel.innerHTML = `<div class="menu"><header><div><h1>주행 방식 체험판</h1><p>에너지 드리프트 맵이 두 개예요. 아래에는 먼저 만든 방식 ${MORE.length}가지가 있어요.</p></div><a href="./">원래 게임으로</a></header><div class="grid">${MODES.map((m) => { const d = data[m.id] || {}; return `<button class="card${m === dam ? ' lead' : ''}" data-id="${m.id}"><img src="lab/img/${m.id}.jpg" alt="" loading="lazy"><div><b>${m.name}</b><p>${m.line}</p><small>${d.best ? `<i>${'★'.repeat(d.star || 0)}</i> 내 최고 ${d.best.toFixed(1)}초 · ${d.plays}번 달림` : '아직 안 달려 봤어요'}</small></div></button>`; }).join('')}</div></div>`;
+  panel.innerHTML = `<div class="menu"><header><div><h1>주행 방식 체험판</h1><p>에너지 드리프트 맵이 세 개예요. 아래에는 먼저 만든 방식 ${MORE.length}가지가 있어요.</p></div><a href="./">원래 게임으로</a></header><div class="grid">${MODES.map((m) => { const d = data[m.id] || {}; return `<button class="card${m === port ? ' lead' : ''}" data-id="${m.id}"><img src="lab/img/${m.id}.jpg" alt="" loading="lazy"><div><b>${m.name}</b><p>${m.line}</p><small>${d.best ? `<i>${'★'.repeat(d.star || 0)}</i> 내 최고 ${d.best.toFixed(1)}초 · ${d.plays}번 달림` : '아직 안 달려 봤어요'}</small></div></button>`; }).join('')}</div></div>`;
 }
 panel.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;

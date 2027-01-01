@@ -36,12 +36,45 @@ export function makeTrack({ pieces, arc = false, hill, shape = 'flat', W = 12, f
   }
   for (const g of gaps) for (let i = 0; i < Y.length; i++) { const d = i * DS - g.s0; if (d > -42 && d < 50) Y[i] += g.rise * (d < 0 ? 1 + d / 42 : 1 - d / 50) ** 2; } // 도약대
   const N = K.length, length = (N - 1) * DS;
-  const P = [], T = [], U = [], R = [];
-  let a = 0; const q = V();
+  const P = []; let a = 0; const q = V();
   for (let i = 0; i < N; i++) {
     P.push(V().set(q.x, Y[i] + (hill ? hill(i * DS, length) : 0), q.z));
     a -= K[i] * DS; q.x += Math.sin(a) * DS; q.z += Math.cos(a) * DS;
   }
+  return surface(P, K, { W, flat, rho, bankK, shape, turns, tags, gaps });
+}
+/** 자세 두 개를 반지름 R 원호와 직선으로 잇는 가장 짧은 길. 자세 = {p, a 방향각}. 2 m마다 [x, z] */
+function link(A, B, R) {
+  const TAU = 2 * Math.PI, mod = (v) => ((v % TAU) + TAU) % TAU, cen = (q, sg) => [q.p.x - sg * R * Math.cos(q.a), q.p.z + sg * R * Math.sin(q.a)]; let best = null; // sg +1 오른쪽
+  for (const s0 of [1, -1]) for (const s1 of [1, -1]) {
+    const [ax, az] = cen(A, s0), [bx, bz] = cen(B, s1), dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz), base = Math.atan2(dx, dz); let h = base, L = d;
+    if (s0 !== s1) { if (d < 2 * R) continue; L = Math.sqrt(d * d - 4 * R * R); h = base - s0 * Math.atan2(2 * R, L); }
+    const t0 = mod(-s0 * (h - A.a)), t1 = mod(-s1 * (B.a - h)), len = (t0 + t1) * R + L; if (!best || len < best.len) best = { len, s0, s1, t0, t1, L };
+  }
+  const out = [], { s0, s1, t0, L, len } = best, n = Math.max(1, Math.round(len / DS)), h = len / n / 4; let { x, z } = A.p, a = A.a;
+  for (let i = 0; i < n * 4; i++) { if (i % 4 === 0) out.push([x, z]); const d = (i + 0.5) * h, k = d < t0 * R ? s0 : d < t0 * R + L ? 0 : s1; a -= k * h / R / 2; x += Math.sin(a) * h; z += Math.cos(a) * h; a -= k * h / R / 2; }
+  return out;
+}
+/** 자세들을 차례로 이은 점들 (갈림길용). 자세 = {p, a, R 여기까지 오는 반지름} */
+export function pathThrough(poses) {
+  let pts = []; const marks = [0];
+  for (let i = 1; i < poses.length; i++) { pts.push(...link(poses[i - 1], poses[i], poses[i].R || 90)); marks.push(pts.length); }
+  const e = poses.at(-1).p; pts.push([e.x, e.z]); const n = pts.length, get = (q, i) => i < 0 ? [2 * q[0][0] - q[Math.min(n - 1, -i)][0], 2 * q[0][1] - q[Math.min(n - 1, -i)][1]] : i >= n ? [2 * q[n - 1][0] - q[Math.max(0, 2 * n - 2 - i)][0], 2 * q[n - 1][1] - q[Math.max(0, 2 * n - 2 - i)][1]] : q[i];
+  for (let k = 0; k < 2; k++) { const q = pts; pts = q.map((_, i) => { let x = 0, z = 0; for (let j = -9; j <= 9; j++) { const g = get(q, i + j); x += g[0]; z += g[1]; } return [x / 19, z / 19]; }); } // 원호와 직선 사이를 부드럽게
+  return pts.map(([x, z], i) => { let j = 0; while (j < marks.length - 2 && i > marks[j + 1]) j++; const flat = j === marks.length - 2 ? 32 : 0, u = clamp((i - marks[j]) / (marks[j + 1] - marks[j] - flat) / (poses[j + 1].up || 1), 0, 1); return V().set(x, lerp(poses[j].p.y, poses[j + 1].p.y, u * u * (3 - 2 * u)), z); });
+}
+/** 촘촘한 점들을 따라가는 길 */
+export function trackThrough(pts, { W = 8, bankK = 10 }) {
+  const D = [0]; for (let i = 1; i < pts.length; i++) D.push(D[i - 1] + pts[i].distanceTo(pts[i - 1]));
+  const n = Math.round(D.at(-1) / DS), P = []; for (let i = 0, j = 0; i <= n; i++) { const d = D.at(-1) * i / n; while (j < D.length - 2 && D[j + 1] < d) j++; P.push(V().lerpVectors(pts[j], pts[j + 1], (d - D[j]) / (D[j + 1] - D[j]))); }
+  const k0 = P.map((p, i) => { const a = P[Math.max(0, i - 2)], b = P[Math.min(n, i + 2)]; if (i < 2 || i > n - 2) return 0; const u = Math.atan2(p.x - a.x, p.z - a.z), v = Math.atan2(b.x - p.x, b.z - p.z); return -Math.atan2(Math.sin(v - u), Math.cos(v - u)) / (DS * 2); });
+  const K = k0.map((_, i) => { let t = 0, w = 0; for (let j = -4; j <= 4; j++) if (k0[i + j] !== undefined) { t += k0[i + j]; w++; } return t / w; }), turns = [];
+  for (let i = 0, on = null; i <= n; i++) { const g = Math.abs(K[i]) > 0.0035 ? Math.sign(K[i]) : 0; if (on && g !== on.sign) { on.s1 = i * DS; if (on.s1 - on.s0 > 50) turns.push(on); on = null; } if (g && !on) on = { s0: i * DS, sign: g }; }
+  return surface(P, K, { W, bankK, turns });
+}
+/** 가운데 선(P)과 휘는 정도(K)로 길 면을 만듦 */
+function surface(P, K, { W, flat = 7, rho = 15, bankK = 10, shape = 'flat', turns = [], tags = {}, gaps = [] }) {
+  const N = P.length, length = (N - 1) * DS, T = [], U = [], R = [];
   const up0 = V().set(0, 1, 0);
   for (let i = 0; i < N; i++) {
     const t = V().subVectors(P[Math.min(N - 1, i + 1)], P[Math.max(0, i - 1)]).normalize();

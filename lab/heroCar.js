@@ -43,7 +43,6 @@ const plate = (pts, y, t, bevel = 0.012) => { const s = new THREE.Shape(pts.map(
 /** 옆에서 본 모양 [[z,y]…]을 x 쪽으로 두껍게 */
 const slab = (pts, x, t) => { const s = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y))); return new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 1 }).applyMatrix4(new THREE.Matrix4().makeBasis(V(0, 0, 1), V(0, 1, 0), V(-1, 0, 0))).translate(x + t / 2, 0, 0); };
 
-const WINGV = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
 export function createHero({ paint = '#6434ff' } = {}) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const P = new THREE.MeshPhysicalMaterial({ color: paint, metalness: 0.82, roughness: 0.3, clearcoat: 0.9, clearcoatRoughness: 0.08, iridescence: 0.9, emissive: '#2a0c86', emissiveIntensity: 0.55, iridescenceIOR: 1.7, iridescenceThicknessRange: [260, 420], envMapIntensity: 1.5, side: THREE.DoubleSide });
@@ -115,33 +114,18 @@ export function createHero({ paint = '#6434ff' } = {}) {
     return { hub, spin, front: w.z > 0, r: R };
   }));
 
-  // ---------- 에너지 날개: 검은 뼈대가 뻗고 사이를 빛이 채움 ----------
-  const wingM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { k: { value: 0 }, t: { value: 0 }, e: { value: 1 } }, vertexShader: WINGV, fragmentShader: `varying vec2 vUv;uniform float k,t,e;
-    vec3 pal(float x){x=fract(x)*4.;vec3 a=vec3(.05,.35,1.),b=vec3(.05,.95,1.),c=vec3(.55,.14,1.),d=vec3(1.,.16,.55);return x<1.?mix(a,b,x):x<2.?mix(b,c,x-1.):x<3.?mix(c,d,x-2.):mix(d,a,x-3.);}
-    void main(){float x=vUv.x,y=vUv.y;if(x>k)discard;float w=sin(x*9.-t*7.+y*5.)*.5+.5;float rib=pow(abs(sin(x*15.7)),30.);float ed=pow(abs(y*2.-1.),6.)+pow(x,10.);float tip=exp(-pow((x-k)*14.,2.))*step(k,.99);float cell=pow(abs(sin(y*19.+sin(x*12.)*1.4)),22.);gl_FragColor=vec4(pal(x*.55+y*.25-t*.16)*(.17+.2*w+rib*.5+ed*.75+cell*.28+tip*1.6)*(.45+.75*e),1.);}` });
-  const SP = (u, v) => { const x = 0.9 + 3.1 * u, le = 0.35 - 1.25 * u ** 1.15, ch = lerp(1.45, 0.42, u ** 0.8); return [x, 0.62 + 0.42 * u ** 1.7 + 0.05 * Math.sin(v * Math.PI), le - ch * v]; };
-  const wings = [1, -1].map((s) => {
-    const g = new THREE.Group(); body.add(g); const G = (geo) => (s < 0 ? mirror(geo) : geo);
-    add(G(grid(40, 10, (i, j) => SP(i, j))), wingM, g).renderOrder = 7;
-    const spar = (v, r) => tube(Array.from({ length: 9 }, (_, i) => V(...SP(i / 8, v))), r, 30, 5);
-    const bones = add(G(merge([spar(0, 0.032), spar(0.55, 0.018), slab([[-0.86, 1.0], [-1.1, 1.62], [-1.42, 1.66], [-1.34, 0.98]], 4.0, 0.02)])), carbon, g);
-    const tip = add(G(merge([tube([V(4.0, 1.02, -0.86), V(4.0, 1.62, -1.1), V(4.0, 1.67, -1.42)], 0.014, 16, 5), spar(1, 0.01)])), line, g);
-    g.visible = false; return { g, bones, tip, s };
-  });
-
   // ---------- 움직임 ----------
-  const M = new THREE.Matrix4(), X = V(), q = new THREE.Quaternion(), st = { fly: 0, fast: 0, steer: 0, roll: 0, pitch: 0, spin: 0 }, hue = new THREE.Color();
+  const M = new THREE.Matrix4(), X = V(), q = new THREE.Quaternion(), st = { fast: 0, steer: 0, roll: 0, pitch: 0, spin: 0 }, hue = new THREE.Color();
   return {
     root, line,
     sync(v, dt, time) {
-      const e = (r) => 1 - Math.exp(-r * dt), fly = v.mode === 'fly' ? 1 : 0, fast = v.mode === 'accel' || v.mode === 'fly' ? 1 : 0;
-      st.fly = clamp(st.fly + (fly ? dt / 0.38 : -dt / 0.28), 0, 1); st.fast = lerp(st.fast, fast, e(7)); st.steer = lerp(st.steer, v.steerVisual || 0, e(14)); st.roll = lerp(st.roll, clamp((v.latG || 0) / 30, -1, 1) * 0.045, e(8)); st.spin += v.forwardSpeed * dt;
+      const e = (r) => 1 - Math.exp(-r * dt), fast = v.mode === 'accel' ? 1 : 0;
+      st.fast = lerp(st.fast, fast, e(7)); st.steer = lerp(st.steer, v.steerVisual || 0, e(14)); st.roll = lerp(st.roll, clamp((v.latG || 0) / 30, -1, 1) * 0.045, e(8)); st.spin += v.forwardSpeed * dt;
       root.position.copy(v.pos); X.crossVectors(v.up, v.fwd).normalize(); root.quaternion.setFromRotationMatrix(M.makeBasis(X, v.up, v.fwd));
-      body.rotation.z = st.roll * (1 - st.fly); 
-      for (const w of wheels) { w.hub.rotation.y = w.front ? -st.steer * 0.32 : 0; w.spin.rotation.x = (st.spin / w.r) % 6.2832; w.hub.rotation.z = Math.sign(w.hub.position.x) * st.fly * 0.5; }
+      body.rotation.z = st.roll; 
+      for (const w of wheels) { w.hub.rotation.y = w.front ? -st.steer * 0.32 : 0; w.spin.rotation.x = (st.spin / w.r) % 6.2832; }
       wing.position.y = 1.16 + 0.1 * st.fast; wing.rotation.x = -0.16 * st.fast;
       flameM.uniforms.k.value = st.fast * (0.85 + 0.15 * Math.sin(time * 60)); flameM.uniforms.t.value = time; flames.forEach((f, i) => { f.visible = st.fast > 0.03; f.scale.set(1, 1, (1.1 + 1.5 * (v.rush?.k || 0)) * (0.9 + 0.1 * Math.sin(time * 47 + i * 2))); });
-      const u = st.fly, op = u * u * (3 - 2 * u); for (const w of wings) { w.g.visible = u > 0.01; w.g.rotation.z = w.s * lerp(0.9, 0.06 + 0.03 * Math.sin(time * 9), op); w.g.scale.set(lerp(0.25, 1, op), 1, 1); } wingM.uniforms.k.value = clamp(op * 1.15 - 0.1, 0, 1); wingM.uniforms.t.value = time; wingM.uniforms.e.value = v.wingE ?? 1;
       hue.setHSL((0.53 + 0.16 * Math.sin(time * 0.7)) % 1, 1, 0.6); line.color.copy(hue).multiplyScalar(0.9 + 0.8 * st.fast);
     },
     dispose() { root.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); },

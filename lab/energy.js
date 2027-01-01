@@ -1,5 +1,5 @@
 // 차에 에너지가 차오르는 모습. 게이지 없이 차만 보고 얼마나 찼는지 알 수 있게:
-//   차체: 빛줄기가 뒷바퀴 쪽에서 앞코까지 차오름 / 막: 절반쯤부터 차를 뒤에서 앞으로 감쌈 / 바닥: 바퀴 자국과 불빛
+//   차체: 빛 혈관이 뒷바퀴 쪽에서 앞코까지 차오름 / 번개: 차 겉면을 타고 튐 / 불꽃 줄기: 겉면에서 일어나 뒤로 휘날림 / 바닥: 바퀴 자국과 불빛
 import * as THREE from 'three';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -30,9 +30,10 @@ function patch(m) {
       if(uE+uBurn+uFlash>.005){
         float front=mix(-3.1,3.3,uE), fill=smoothstep(front+.35,front-.35,vEn.z)*smoothstep(0.,.06,uE);
         float rim=pow(1.-clamp(abs(dot(normalize(normal),normalize(vViewPosition))),0.,1.),2.2);
-        float line=exp(-pow((vEn.z-front)*3.,2.))*smoothstep(0.,.05,uE)*(1.-smoothstep(.97,1.,uE));
-        outgoingLight+=ecol(max(uE,uBurn),vEn)*(1.-.55*smoothstep(.55,1.,uE))*(fill*(rim*(.15+.3*uE*uE)+vein(vEn*1.5)*(.5+.35*uE)+.012)+line*.9);
-        outgoingLight+=ecol(1.,vEn)*(uFlash*.9+uBurn*rim*.7);
+        float line=exp(-pow((vEn.z-front)*5.,2.))*.6*smoothstep(0.,.05,uE)*(1.-smoothstep(.97,1.,uE));
+        outgoingLight+=ecol(max(uE,uBurn),vEn)*(1.-.55*smoothstep(.55,1.,uE))*(fill*(rim*.1*uE+vein(vEn*1.5)*(.75+.5*uE)+.01)+line*.9);
+        float core=pow(vein(vEn*1.5),3.)*fill*(.25+.75*uE); outgoingLight+=vec3(.75,.95,1.)*core*.9;
+        outgoingLight+=ecol(1.,vEn)*(uFlash*.9+uBurn*(rim*.25+vein(vEn*1.5)*1.1));
       }
       #include <opaque_fragment>`);
   };
@@ -76,47 +77,84 @@ function skin(root, gap) {
 export class Trail {
   constructor(scene, n, life) {
     this.n = n; this.life = life; this.q = Array.from({ length: n }, () => ({ a: V(), b: V(), t: 0, k: 0, c: new THREE.Color() })); this.head = 0; this.last = V(1e9);
-    const g = this.g = new THREE.BufferGeometry(); this.pos = new Float32Array(n * 6); this.col = new Float32Array(n * 6); const I = [];
-    for (let i = 0; i < n - 1; i++) { const a = i * 2; I.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
+    const g = this.g = new THREE.BufferGeometry(); this.pos = new Float32Array(n * 9); this.col = new Float32Array(n * 9); const I = [];
+    for (let i = 0; i < n - 1; i++) { for (const a of [i * 3, i * 3 + 1]) I.push(a, a + 1, a + 3, a + 3, a + 1, a + 4); }
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(this.col, 3)); g.setIndex(I);
     this.m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false })); this.m.frustumCulled = false; this.m.renderOrder = 3; scene.add(this.m);
   }
   push(c, side, w, k, color) { const fresh = c.distanceToSquared(this.last) > 0.6; if (fresh) { this.last.copy(c); this.q.unshift(this.q.pop()); } const q = this.q[0]; q.a.copy(c).addScaledVector(side, -w); q.b.copy(c).addScaledVector(side, w); q.t = this.life; q.k = k; if (fresh) q.c.copy(color); }
   update(dt) {
-    this.q.forEach((q, i) => { const color = q.c; q.t -= dt; const o = i * 6, f = q.t > 0 ? q.k * (q.t / this.life) ** 1.5 : 0; q.a.toArray(this.pos, o); q.b.toArray(this.pos, o + 3); for (let j = 0; j < 6; j += 3) { this.col[o + j] = color.r * f; this.col[o + j + 1] = color.g * f; this.col[o + j + 2] = color.b * f; } });
+    this.q.forEach((q, i) => { const color = q.c; q.t -= dt; const o = i * 9, u = q.t > 0 ? q.t / this.life : 0, f = q.k * u ** 1.5, w = 0.3 + 0.7 * u; for (let j = 0; j < 3; j++) { const c = this.col, p = this.pos; p[o + j] = (q.a.getComponent(j) + q.b.getComponent(j)) / 2; p[o + 3 + j] = p[o + j]; const d = (q.b.getComponent(j) - q.a.getComponent(j)) / 2 * w; p[o + j] -= d; p[o + 6 + j] = p[o + 3 + j] + d; c[o + j] = c[o + 6 + j] = 0; } this.col[o + 3] = color.r * f * 1.7; this.col[o + 4] = color.g * f * 1.7; this.col[o + 5] = color.b * f * 1.7; });
     this.g.attributes.position.needsUpdate = this.g.attributes.color.needsUpdate = true;
+  }
+}
+
+/** 겉면에서 일어나 뒤로 휘날리는 불꽃 줄기. 모양은 모두 셰이더에서: aB 뿌리, aN 바깥 방향, aS 난수, aU (길이 방향 0~1, 좌우 ±1) */
+function flames(g, n) {
+  const P = g.attributes.position, N = g.attributes.normal, SEG = 12, B = [], M = [], S = [], W = [], I = []; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < n;) {
+    const i = Math.floor(rnd() * P.count), x = P.getX(i), y = P.getY(i), z = P.getZ(i), nz = N.getZ(i); if (y < 0.22 || nz > 0.45 || rnd() > 0.3 + 0.7 * (2.4 - z) / 4.6) continue; // 아래와 앞코는 비우고 뒤로 갈수록 많이
+    const o = B.length / 3, a = rnd(), b = rnd(), c = rnd(); for (let j = 0; j <= SEG; j++) for (const sd of [-1, 1]) { B.push(x, y, z); M.push(N.getX(i), N.getY(i), nz); S.push(a, b, c); W.push(j / SEG, sd); }
+    for (let j = 0; j < SEG; j++) { const q = o + j * 2; I.push(q, q + 1, q + 2, q + 2, q + 1, q + 3); } k++;
+  }
+  const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(B, 3)); q.setAttribute('aN', new THREE.Float32BufferAttribute(M, 3)); q.setAttribute('aS', new THREE.Float32BufferAttribute(S, 3)); q.setAttribute('aU', new THREE.Float32BufferAttribute(W, 2)); q.setIndex(I);
+  const m = new THREE.Mesh(q, new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { ...U, uOn: { value: 0 } },
+    vertexShader: `attribute vec3 aN,aS;attribute vec2 aU;varying vec2 vU;varying float vK,vL;varying vec3 vP;uniform float uT,uBurn,uOn,uFlash;
+      vec3 path(float u,float len){vec3 p=position+aN*(.03+(.25+.6*aS.y)*u*(1.3-.55*u));p.z-=len*u;p.y+=.42*u*u*(.4+.6*aS.x);p.x+=sin(u*6.+aS.x*40.-uT*(9.+6.*aS.z))*.1*u;p.y+=sin(u*5.+aS.z*40.-uT*(8.+7.*aS.x))*.09*u;return p;}
+      void main(){float life=fract(uT*(1.1+1.3*aS.x)+aS.y*7.);float on=step(aS.z,uOn*.7+uBurn*.8);vL=sin(life*3.14159)*on;
+        float len=(.45+1.05*aS.x)*(.6+.5*uOn)*(.5+.7*life)+uBurn*(1.6+2.4*aS.y)*life;
+        vec4 a=modelViewMatrix*vec4(path(aU.x,len),1.),b=modelViewMatrix*vec4(path(aU.x+.04,len),1.);vec3 d=normalize(b.xyz-a.xyz),s=normalize(cross(d,a.xyz));
+        float w=(.05+.075*aS.y)*(1.+uBurn*.5)*pow(1.-aU.x,.7)*smoothstep(-.05,.18,aU.x);a.xyz+=s*w*aU.y;vU=aU;vK=aS.x;vP=position;gl_Position=projectionMatrix*a;}`,
+    fragmentShader: `varying vec2 vU;varying float vK,vL;varying vec3 vP;${NOISE}
+      void main(){float n=en(vec3(vU.y*1.6+vK*30.,vU.x*4.5-uT*8.,vK*9.));float r=abs(vU.y)+ (n-.5)*.9*vU.x;float b=smoothstep(1.,.1,r)*smoothstep(1.,.35,vU.x+n*.35);
+      float c=smoothstep(.42,0.,r)*smoothstep(.75,0.,vU.x);vec3 col=ecol(max(uE,uBurn),vP+vec3(0.,vK*3.,-vU.x*1.2));gl_FragColor=vec4((col*b*.8+vec3(1.,.96,.9)*c*.3)*vL*(.75+uFlash*.6),1.);}`,
+  })); m.frustumCulled = false; m.renderOrder = 6; return m;
+}
+
+/** 차 겉면을 타고 튀는 번개: 가닥마다 겉면 칸을 더듬어 꺾인 길을 만들고 0.05초마다 다시 그림 */
+class Arcs {
+  constructor(g, n, len) {
+    this.P = g.attributes.position; this.N = g.attributes.normal; this.n = n; this.len = len; this.a = Array.from({ length: n }, () => ({ t: 0, life: 0, k: 0 }));
+    const c = n * len * 2, q = this.g = new THREE.BufferGeometry(), I = []; for (const [k, w] of [['position', 3], ['aT', 3], ['aQ', 3], ['color', 3]]) q.setAttribute(k, new THREE.BufferAttribute(new Float32Array(c * w), w));
+    for (let i = 0; i < n; i++) for (let j = 0; j < len - 1; j++) { const o = (i * len + j) * 2; I.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); } q.setIndex(I);
+    this.m = new THREE.Mesh(q, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexColors: true,
+      vertexShader: 'attribute vec3 aT,aQ;varying vec3 vC;varying vec2 vQ;void main(){vC=color;vQ=aQ.xz;vec4 a=modelViewMatrix*vec4(position,1.);vec3 d=(modelViewMatrix*vec4(aT,0.)).xyz;a.xyz+=normalize(cross(d,a.xyz)+1e-5)*aQ.x*aQ.y;a.z+=.03;gl_Position=projectionMatrix*a;}',
+      fragmentShader: 'varying vec3 vC;varying vec2 vQ;void main(){float r=abs(vQ.x);float core=smoothstep(.3,.12,r),halo=pow(1.-r,2.6);gl_FragColor=vec4((vC*halo*1.1+vec3(1.)*core*.95)*vQ.y,1.);}' }));
+    this.m.frustumCulled = false; this.m.renderOrder = 7;
+  }
+  strike(i, tint, k, ground) {
+    const A = this.a[i], NA = 72, NZ = this.P.count / NA, g = this.g.attributes, R = Math.random, p = [], up = ground ? 0 : 1;
+    A.life = A.t = 0.05 + R() * 0.07; A.k = 0.55 + 0.45 * R();
+    let u = ground ? NZ * (0.12 + 0.16 * R()) : NZ * (0.1 + 0.6 * R()), v = (ground ? (R() < 0.5 ? -4 : 40) : 2 + R() * 32), du = (R() < 0.5 ? -1 : 1) * (1.2 + 2 * R()), dv = (R() - 0.5) * 3.4;
+    for (let j = 0; j < this.len; j++) { const o = Math.round(Math.min(NZ - 4, Math.max(3, u))) * NA + ((Math.round(v) % NA) + NA) % NA, h = 0.03 + 0.09 * R(); p.push([this.P.getX(o) + this.N.getX(o) * h, this.P.getY(o) + this.N.getY(o) * h, this.P.getZ(o) + this.N.getZ(o) * h]); u += du + (R() - 0.5) * 3.2; v += dv + (R() - 0.5) * 3.4; }
+    p.forEach((q, j) => { const a = p[Math.max(0, j - 1)], b = p[Math.min(p.length - 1, j + 1)], w = (0.05 + 0.055 * k) * Math.sin(Math.PI * (j + 0.6) / (this.len + 0.2)) ** 0.5; for (let e = 0; e < 2; e++) { const o = (i * this.len + j) * 2 + e; g.position.setXYZ(o, ...q); g.aT.setXYZ(o, b[0] - a[0], b[1] - a[1], b[2] - a[2]); g.aQ.setXYZ(o, e ? 1 : -1, w, 1); g.color.setXYZ(o, tint.r, tint.g, tint.b); } });
+  }
+  /** k 세기 0~1 (가닥 수와 굵기), tint(i) 색 */
+  update(k, drift, dt, tint) {
+    const g = this.g.attributes; this.m.visible = k > 0.02;
+    this.a.forEach((A, i) => { A.t -= dt; if (A.t <= 0 && Math.random() < dt * (2 + 26 * k)) this.strike(i, tint(i), k, i < 2 && drift > 0.1); const f = A.t > 0 && i < 1 + this.n * k ? A.k * (0.55 + 0.45 * Math.random()) : 0; for (let o = i * this.len * 2; o < (i + 1) * this.len * 2; o++) g.aQ.setZ(o, f); });
+    for (const n of ['position', 'aT', 'aQ', 'color']) g[n].needsUpdate = true;
   }
 }
 
 export class Energy {
   constructor(scene, player) {
-    this.p = player; this.root = player.model.root; this.flash = 0; this.burn = 0; this.e = 0; this.pop = 1;
+    this.p = player; this.root = player.model.root; this.flash = 0; this.burn = 0; this.e = 0;
     this.root.traverse((o) => { for (const m of [].concat(o.material || [])) patch(m); });
-    // 에너지 막: 차 겉면을 재서 그 모양대로 조금 띄워 감쌈
-    player.model.sync(player.view, 1, 0); const g = skin(this.root, 0.17);
-    this.shell = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...U, uPop: { value: 1 }, uOn: { value: 0 } },
-      vertexShader: `varying vec3 vP,vN,vW;uniform float uT,uE,uPop;void main(){vP=position;vN=normalize(normalMatrix*normal);vec3 q=position*uPop;q+=normal*.022*uE*sin(position.z*4.+uT*10.);vec4 w=modelViewMatrix*vec4(q,1.);vW=w.xyz;gl_Position=projectionMatrix*w;}`,
-      fragmentShader: `varying vec3 vP,vN,vW;uniform float uOn;${NOISE}
-        void main(){float front=mix(-3.6,3.6,uOn);float n=en(vP*2.+vec3(0.,0.,-uFlow*3.));float cover=smoothstep(front+.4,front-.4,vP.z+(n-.5)*.9);if(cover<.01)discard;
-        float f=pow(1.-clamp(abs(dot(normalize(vN),normalize(vW))),0.,1.),2.4);
-        float flow=pow(en(vec3(vP.xy*2.3,vP.z*.9-uFlow*5.)),3.);float edge=exp(-pow((vP.z+(n-.5)*.9-front)*2.2,2.))*(1.-smoothstep(.96,1.,uOn));
-        float v=vein(vP*.9);float a=cover*(f*1.05+flow*.13+v*.28)+edge*.5;a*=.55+.45*uOn+uFlash*.8;
-        gl_FragColor=vec4(ecol(max(uE,uBurn),vP)*a*.8,1.);}`,
-    }));
-    this.shell.renderOrder = 6; this.root.add(this.shell);
-    // 쓸 때 차에서 벗겨져 뒤로 날아가는 막들
-    this.peel = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(g, this.shell.material.clone()); Object.assign(m.material.uniforms, U, { uOn: { value: 1 }, uPop: { value: 1 }, uFade: { value: 0 } }); m.material.fragmentShader = m.material.fragmentShader.replace('uniform float uOn;', 'uniform float uOn,uFade;').replace('a*=.55+.45*uOn+uFlash*.8;', 'a*=uFade;'); m.visible = false; m.frustumCulled = false; m.renderOrder = 5; m.v = V(); m.t = 9; scene.add(m); return m; });
+    // 차 겉면을 재서 그 위에 불꽃 줄기와 번개를 붙임
+    player.model.sync(player.view, 1, 0); const g = skin(this.root, 0.05);
+    this.flame = flames(g, 150); this.root.add(this.flame); this.arcs = new Arcs(g, 9, 13); this.root.add(this.arcs.m);
     // 터뜨리는 순간 퍼지는 고리
     const glowMat = (frag) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { ...U, k: { value: 0 } }, vertexShader: 'varying vec3 vP;varying vec2 vUv;void main(){vP=position;vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 vP;varying vec2 vUv;uniform float k;' + NOISE + 'void main(){' + frag + '}' });
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.72, 1, 64, 1), glowMat('float r=(length(vP.xy)-.72)/.28;float a=pow(r,2.)*(1.-smoothstep(.9,1.,r))*(.5+en(vec3(vP.xy*5.,uT*4.)));gl_FragColor=vec4(ecol(1.,vP*2.5)*a*k,1.);')); this.ring.visible = false; this.ring.frustumCulled = false; this.ring.t = 9; this.ring.v = V(); scene.add(this.ring);
     // 차 뒤로 뿜어 나가는 에너지
     const jg = new THREE.CylinderGeometry(0.95, 0.25, 1, 28, 12, true).rotateX(Math.PI / 2).translate(0, 0, -0.5);
-    this.jet = new THREE.Mesh(jg, glowMat('float z=-vP.z;float n=en(vec3(normalize(vP.xy)*2.2,z*4.-uT*9.));float s=pow(en(vec3(normalize(vP.xy)*5.,z*2.-uT*12.)),2.);float a=(n*.32+s*.8)*smoothstep(0.,.08,z)*pow(1.-z,1.4);gl_FragColor=vec4(ecol(1.,vec3(vP.xy*1.5,vP.z*4.))*a*k,1.);')); this.jet.position.set(0, 0.62, -2.05); this.jet.visible = false; this.jet.frustumCulled = false; this.jet.renderOrder = 4; this.root.add(this.jet);
+    this.jet = new THREE.Mesh(jg, glowMat('float z=-vP.z;float n=en(vec3(normalize(vP.xy)*2.2,z*4.-uT*9.));float s=pow(en(vec3(normalize(vP.xy)*9.,z*.9-uT*12.)),2.);float a=s*.8*smoothstep(0.,.08,z)*pow(1.-z,1.4);gl_FragColor=vec4(ecol(1.,vec3(vP.xy*1.5,vP.z*4.))*a*k,1.);')); this.jet.position.set(0, 0.62, -2.05); this.jet.visible = false; this.jet.frustumCulled = false; this.jet.renderOrder = 4; this.root.add(this.jet);
     this.light = new THREE.PointLight('#5fe6ff', 0, 26, 1.6); this.light.position.set(0, 1.6, -0.4); this.root.add(this.light);
     // 바닥 불빛
     const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), r = x.createRadialGradient(64, 64, 4, 64, 64, 63); r.addColorStop(0, '#fff'); r.addColorStop(0.4, '#777'); r.addColorStop(1, '#000'); x.fillStyle = r; x.fillRect(0, 0, 128, 128);
-    this.pool = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: '#000', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); this.pool.position.y = 0.07; this.root.add(this.pool);
+    this.pool = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 9.5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: '#000', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); this.pool.position.y = 0.07; this.root.add(this.pool);
     // 바퀴에서 차로 빨려 드는 빛
     this.n = 130; this.bits = Array.from({ length: this.n }, () => ({ t: 9, d: 1 })); const bg = this.bg = new THREE.BufferGeometry(); this.bp = new Float32Array(this.n * 6); this.bc = new Float32Array(this.n * 6);
     bg.setAttribute('position', new THREE.BufferAttribute(this.bp, 3)); bg.setAttribute('color', new THREE.BufferAttribute(this.bc, 3));
@@ -127,21 +165,19 @@ export class Energy {
   /** 섞인 색 하나 고르기: 많이 찰수록 고를 수 있는 색이 늘어남 */
   tint(k, x) { const P = PAL, n = k > 0.8 ? 5 : k > 0.5 ? 4 : k > 0.25 ? 3 : 2, q = ((x % n) + n) % n, i = Math.floor(q); return this.tc.copy(P[i]).lerp(P[(i + 1) % n], q - i); }
   /** 터뜨리는 순간 */
-  fire(e) { const v = this.p.view, R = this.ring; this.flash = 0.25 + 0.3 * e; this.peelT = 0; R.t = 0; R.k0 = 0.5 + 0.8 * e; R.position.copy(v.pos).addScaledVector(v.up, 0.7).addScaledVector(v.fwd, -1); R.quaternion.copy(this.root.quaternion); R.v.copy(v.vel).multiplyScalar(0.94); }
+  fire(e) { const v = this.p.view, R = this.ring; this.flash = 0.25 + 0.3 * e; R.t = 0; R.k0 = 0.5 + 0.8 * e; R.position.copy(v.pos).addScaledVector(v.up, 0.7).addScaledVector(v.fwd, -1); R.quaternion.copy(this.root.quaternion); R.v.copy(v.vel).multiplyScalar(0.94); }
   /** e 모인 양 0~1, drift 모으는 세기 0~1, burn 쓰는 중 0~1 */
   update(e, drift, burn, dt, t) {
     this.e += (e - this.e) * (1 - Math.exp(-(burn > 0 ? 12 : 9) * dt)); this.burn += (burn - this.burn) * (1 - Math.exp(-10 * dt)); this.flash = Math.max(0, this.flash - dt * 3.2);
-    const E = this.e, on = THREE.MathUtils.clamp((E - 0.38) / 0.57, 0, 1), beat = E > 0.97 ? 0.85 + 0.15 * Math.sin(t * 13) : 1;
+    const E = this.e, on = THREE.MathUtils.clamp((E - 0.16) / 0.8, 0, 1), beat = E > 0.97 ? 0.85 + 0.15 * Math.sin(t * 13) : 1;
     U.uE.value = E; U.uBurn.value = this.burn; U.uFlash.value = this.flash; this.flow = (this.flow || 0) + dt * (burn > 0 ? -3.2 : 1); U.uFlow.value = this.flow % 1000; U.uT.value = t % 1000; // 쓸 때는 빛이 앞에서 뒤로 빠져나감
     this.root.updateMatrixWorld(); U.uCarInv.value.copy(this.root.matrixWorld).invert();
-    this.pop += (1 + this.flash * 0.22 - this.pop) * Math.min(1, dt * 16); const su = this.shell.material.uniforms; su.uOn.value = on; su.uPop.value = this.pop; this.shell.visible = on > 0.01;
+    this.flame.material.uniforms.uOn.value = on; this.flame.visible = on + this.burn > 0.01; this.arcs.update(Math.min(1, Math.max(E * 0.9, this.burn) + this.flash * 0.8), drift, dt, (i) => this.tint(Math.max(E, this.burn), i * 0.7 + t * 2));
     this.col.copy(this.tint(Math.max(E, this.burn), t * 0.6));
-    this.light.color.copy(this.col); this.light.intensity = (E * 34 * beat + this.burn * 30 + this.flash * 160);
-    this.pool.material.color.copy(this.col).multiplyScalar((E * 0.2 * beat + drift * 0.12 + this.burn * 0.2 + this.flash * 0.4));
-    // 쓰는 동안: 분사 + 막이 한 겹씩 벗겨짐 + 처음에 고리
-    const vw = this.p.view; this.jet.visible = this.burn > 0.03; if (this.jet.visible) { this.jet.material.uniforms.k.value = this.burn * 0.8; this.jet.scale.set(1.15, 0.75, 2.6 + 3.4 * this.burn + 0.35 * Math.sin(t * 31)); }
-    this.peelT = (this.peelT || 0) - dt; if (burn > 0 && this.peelT <= 0) { this.peelT = 0.16; const m = this.peel.reduce((a, b) => a.t > b.t ? a : b); m.t = 0; m.k0 = 0.35 + 0.6 * burn; m.position.copy(this.root.position); m.quaternion.copy(this.root.quaternion); m.v.copy(vw.vel); }
-    for (const m of this.peel) { m.t += dt; const q = m.t / 0.34; m.visible = q < 1; if (!m.visible) continue; m.position.addScaledVector(m.v, dt * (1 - 0.3 * q)); const S = 1 + 0.3 * q; m.scale.set(S, S, 1 + 0.55 * q); m.material.uniforms.uFade.value = m.k0 * Math.sin(Math.PI * Math.min(1, q * 1.15 + 0.12)) * (1 - q); }
+    this.light.color.copy(this.col); this.light.intensity = (E * 15 * beat + this.burn * 16 + this.flash * 90);
+    this.pool.material.color.copy(this.col).multiplyScalar((E * 0.15 * beat + drift * 0.06 + this.burn * 0.14 + this.flash * 0.3));
+    // 쓰는 동안: 분사 + 처음에 고리
+    this.jet.visible = this.burn > 0.03; if (this.jet.visible) { this.jet.material.uniforms.k.value = this.burn * 0.8; this.jet.scale.set(1.15, 0.75, 2.6 + 3.4 * this.burn + 0.35 * Math.sin(t * 31)); }
     const R = this.ring; R.t += dt; R.visible = R.t < 0.45; if (R.visible) { const q = R.t / 0.45; R.position.addScaledVector(R.v, dt); R.scale.setScalar(1.2 + 6.5 * (1 - (1 - q) ** 2)); R.material.uniforms.k.value = R.k0 * (1 - q) ** 1.5; }
     // 빨려 드는 빛 / 빠져나가는 빛
     this.acc += dt * (burn > 0 ? 260 * burn : drift > 0.02 ? 50 + 110 * drift : 0);

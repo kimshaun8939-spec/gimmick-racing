@@ -7,19 +7,23 @@ export const MIN = 0.2; // 이만큼은 모여야 쓸 수 있음 (바의 흰 선
 /** 미끄러지지 않을 때 도는 빠르기: 길을 저절로 따라가거나 방향을 되돌리는 보정은 없음 */
 const turnRate = (v) => Math.min(1, 66 / v);
 
+/** 코너 바깥쪽에 도는 방향 화살표 */
+export function arrows(G, track, color) {
+  const m = unlit(color, { map: arrowTex(), transparent: true, side: 2 }); for (const t of track.turns) for (let s = t.s0 + 10; s < t.s1 - 20; s += 34) { const r = ribbon(track, s, s + 4, [0, 1], 0, m, 4), q = r.geometry.attributes, W = track.W; const o = { pos: r.position.clone(), up: r.position.clone(), right: r.position.clone(), fwd: r.position.clone() }; for (let i = 0; i < q.position.count; i++) { const h = q.uv.getX(i), f = q.uv.getY(i) - s / 4; track.place(s + f * 4, -t.sign * (W + 0.1), 1.4 + h * 3, o); q.position.setXYZ(i, o.pos.x, o.pos.y, o.pos.z); q.uv.setXY(i, h, f); } G.scene.add(r); }
+}
+
 export const energy = {
   id: 'energy', name: '에너지 드리프트 · 밤 도시', line: '건물 사이를 미끄러져 달리는 연습하기 좋은 코스', hero: true, theme: 'dusk',
   how: [['A D', '조향'], ['Shift', '누른 채 꺾으면 에너지가 참 (Space도)'], ['W', '모은 에너지 터뜨리기 (↑ 도 돼요)']],
   tip: '에너지가 아래 바의 흰 선을 넘으면 쓸 수 있어요. 많이 모을수록 더 세게, 더 오래 튀어 나가요.',
-  note: '막이 있을 때 벽에 부딪히면 막이 대신 깨져요.', fire: '터뜨리기', act: '미끄럼', post: 'neon',
+  note: '에너지가 절반 넘게 차 있으면 벽에 부딪혀도 에너지가 대신 막아 줘요.', fire: '터뜨리기', act: '미끄럼', post: 'neon',
   track: { W: 15, bankK: 10, pieces: [[230], [210, 105], [60], [210, -110, 6], [170, 75], [170, -80], [270, 160, -6], [150], [190, -95], [180, 90], [270, -170, 8], [130], [190, 90], [170, -75], [230, 125, -8], [290]] },
   arrowColor: '#ffb45a',
   build(G) {
     G.st.v = 58; G.e = 0; G.dir = 0; G.burn = null; G.load = 0; G.fx = new Energy(G.scene, G.player);
-    // 코너 바깥쪽에 도는 방향 화살표
-    const m = unlit(this.arrowColor, { map: arrowTex(), transparent: true, side: 2 }); for (const t of G.track.turns) for (let s = t.s0 + 10; s < t.s1 - 20; s += 34) { const r = ribbon(G.track, s, s + 4, [0, 1], 0, m, 4), q = r.geometry.attributes, W = G.track.W; const o = { pos: r.position.clone(), up: r.position.clone(), right: r.position.clone(), fwd: r.position.clone() }; for (let i = 0; i < q.position.count; i++) { const h = q.uv.getX(i), f = q.uv.getY(i) - s / 4; G.track.place(s + f * 4, -t.sign * (W + 0.1), 1.4 + h * 3, o); q.position.setXYZ(i, o.pos.x, o.pos.y, o.pos.z); q.uv.setXY(i, h, f); } G.scene.add(r); }
+    arrows(G, G.track, this.arrowColor);
   },
-  guard(G, k) { if (k < 0.05) return false; if (G.e < 0.55) { G.e *= 0.6; return false; } G.e = 0.12; G.fx.flash = 0.8; G.say('막이 막아 줬어요', ''); G.sound.tone(900, 180, 0.3, 0.12, 'triangle'); G.sparkAt(G.player.view.pos, '#8ff4ff', 34); return true; },
+  guard(G, k) { if (k < 0.05) return false; if (G.e < 0.55) { G.e *= 0.6; return false; } G.e = 0.12; G.fx.flash = 0.8; G.say('에너지가 막아 줬어요', ''); G.sound.tone(900, 180, 0.3, 0.12, 'triangle'); G.sparkAt(G.player.view.pos, '#8ff4ff', 34); return true; },
   step(G, dt, c) {
     const s = G.st;
     if (c.act && !G.dir && Math.abs(c.steer) > 0.25) { G.dir = Math.sign(c.steer); G.hop = 1; G.sound.tick(); }
@@ -31,14 +35,19 @@ export const energy = {
       const full = G.e >= 1; G.e = Math.min(1, G.e + Math.abs(w) * (0.2 + 0.2 * G.load) * dt); // 많이 꺾을수록 빨리 참
       if (!full && G.e >= 1) { G.fx.flash = 0.55; G.sound.tone(660, 1320, 0.35, 0.1, 'sine'); }
     } else { w = c.steer * turnRate(s.v); G.load = lerp(G.load, 0, ease(12, dt)); }
+    this.burst(G, dt, c);
+    G.hop = Math.max(0, (G.hop || 0) - dt * 5); s.h = 0.22 * Math.sin(Math.PI * G.hop);
+    s.nose = lerp(s.nose, G.dir ? G.dir * (0.42 + 0.26 * into) : c.steer * 0.1, ease(G.dir ? 8 : 6, dt)); s.roll = lerp(s.roll, -G.dir * 0.05, ease(7, dt)); s.form = G.burn ? 'accel' : 'normal';
+    free(G, dt, w, G.dir);
+  },
+  /** 모은 에너지 쓰기 */
+  burst(G, dt, c) {
+    const s = G.st;
     if (c.fireP) {
       if (G.e >= MIN) { const e = G.e; G.burn = { t: 0, T: 0.7 + 2.3 * e, e }; G.e = 0; G.fx.fire(e); G.boost = 1; G.wins++; s.v += 5 + 17 * e; G.sound.burst(e); G.sparkAt(G.player.view.pos, '#9ff6ff', Math.round(20 + 60 * e)); }
       else if (!G.burn) G.say('흰 선까지 더 모아야 해요', '');
     }
     if (G.burn) { const b = G.burn; b.t += dt; const top = 74 + 46 * b.e; if (s.v < top) s.v += (top - s.v) * 2.6 * dt; s.v += 2 * dt; G.boost = Math.max(G.boost, 0.35 + 0.5 * b.e * (1 - b.t / b.T)); if (b.t > b.T) G.burn = null; }
-    G.hop = Math.max(0, (G.hop || 0) - dt * 5); s.h = 0.22 * Math.sin(Math.PI * G.hop);
-    s.nose = lerp(s.nose, G.dir ? G.dir * (0.42 + 0.26 * into) : c.steer * 0.1, ease(G.dir ? 8 : 6, dt)); s.roll = lerp(s.roll, -G.dir * 0.05, ease(7, dt)); s.form = G.burn ? 'accel' : 'normal';
-    free(G, dt, w, G.dir);
   },
   draw(G, dt) {
     // 쓰는 동안에는 남은 양이 차에 그대로 보임 (앞코부터 꺼져 가며 뒤로 빠져나감)
