@@ -15,7 +15,7 @@ function locate(t, p) {
 export const port = {
   ...energy, id: 'port', name: '네온 항구', line: '도약대마다 길이 갈라지고, 샛길에서 또 샛길로 갈아타는 코스', world: buildPort, net: () => { const n = buildNet(); n.main.net = n; return n.main; },
   tip: '도약대를 타면 다른 길로 넘어가요. 「에너지」라고 적힌 길은 에너지를 터뜨리며 뛰어야 닿고, 못 닿으면 아래 길로 떨어져요.', arrowColor: '#ff8a5c',
-  how: [['A D', '조향 (공중에서도 돼요)'], ['Shift', '누른 채 꺾으면 에너지가 참 (Space도)'], ['W', '모은 에너지 터뜨리기 (↑ 도 돼요)']],
+  how: [['A D', '조향 (공중에서도 돼요)'], ['Shift', '굽이에서 꺾으면 에너지 (Space도)'], ['W', '모은 에너지 터뜨리기 (↑ 도 돼요)']],
   build(G) {
     energy.build.call(this, G); G.net = G.home.net; G.e = 0.35; G.air = null; G.ramp = null; G.took = []; G.dist = 0; G.plan = ['dock', 'lift', 'box', 'ship'];
     for (const r of G.net.roads.slice(1)) arrows(G, r, this.arrowColor);

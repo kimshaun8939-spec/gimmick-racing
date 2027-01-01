@@ -104,7 +104,7 @@ function step(dt) {
   const s = G.st, c = G.auto ? autoControls() : controls(dt);
   G.t += dt; s.steer = c.steer; const v0 = s.v;
   G.mode.step(G, dt, c);
-  if (s.v > BASE) s.v -= (0.5 + (s.v - BASE) * 0.04) * dt; else s.v += 9 * dt; // 잘하면 쌓이고 쉬면 천천히 식음
+  if (s.v > BASE) s.v -= (0.5 + (s.v - BASE) * 0.04) * dt; else if (!G.dir) s.v += 9 * dt; // 잘하면 쌓이고 쉬면 천천히 식음
   s.v = clamp(s.v, 42, 140); G.top = Math.max(G.top, s.v); G.boost = Math.max(0, G.boost - dt * 1.1); G.acc = lerp(G.acc || 0, (s.v - v0) / dt, 0.05);
   if (G.track === G.home && s.s > G.track.length - 60) finish();
 }
