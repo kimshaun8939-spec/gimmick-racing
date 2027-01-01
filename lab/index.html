@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<base href="../"><title>주행 방식 체험판</title>
+<link rel="icon" href="data:,">
+<script type="importmap">{ "imports": { "three": "./src/vendor/three-0.160.0/build/three.module.js", "three/addons/": "./src/vendor/three-0.160.0/examples/jsm/" } }</script>
+<link rel="stylesheet" href="lab/lab.css">
+</head><body>
+<canvas id="game"></canvas>
+<div id="hud" hidden>
+  <div class="bar"><i></i></div>
+  <div class="tl"><b id="hName"></b><span id="hTime">0.0</span></div>
+  <div class="spd"><b id="hSpd">0</b><small>km/h</small><em id="hInfo"></em></div>
+  <div id="cue"></div><div id="pill"></div><div id="keys"></div>
+  <button id="bMenu" aria-label="목록으로">☰</button>
+  <div id="touch"></div>
+</div>
+<main id="panel"></main>
+<script type="module" src="lab/main.js"></script>
+</body></html>
