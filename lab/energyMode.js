@@ -15,13 +15,13 @@ export function arrows(G, track, color) {
 
 export const energy = {
   id: 'energy', name: '에너지 드리프트 · 밤 도시', line: '건물 사이를 미끄러져 달리는 연습하기 좋은 코스', hero: true, theme: 'dusk',
-  how: [['A D', '조향'], ['Shift', '굽이에서 꺾으면 에너지 (Space도)'], ['W', '모은 에너지 터뜨리기 (↑ 도 돼요)']],
+  how: [['A D', '조향'], ['Shift', '누른 채 꺾으면 에너지가 참 (Space도)'], ['W', '모은 에너지 터뜨리기 (↑ 도 돼요)']],
   tip: '에너지가 아래 바의 흰 선을 넘으면 쓸 수 있어요. 파랑, 보라, 금빛 순서로 세지고, 셀수록 더 빨리 오래 튀어 나가요.',
-  note: '미끄러지는 동안은 느려지고, 에너지는 굽이를 돌 때만 차요. 보라색부터는 벽에 부딪혀도 에너지가 대신 막아 줘요.', fire: '터뜨리기', act: '미끄럼', post: 'neon',
+  note: '드리프트하는 동안은 조금씩 느려져요. 보라색부터는 벽에 부딪혀도 에너지가 대신 막아 줘요.', fire: '터뜨리기', act: '미끄럼', post: 'neon',
   track: { W: 15, bankK: 10, pieces: [[230], [170, 105], [70], [176, -110, 6], [124, 75], [40], [130, -80], [40], [250, 160, -6], [150], [152, -95], [40], [146, 90], [262, -170, 8], [130], [146, 90], [40], [124, -75], [200, 125, -8], [290]] },
   arrowColor: '#ffb45a',
   build(G) {
-    G.st.v = 58; G.e = 0; G.dir = 0; G.burn = null; G.load = G.fill = 0; G.fx = new Energy(G.scene, G.player); G.fx.up = (lv) => { const f = lv === 3 ? 880 : 590; G.sound.tone(f, f * 1.5, 0.22, 0.07, 'triangle'); };
+    G.st.v = 58; G.e = 0; G.dir = 0; G.burn = null; G.load = 0; G.fx = new Energy(G.scene, G.player); G.fx.up = (lv) => { const f = lv === 3 ? 880 : 590; G.sound.tone(f, f * 1.5, 0.22, 0.07, 'triangle'); };
     arrows(G, G.track, this.arrowColor);
   },
   guard(G, k) { if (k < 0.05) return false; if (G.e < 0.5) { G.e *= 0.6; return false; } G.e = 0.12; G.fx.flash = 0.8; G.say('에너지가 막아 줬어요', ''); G.sound.tone(900, 180, 0.3, 0.12, 'triangle'); G.sparkAt(G.player.view.pos, '#8ff4ff', 34); return true; },
@@ -33,10 +33,10 @@ export const energy = {
     if (G.dir) {
       w = G.dir * s.v / (into > 0 ? lerp(95, 50, into) : lerp(95, 340, -into));
       G.load = lerp(G.load, clamp(0.45 + 0.55 * into, 0.15, 1), ease(8, dt));
-      const full = G.e >= 1; G.fill = clamp(G.dir * G.track.curv(s.s) * 90, 0, 1) * G.load; // 굽이 쪽으로 미끄러질 때만 참: 곧은 길에서 흔들면 속도만 잃음
-      G.e = Math.min(1, G.e + Math.abs(w) * 0.4 * G.fill * dt); s.v -= s.v * DRAG * G.load * dt;
+      const full = G.e >= 1; G.e = Math.min(1, G.e + Math.abs(w) * (0.2 + 0.2 * G.load) * dt); // 어디서든 많이 꺾을수록 빨리 참
+      s.v -= s.v * DRAG * G.load * dt;
       if (!full && G.e >= 1) { G.fx.flash = 0.4; G.sound.tone(660, 1320, 0.35, 0.08, 'sine'); }
-    } else { w = c.steer * turnRate(s.v); G.load = lerp(G.load, 0, ease(12, dt)); G.fill = 0; }
+    } else { w = c.steer * turnRate(s.v); G.load = lerp(G.load, 0, ease(12, dt)); }
     this.burst(G, dt, c);
     G.hop = Math.max(0, (G.hop || 0) - dt * 5); s.h = 0.22 * Math.sin(Math.PI * G.hop);
     s.nose = lerp(s.nose, G.dir ? G.dir * (0.42 + 0.26 * into) : c.steer * 0.1, ease(G.dir ? 8 : 6, dt)); s.roll = lerp(s.roll, -G.dir * 0.05, ease(7, dt)); s.form = G.burn ? 'accel' : 'normal';
@@ -54,7 +54,7 @@ export const energy = {
   draw(G, dt) {
     // 쓰는 동안에는 남은 양이 차에 그대로 보임 (앞코부터 꺼져 가며 뒤로 빠져나감)
     const b = G.burn, left = b ? 1 - b.t / b.T : 0, level = Math.max(G.e, b ? b.e * left : 0);
-    G.fx.update(level, G.dir && !b ? G.fill : 0, b ? (0.45 + 0.55 * b.e) * Math.min(1, 0.35 + left) : 0, dt, G.t); G.bar(G.e, b ? b.e * left : 0, MIN); G.sound.charge(level, b ? 0.8 * left : G.dir ? G.fill : 0);
+    G.fx.update(level, G.dir && !b ? G.load : 0, b ? (0.45 + 0.55 * b.e) * Math.min(1, 0.35 + left) : 0, dt, G.t, left); G.bar(G.e, b ? b.e * left : 0, MIN); G.sound.charge(level, b ? 0.8 * left : G.dir ? G.load : 0);
     const t = G.track.turns.find((t) => t.s0 > G.st.s - 5 && t.s0 - G.st.s < 75);
     G.cue(G.t > 25 ? '' : G.e > 0.9 && !G.burn && !G.dir ? 'W 터뜨리기!' : t && !G.dir ? `Shift + ${t.sign > 0 ? 'D ▶' : '◀ A'}` : '');
   },

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { makeTrack, trackThrough, pathThrough } from './core.js';
 
-// 굽이는 미끄러지며 도는 크기에 맞춤: 가운데 반지름 약 70 m (Shift를 누르고 끝까지 꺾으면 50, 손을 떼면 95). 굽이 하나가 에너지 약 0.5~1
+// 코너는 미끄러지며 도는 크기에 맞춤: 가운데 반지름 약 70 m (Shift를 누르고 끝까지 꺾으면 50, 손을 떼면 95). 코너 하나가 에너지 약 0.5~1
 const bend = (deg, dy = 0, tag, R = 70) => [Math.round(Math.abs(deg) * Math.PI / 180 * R / 0.8 / 2) * 2, deg, dy, { f: 0.2, tag }];
 export const MAIN = {
   W: 15, bankK: 10, plain: true, y0: 46,
