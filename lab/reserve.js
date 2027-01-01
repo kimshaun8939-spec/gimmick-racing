@@ -11,7 +11,7 @@ export class Reserve {
   /** e 모은 양, left 쓰고 남은 양, min 쓸 수 있는 최소 */
   draw(e, left, min, dt, t) {
     const { c, g } = this, W = this.box.clientWidth, k = Math.min(2, devicePixelRatio || 1); if (!W) return;
-    if (c.width !== Math.round(W * k)) { c.width = Math.round(W * k); c.height = (UP + H + 8) * k; }
+    const cw = Math.round(W * k), ch = Math.round((UP + H + 8) * k); if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
     g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, UP + H + 8);
     const d = e - this.was; this.was = e; const spend = left > 0, lv = Math.max(e, left); if (Math.abs(d) < 0.3) this.acc += Math.max(0, d) * 130 + (spend ? 40 * dt : 0);
     this.e = lerp(this.e, lv, 1 - Math.exp(-dt * (spend ? 20 : 9))); this.wave = Math.max(0, this.wave - dt * 2.2); const x1 = this.e * W;
