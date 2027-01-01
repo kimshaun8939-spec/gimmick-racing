@@ -48,9 +48,16 @@ export class Rivals {
     const mat = (vs, fs) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, ...GLOW, polygonOffset: true, polygonOffsetFactor: -5, uniforms: { t: this.time }, vertexShader: `attribute vec3 ic;attribute vec2 il;varying vec3 c;varying vec2 l,u;varying vec3 p;void main(){c=ic;l=il;u=uv;p=position;${vs}}`, fragmentShader: `varying vec3 c;varying vec2 l,u;varying vec3 p;uniform float t;${fs}` });
     const AT = 'gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);';
     this.floor = new THREE.InstancedMesh(q, mat(AT, `${FLOW}void main(){float x=u.x*2.-1.,y=l.y*${LEN}.+u.y*${LEN}.;vec2 q=flow(x,y,t*.55);gl_FragColor=vec4(c*q.x*1.1+mix(c,vec3(1.),.55)*q.y,min(.7,q.x*.8))*l.x;}`), NODES);
-    const P = [], U = [], I = []; for (let i = 0; i <= 24; i++) { const a = (i / 24 - 0.5) * 2, x = a * 4.4, z = -a * a * 3.4; for (const h of [0, 1]) { P.push(x * (1 - h * 0.06), h * 1.7 * (1 - a * a * 0.75), z - h * 0.9); U.push(i / 24, h); } if (i < 24) { const b = i * 2; I.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); } }
+    // 충격파: 말려 오르는 물마루(uv.y 0~1) + 뒤에 끌리는 바닥 물결(uv.y 1~2)
+    const P = [], U = [], I = [], X = 28, grid = (Y, at) => { const b = P.length / 3; for (let j = 0; j <= Y; j++) for (let i = 0; i <= X; i++) { const a = (i / X - 0.5) * 2; P.push(...at(a, j / Y)); if (i < X && j < Y) { const k = b + j * (X + 1) + i; I.push(k, k + 1, k + X + 1, k + X + 1, k + 1, k + X + 2); } } };
+    grid(8, (a, v) => { U.push((a + 1) / 2, v); const h = 2.9 * (1 - a * a * a * a * 0.6), q = v * 2.5; return [a * 4.6, h * Math.sin(Math.min(q, 1.57 + (q - 1.57) * 0.6)), -a * a * 4 - 1.3 + 1.5 * (1 - Math.cos(q)) * 0.8]; });
+    grid(5, (a, v) => { U.push((a + 1) / 2, 1.001 + v * 0.998); return [a * 4.6 * (1 - v * 0.25), 0.07, -a * a * 4 - 1.3 - v * 17]; });
     const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); w.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); w.setIndex(I); w.setAttribute('ic', this.wc = C(8, 3)); w.setAttribute('il', this.wl = C(8, 2));
-    this.crest = new THREE.InstancedMesh(w, mat(AT, 'void main(){float e=1.-pow(abs(u.x*2.-1.),3.),b=pow(1.-u.y,1.6),r=smoothstep(.6,1.,sin(u.x*70.+u.y*9.-t*30.)*.5+.5)*.5*(1.-u.y);gl_FragColor=vec4((c*(b*1.2+r)+vec3(1.)*smoothstep(.16,.0,u.y)*.8)*e*l.x,.35*b*e*l.x);}'), 8);
+    this.crest = new THREE.InstancedMesh(w, mat(AT, `${FLOW}void main(){float x=u.x*2.-1.,side=smoothstep(1.,.72,abs(x));
+      if(u.y>1.){float v=u.y-1.;vec2 q=flow(x*.8,p.z*1.2,t*.4);gl_FragColor=vec4(c*(q.x*1.5+.12)+mix(c,vec3(1.),.5)*q.y,min(.6,q.x))*side*pow(1.-v,1.6)*l.x;return;}
+      float lift=u.y,y=lift,w=n2(vec2(x*3.,y*1.5-t*3.)),a=n2(vec2(x*9.+w*3.,y*2.2-t*5.)),b=n2(vec2(x*19.-w*4.,y*3.5-t*8.)),r1=pow(1.-abs(2.*a-1.),4.),r2=pow(1.-abs(2.*b-1.),6.);
+      float foot=exp(-lift*7.),body=.34+.4*w+r1*.75+r2*.35;float tip=.38+.62*pow(n2(vec2(x*5.5+3.,t*2.6)),1.2)*(1.-.45*x*x)+.12*a;y=y/max(tip,.2);float cut=smoothstep(1.02,.72,y);
+      gl_FragColor=vec4(c*(body*(1.15-.35*y/1.)+foot*.8)+mix(c,vec3(1.),.65)*(r1*r2*1.1+foot*.35),min(.85,body*.8))*side*cut*l.x;}`), 8);
     for (const m of [this.floor, this.crest]) { m.frustumCulled = false; m.count = 0; m.renderOrder = 3; scene.add(m); }
   }
   /** 길에 에너지를 흘림 */
@@ -63,7 +70,7 @@ export class Rivals {
   struck(g, w) {
     w.hit.add(g); const me = this.G; if (w.own.main) { me.wins++; me.sound.good(2); me.say('명중!', 'good'); }
     if (g.e >= 0.5) { g.e -= 0.25; g.fx.flash = 0.5; if (g.main) { g.say('에너지가 충격파를 막았어요', ''); g.sound.tone(900, 180, 0.3, 0.12, 'triangle'); } return; }
-    const lost = Math.min(g.e, 0.25) + 0.08; g.e = Math.max(0, g.e - 0.25); g.st.v *= 0.8; g.burn = null; g.boost = 0; if (g.main) { g.say('충격파! 에너지를 쏟았어요', 'bad'); g.sound.bad(); }
+    this.G.sparkAt(g.player.view.pos, w.own.car.color, 26); const lost = Math.min(g.e, 0.25) + 0.08; g.e = Math.max(0, g.e - 0.25); g.st.v *= 0.8; g.burn = null; g.boost = 0; if (g.main) { g.say('충격파! 에너지를 쏟았어요', 'bad'); g.sound.bad(); }
     for (let i = 0; i < 9; i++) this.drop(g, g.st.s + 6 + i * LEN, g.st.x + Math.sin(i * 1.3) * 2.2, lost / 9, null);
   }
   step(dt, cruise) {
