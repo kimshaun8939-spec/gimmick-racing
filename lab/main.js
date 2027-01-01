@@ -3,9 +3,10 @@ import * as THREE from 'three';
 import { makeTrack, buildWorld, Player, Sparks, sound, envMap, clamp, lerp, ease } from './core.js';
 import { MODES as MORE } from './modes.js';
 import { energy } from './energyMode.js';
+import { dam } from './damMode.js';
 import { createPostFx } from '../src/postFx.js';
 
-const MODES = [energy, ...MORE];
+const MODES = [dam, energy, ...MORE];
 const $ = (q) => document.querySelector(q), hud = $('#hud'), panel = $('#panel'), Q = new URLSearchParams(location.search);
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (v) => { try { localStorage.setItem('gimmick.lab', JSON.stringify(v)); } catch {} };
@@ -44,12 +45,12 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { keys.delete(codeOf(e)); if (e.key === 'Shift' && !e.shiftKey) shiftUp(); });
 addEventListener('blur', () => held.clear());
 addEventListener('pointerdown', () => sound.start());
-const ACT = { energy: '미끄럼', hook: '줄', wall: '뛰기', drift: '미끄럼', near: '순간 이동', tube: '뒤집기', wave: '무겁게', smash: '돌진' };
+const ACT = { hook: '줄', wall: '뛰기', drift: '미끄럼', near: '순간 이동', tube: '뒤집기', wave: '무겁게', smash: '돌진' };
 function touchButtons(mode) {
   const T = $('#touch'); T.innerHTML = '';
   const add = (cls, label, k, right) => { const b = document.createElement('button'); b.className = cls; b.textContent = label; if (right != null) b.style.right = right + 'px'; const off = () => { held.delete(k); b.classList.remove('on'); }; b.onpointerdown = (e) => { e.preventDefault(); down(k); b.classList.add('on'); }; b.onpointerup = b.onpointercancel = b.onpointerleave = off; T.append(b); };
   add('l', '◀', 'l'); add('r', '▶', 'r');
-  if (mode.buttons) mode.buttons.forEach((t, i) => add('m', t, 'm' + (i + 1), 20 + (2 - i) * 76)); else if (mode.how[1]) add('a', ACT[mode.id], 'act');
+  if (mode.buttons) mode.buttons.forEach((t, i) => add('m', t, 'm' + (i + 1), 20 + (2 - i) * 76)); else if (mode.how[1]) add('a', mode.act || ACT[mode.id], 'act');
   if (mode.fire) { T.lastChild.style.right = '150px'; add('a', mode.fire, 'fire'); }
 }
 let steer = 0;
@@ -65,7 +66,7 @@ async function start(mode, { auto = false } = {}) {
   cfg ||= await Promise.all(['cars', 'car'].map((f) => fetch(`data/${f}.json`).then((r) => r.json())));
   const scene = new THREE.Scene(); scene.environment = ENV ||= envMap(renderer);
   const track = makeTrack(mode.track), sections = mode.sections?.(track.length);
-  const world = buildWorld(scene, track, mode.theme, mode.id.length * 97 + mode.id.charCodeAt(0), { sections, avoid: mode.track.arc && track.turns.map((t) => { const f = track.frame((t.s0 + t.s1) / 2), k = t.sign * t.R / Math.hypot(f.r.x, f.r.z); return { x: f.p.x + f.r.x * k, z: f.p.z + f.r.z * k, r: t.R }; }) });
+  const world = mode.world ? mode.world(scene, track) : buildWorld(scene, track, mode.theme, mode.id.length * 97 + mode.id.charCodeAt(0), { sections, avoid: mode.track.arc && track.turns.map((t) => { const f = track.frame((t.s0 + t.s1) / 2), k = t.sign * t.R / Math.hypot(f.r.x, f.r.z); return { x: f.p.x + f.r.x * k, z: f.p.z + f.r.z * k, r: t.R }; }) });
   const look = cfg[0].cars.find((c) => c.id === mode.car).look;
   const player = new Player(scene, track, look, cfg[1].speedFx, cfg[1].camera); player.fx.setMuted(muted);
   G = {
@@ -74,11 +75,11 @@ async function start(mode, { auto = false } = {}) {
     gain(a, text) { this.st.v += a; this.boost = Math.min(1, this.boost + 0.35 + a * 0.06); this.wins++; sound.good(this.combo); if (text) this.say(text, 'good'); },
     hit(k, text) { this.hits++; if (mode.guard?.(this, k)) return; this.st.v *= 1 - k; this.boost = 0; sound.bad(); this.say(text, 'bad'); this.sparkAt(player.view.pos, '#ffb27a', 16); },
     say(text, cls = '') { const p = $('#pill'); p.textContent = text; p.className = 'on ' + cls; this.sayT = this.t + 0.9; },
-    cue(t) { if (coarse) t = t.replace(/Space|Shift/, ACT[mode.id]).replace('W ', '').replace(/ \([JKL]\)/, ''); const c = $('#cue'); if (c.textContent !== t) c.textContent = t; }, info(t) { const c = $('#hInfo'); if (c.textContent !== t) c.textContent = t; },
+    cue(t) { if (coarse) t = t.replace(/Space|Shift/, mode.act || ACT[mode.id]).replace('W ', '').replace(/ \([JKL]\)/, ''); const c = $('#cue'); if (c.textContent !== t) c.textContent = t; }, info(t) { const c = $('#hInfo'); if (c.textContent !== t) c.textContent = t; },
     sparkAt(p, col, n) { this.sparks.emit(p, player.view.vel.clone().multiplyScalar(0.7), col, n); },
     spark(col, n, side = 0) { const v = player.view, p = v.pos.clone().addScaledVector(v.up, 0.2).addScaledVector(v.fwd, -1.8); if (side) p.addScaledVector(new THREE.Vector3().crossVectors(v.fwd, v.up), side * 0.9); this.sparks.emit(p, v.vel.clone().multiplyScalar(0.75), col, n, 3); },
   };
-  window.game = G; G.post = createPostFx(renderer, scene, camera, () => coarse ? 'low' : 'high', mode.id === 'energy' ? 'neon' : 'lab');
+  window.game = G; G.post = createPostFx(renderer, scene, camera, () => coarse ? 'low' : 'high', mode.post || 'lab');
   mode.build(G); $('#hName').textContent = mode.name; $('#pill').className = ''; G.cue(''); G.info('');
   $('#keys').innerHTML = mode.how.map(([k, t]) => `<div>${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')}${t}</div>`).join('') + '<div><kbd>R</kbd>처음부터 <kbd style="margin-left:8px">Esc</kbd>목록</div>';
   touchButtons(mode); hud.hidden = false; frame(0.001);
@@ -88,7 +89,7 @@ async function start(mode, { auto = false } = {}) {
   if (auto || data[mode.id]?.best) go(); else intro(mode);
 }
 function intro(mode) {
-  const k = coarse ? mode.how.map(([a, t], i) => [i ? (i > 1 ? mode.fire : ACT[mode.id] || '오른쪽 버튼') : '◀ ▶', t.replace(/ \((?:(?:1 2 3|↑ )도 돼요|양쪽 Shift, Space)\)/, '')]) : mode.how;
+  const k = coarse ? mode.how.map(([a, t], i) => [i ? (i > 1 ? mode.fire : mode.act || ACT[mode.id] || '오른쪽 버튼') : '◀ ▶', t.replace(/ \((?:(?:1 2 3|↑ )도 돼요|양쪽 Shift, Space)\)/, '')]) : mode.how;
   panel.innerHTML = `<div class="sheet"><div class="box"><h2>${mode.name}</h2><p>${mode.tip}</p><div class="how">${k.map(([a, t]) => `<div><span>${(coarse ? [a] : a.split(' ')).map((x) => `<kbd>${x}</kbd>`).join('')}</span><span>${t}</span></div>`).join('')}</div><p style="margin:-6px 0 18px">가속은 자동이고 브레이크는 없어요. ${mode.note || ''}</p><div class="btns"><button class="main" data-a="go">달리기</button><button data-a="demo">시범 보기</button><button data-a="menu">목록</button></div></div></div>`;
 }
 function go() { if (!G) return; panel.innerHTML = ''; held.clear(); pressed.clear(); G.state = 'run'; sound.tone(300, 600, 0.3, 0.12); if (G.auto) G.say('시범 운전'); }
@@ -108,7 +109,7 @@ function frame(dt) {
   if (G.state === 'run') { acc += dt; while (acc >= H && G.state === 'run') { step(H); acc -= H; } }
   else if (G.state === 'done') { G.t += dt; G.st.s = Math.min(G.track.length - 4, G.st.s + G.st.v * dt); G.st.v = Math.max(0, G.st.v - 60 * dt); G.st.th *= 0.95; G.st.nose *= 0.95; }
   G.fleet?.update(G.state === 'run' ? dt : 0, G.st.s);
-  G.player.update(G.st, dt, G.t, camera, G.boost); if (G.state !== 'done') G.mode.draw(G, dt); G.sparks.update(dt);
+  G.player.update(G.st, dt, G.t, camera, G.boost); if (G.state !== 'done') G.mode.draw(G, dt); G.sparks.update(dt); G.world.update?.(G, dt);
   G.world.sky.position.copy(camera.position); G.world.lamp.position.copy(camera.position).addScaledVector(camera.up, 12); G.world.lamp.target.position.copy(G.player.view.pos);
   const f = G.player.fx.state; G.post.setSpeedBlur(matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : f.blurK, f.fx, f.fy); G.post.render();
   sound.engine(G.st.v, G.state === 'run');
@@ -131,7 +132,7 @@ function finish() {
 }
 function menu() {
   stop(); hud.hidden = true; history.replaceState(null, '', location.pathname + location.search);
-  panel.innerHTML = `<div class="menu"><header><div><h1>주행 방식 체험판</h1><p>에너지 드리프트가 새로 나왔어요. 아래에는 먼저 만든 방식 ${MORE.length}가지가 있어요.</p></div><a href="./">원래 게임으로</a></header><div class="grid">${MODES.map((m) => { const d = data[m.id] || {}; return `<button class="card${m === energy ? ' lead' : ''}" data-id="${m.id}"><img src="lab/img/${m.id}.jpg" alt="" loading="lazy"><div><b>${m.name}</b><p>${m.line}</p><small>${d.best ? `<i>${'★'.repeat(d.star || 0)}</i> 내 최고 ${d.best.toFixed(1)}초 · ${d.plays}번 달림` : '아직 안 달려 봤어요'}</small></div></button>`; }).join('')}</div></div>`;
+  panel.innerHTML = `<div class="menu"><header><div><h1>주행 방식 체험판</h1><p>에너지 드리프트 맵이 두 개예요. 아래에는 먼저 만든 방식 ${MORE.length}가지가 있어요.</p></div><a href="./">원래 게임으로</a></header><div class="grid">${MODES.map((m) => { const d = data[m.id] || {}; return `<button class="card${m === dam ? ' lead' : ''}" data-id="${m.id}"><img src="lab/img/${m.id}.jpg" alt="" loading="lazy"><div><b>${m.name}</b><p>${m.line}</p><small>${d.best ? `<i>${'★'.repeat(d.star || 0)}</i> 내 최고 ${d.best.toFixed(1)}초 · ${d.plays}번 달림` : '아직 안 달려 봤어요'}</small></div></button>`; }).join('')}</div></div>`;
 }
 panel.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;

@@ -15,23 +15,25 @@ export function rng(seed) {
 }
 
 const DS = 2;
-/** pieces: [길이, 꺾는 각도(+오른쪽), 높이 변화]. arc: 처음부터 끝까지 같은 반지름. hill(s): 더할 높이 */
-export function makeTrack({ pieces, arc = false, hill, shape = 'flat', W = 12, flat = 7, rho = 15, bankK = 12 }) {
+/** pieces: [길이, 꺾는 각도(+오른쪽), 높이 변화, {f, tag, jump}] (넷째는 damCourse.js 설명). plain: 뒤집어 이어 붙이지 않음. arc: 처음부터 끝까지 같은 반지름. hill(s): 더할 높이 */
+export function makeTrack({ pieces, arc = false, hill, shape = 'flat', W = 12, flat = 7, rho = 15, bankK = 12, plain = false, y0 = 0 }) {
   // 뒷부분은 앞부분을 좌우로 뒤집어 이어 붙여 길게
   const more = pieces.slice(1, Math.ceil(pieces.length * 0.62)).map(([l, d = 0, y = 0]) => [l, -d, -y]);
-  pieces = [...pieces.slice(0, -1), [110], ...more, pieces.at(-1)];
-  const K = [], Y = [], turns = [];
-  let y = 0, s = 0;
-  for (const [len, deg = 0, dy = 0] of pieces) {
+  if (!plain) pieces = [...pieces.slice(0, -1), [110], ...more, pieces.at(-1)];
+  const K = [], Y = [], turns = [], tags = {}, gaps = [];
+  let y = y0, s = 0;
+  for (const [len, deg = 0, dy = 0, opt = {}] of pieces) {
     const n = Math.round(len / DS), kap = THREE.MathUtils.degToRad(deg) / (n * DS);
     if (deg) turns.push({ s0: s, s1: s + n * DS, sign: Math.sign(deg), R: 1 / Math.abs(kap) });
+    const f = opt.f ?? 0.25, e = s + n * DS; if (opt.tag) { const t = tags[opt.tag] ||= { s0: s }; t.s1 = e; } if (opt.jump) gaps.push({ s0: s, s1: e, rise: opt.jump });
     for (let i = 0; i < n; i++) {
       const u = (i + 0.5) / n;
-      K.push(arc ? kap : kap / 0.75 * Math.min(1, u / 0.25, (1 - u) / 0.25));
+      K.push(arc ? kap : kap / (1 - f) * Math.min(1, u / f, (1 - u) / f));
       Y.push(y + dy * (u * u * (3 - 2 * u)));
     }
     y += dy; s += n * DS;
   }
+  for (const g of gaps) for (let i = 0; i < Y.length; i++) { const d = i * DS - g.s0; if (d > -42 && d < 50) Y[i] += g.rise * (d < 0 ? 1 + d / 42 : 1 - d / 50) ** 2; } // 도약대
   const N = K.length, length = (N - 1) * DS;
   const P = [], T = [], U = [], R = [];
   let a = 0; const q = V();
@@ -81,12 +83,12 @@ export function makeTrack({ pieces, arc = false, hill, shape = 'flat', W = 12, f
   /** 곡선에서 안쪽이 짧은 정도에 쓰는 가로 거리 */
   const across = (x) => shape === 'flat' ? x : shape === 'tube' ? 0 : Math.sign(x) * (Math.min(flat, Math.abs(x)) + rho * Math.sin(Math.max(0, Math.abs(x) - flat) / rho));
   const edge = shape === 'flat' ? W : shape === 'u' ? flat + rho * 1.4 : Math.PI * rho;
-  return { length, N, P, T, R, U, turns, frame, curv, slope, height, place, across, shape, W: edge, rho, flat };
+  return { length, N, P, T, R, U, turns, tags, gaps, frame, curv, slope, height, place, across, shape, W: edge, rho, flat };
 }
 export const spot = () => ({ pos: V(), up: V(), right: V(), fwd: V() });
 
 // ---------- 그림 도우미 ----------
-function canvasTex(w, h, draw, repeat) {
+export function canvasTex(w, h, draw, repeat) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -110,14 +112,14 @@ export function ribbon(track, s0, s1, xs, h, mat, vLen = 24) {
   return new THREE.Mesh(g, mat);
 }
 /** 길 가장자리 세로 벽 */
-function rail(track, x, h0, h1, mat) {
-  const n = track.N, pos = [], idx = [], o = spot();
+export function rail(track, x, h0, h1, mat, s0 = 0, s1 = track.length + DS) {
+  const n = Math.round((s1 - s0) / DS), pos = [], uv = [], idx = [], o = spot();
   for (let i = 0; i < n; i++) {
-    track.place(i * DS, x, 0, o);
-    for (const h of [h0, h1]) pos.push(o.pos.x + o.up.x * h, o.pos.y + o.up.y * h, o.pos.z + o.up.z * h);
+    track.place(s0 + i * DS, x, 0, o);
+    for (const h of [h0, h1]) pos.push(o.pos.x + o.up.x * h, o.pos.y + o.up.y * h, o.pos.z + o.up.z * h); uv.push(s0 + i * DS, 0, s0 + i * DS, 1);
     if (i < n - 1) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
   return new THREE.Mesh(g, mat);
 }
 export function mergeBoxes(list) { // [w,h,d, x,y,z, color]
@@ -149,7 +151,7 @@ export const THEMES = {
   lava: { top: '#1c1420', mid: '#a8482c', fog: '#57302c', ground: '#30201f', road: '#2c2a2e', line: '#ff8a3c', prop: 'basalt', rock: '#4a4044', sun: '#ffb48a', light: 1.6, sky: '#a88a92' },
   space: { top: '#0b1030', mid: '#3b4f9a', fog: '#1f2a5c', ground: '#161d44', road: '#2b3357', line: '#7fe9ff', prop: 'tower', sun: '#dfe6ff', light: 1.6, sky: '#8d9be0' },
 };
-function roadTexture(th) {
+export function roadTexture(th) {
   return canvasTex(512, 512, (g, w, h) => {
     g.fillStyle = th.road; g.fillRect(0, 0, w, h);
     const r = rng(7);
@@ -159,6 +161,21 @@ function roadTexture(th) {
     g.fillRect(12, 0, 9, h); g.fillRect(w - 21, 0, 9, h);
     g.globalAlpha = 0.75; for (const x of [1 / 3, 2 / 3]) g.fillRect(w * x - 3, h * 0.08, 6, h * 0.42);
   }, true);
+}
+/** 결승 줄과 결승문 */
+export function finishGate(root, track, xs) {
+  const W = track.W, o = spot();
+  const  fin = track.length - 60;
+  const chk = canvasTex(128, 32, (g) => { for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#fff' : '#16181d'; g.fillRect(i * 8, j * 8, 8, 8); } });
+  root.add(ribbon(track, fin, fin + 6, xs, 0.04, new THREE.MeshBasicMaterial({ map: chk, side: THREE.DoubleSide }), 1e9));
+  if (track.shape !== 'tube') {
+    track.place(fin, 0, 0, o);
+    const gate = new THREE.Group(), gw = track.across(W) + 2, gh = track.shape === 'u' ? 22 : 11, gm = new THREE.MeshStandardMaterial({ color: '#e9edf1', roughness: 0.5 });
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(gw * 2, 3, 1), new THREE.MeshBasicMaterial({ map: canvasTex(1024, 96, (g, w, h) => { g.fillStyle = '#17202b'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffd24a'; g.font = '800 66px Pretendard,"Malgun Gothic",sans-serif'; g.textAlign = 'center'; g.fillText('결승', w / 2, 71); }) }));
+    beam.position.y = gh; beam.rotation.y = Math.PI; gate.add(beam);
+    for (const sg of [-1, 1]) { const c = new THREE.Mesh(new THREE.BoxGeometry(1.2, gh + 20, 1.2), gm); c.position.set(sg * gw, gh / 2 - 10, 0); gate.add(c); }
+    gate.position.copy(o.pos); gate.rotation.y = Math.atan2(o.fwd.x, o.fwd.z); root.add(gate);
+  }
 }
 export function buildWorld(scene, track, themeId, seed, opts = {}) {
   const th = THEMES[themeId], root = new THREE.Group(), rand = rng(seed);
@@ -197,19 +214,7 @@ export function buildWorld(scene, track, themeId, seed, opts = {}) {
   }
   const glow = new THREE.MeshBasicMaterial({ color: th.line, side: THREE.DoubleSide }), side = new THREE.MeshStandardMaterial({ color: th.road, roughness: 0.8, side: THREE.DoubleSide });
   if (track.shape !== 'tube' && !opts.sections) for (const sg of [-1, 1]) { root.add(rail(track, sg * (W + 0.25), -1.4, 0.85, side)); root.add(rail(track, sg * (W + 0.22), 0.85, 1.05, glow)); }
-  // 결승 줄과 결승문
-  const o = spot(), fin = track.length - 60;
-  const chk = canvasTex(128, 32, (g) => { for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#fff' : '#16181d'; g.fillRect(i * 8, j * 8, 8, 8); } });
-  root.add(ribbon(track, fin, fin + 6, xs, 0.04, new THREE.MeshBasicMaterial({ map: chk, side: THREE.DoubleSide }), 1e9));
-  if (track.shape !== 'tube') {
-    track.place(fin, 0, 0, o);
-    const gate = new THREE.Group(), gw = track.across(W) + 2, gh = track.shape === 'u' ? 22 : 11, gm = new THREE.MeshStandardMaterial({ color: '#e9edf1', roughness: 0.5 });
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(gw * 2, 3, 1), new THREE.MeshBasicMaterial({ map: canvasTex(1024, 96, (g, w, h) => { g.fillStyle = '#17202b'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffd24a'; g.font = '800 66px Pretendard,"Malgun Gothic",sans-serif'; g.textAlign = 'center'; g.fillText('결승', w / 2, 71); }) }));
-    beam.position.y = gh; beam.rotation.y = Math.PI; gate.add(beam);
-    for (const sg of [-1, 1]) { const c = new THREE.Mesh(new THREE.BoxGeometry(1.2, gh + 20, 1.2), gm); c.position.set(sg * gw, gh / 2 - 10, 0); gate.add(c); }
-    gate.position.copy(o.pos); gate.rotation.y = Math.atan2(o.fwd.x, o.fwd.z); root.add(gate);
-  }
-
+  finishGate(root, track, xs); const o = spot();
   // 받침 기둥과 길옆 풍경 (길에서 떨어진 곳에만)
   const mtx = new THREE.Matrix4(), qt = new THREE.Quaternion(), sc = V(), ps = V(), YUP = V().set(0, 1, 0);
   const inst = (geo, mat, arr, colors) => {
@@ -319,7 +324,7 @@ export class Player {
   /** st: 주행 상태, pulse: 0~1 방금 빨라진 느낌 */
   update(st, dt, time, camera, pulse) {
     const t = this.track, v = this.view, o = this.o;
-    if (st.over) { t.place(st.s, st.x, 0, o); st.over(o); } else t.place(st.s, st.x, st.h, o);
+    if (st.over) { t.place(st.s, st.x, 0, o); st.over(o); } else if (st.air) { t.place(st.s, st.x, 0, o); o.pos.y += st.h; } else t.place(st.s, st.x, st.h, o);
     v.pos.copy(o.pos); v.up.copy(o.up);
     const dir = this._x.copy(o.fwd).multiplyScalar(Math.cos(st.th)).addScaledVector(o.right, Math.sin(st.th));
     v.vel.copy(dir).multiplyScalar(st.v).addScaledVector(o.up, st.vh || 0);

@@ -4,15 +4,16 @@ import { free, arrowTex, follow, unlit } from './modes.js';
 import { Energy } from './energy.js';
 
 export const energy = {
-  id: 'energy', name: '에너지 드리프트', line: '미끄러져 차에 에너지를 모으고, 한 번에 터뜨려 튀어 나가기', car: 'midnight', theme: 'dusk',
+  id: 'energy', name: '에너지 드리프트 · 밤 도시', line: '건물 사이를 미끄러져 달리는 연습하기 좋은 코스', car: 'midnight', theme: 'dusk',
   how: [['A D', '조향'], ['Shift', '누른 채 꺾으면 미끄러지며 에너지가 참 (양쪽 Shift, Space)'], ['W', '모은 에너지 터뜨리기 (↑ 도 돼요)']],
   tip: '빛이 앞코까지 차오르고 막이 차를 다 감싸면 가득 찬 거예요. 덜 찼을 때 써도 되지만, 많이 모을수록 세게 튀어 나가요.',
-  note: '막이 있을 때 벽에 부딪히면 막이 대신 깨져요.', fire: '터뜨리기',
+  note: '막이 있을 때 벽에 부딪히면 막이 대신 깨져요.', fire: '터뜨리기', act: '미끄럼', post: 'neon',
   track: { W: 15, bankK: 10, pieces: [[230], [210, 105], [60], [210, -110, 6], [170, 75], [170, -80], [270, 160, -6], [150], [190, -95], [180, 90], [270, -170, 8], [130], [190, 90], [170, -75], [230, 125, -8], [290]] },
+  arrowColor: '#ffb45a',
   build(G) {
     G.st.v = 58; G.e = 0; G.dir = 0; G.burn = null; G.load = 0; G.fx = new Energy(G.scene, G.player);
     // 코너 바깥쪽에 도는 방향 화살표
-    const m = unlit('#ffb45a', { map: arrowTex(), transparent: true, side: 2 }); for (const t of G.track.turns) for (let s = t.s0 + 10; s < t.s1 - 20; s += 34) { const r = ribbon(G.track, s, s + 4, [0, 1], 0, m, 4), q = r.geometry.attributes, W = G.track.W; const o = { pos: r.position.clone(), up: r.position.clone(), right: r.position.clone(), fwd: r.position.clone() }; for (let i = 0; i < q.position.count; i++) { const h = q.uv.getX(i), f = q.uv.getY(i) - s / 4; G.track.place(s + f * 4, -t.sign * (W + 0.1), 1.4 + h * 3, o); q.position.setXYZ(i, o.pos.x, o.pos.y, o.pos.z); q.uv.setXY(i, h, f); } G.scene.add(r); }
+    const m = unlit(this.arrowColor, { map: arrowTex(), transparent: true, side: 2 }); for (const t of G.track.turns) for (let s = t.s0 + 10; s < t.s1 - 20; s += 34) { const r = ribbon(G.track, s, s + 4, [0, 1], 0, m, 4), q = r.geometry.attributes, W = G.track.W; const o = { pos: r.position.clone(), up: r.position.clone(), right: r.position.clone(), fwd: r.position.clone() }; for (let i = 0; i < q.position.count; i++) { const h = q.uv.getX(i), f = q.uv.getY(i) - s / 4; G.track.place(s + f * 4, -t.sign * (W + 0.1), 1.4 + h * 3, o); q.position.setXYZ(i, o.pos.x, o.pos.y, o.pos.z); q.uv.setXY(i, h, f); } G.scene.add(r); }
   },
   guard(G, k) { if (k < 0.05) return false; if (G.e < 0.55) { G.e *= 0.6; return false; } G.e = 0.12; G.fx.flash = 0.8; G.say('막이 막아 줬어요', ''); G.sound.tone(900, 180, 0.3, 0.12, 'triangle'); G.sparkAt(G.player.view.pos, '#8ff4ff', 34); return true; },
   step(G, dt, c) {
