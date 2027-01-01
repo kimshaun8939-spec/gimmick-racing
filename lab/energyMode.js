@@ -27,8 +27,8 @@ export const energy = {
       if (!full && G.e >= 1) { G.fx.flash = 0.55; G.sound.tone(660, 1320, 0.35, 0.1, 'sine'); }
     } else { w = clamp(k * s.v, -0.6, 0.6) + c.steer * 0.6 - s.th * 1.2; G.load = lerp(G.load, 0, ease(12, dt)); }
     if (c.fireP) {
-      if (G.e > 0.12) { const e = G.e; G.burn = { t: 0, T: 0.7 + 2.3 * e, e }; G.e = 0; G.fx.flash = 0.4 + 0.6 * e; G.boost = 1; G.wins++; s.v += 5 + 17 * e; G.sound.burst(e); G.sparkAt(G.player.view.pos, '#9ff6ff', Math.round(20 + 60 * e)); }
-      else G.say('아직 에너지가 없어요', '');
+      if (G.e > 0.12) { const e = G.e; G.burn = { t: 0, T: 0.7 + 2.3 * e, e }; G.e = 0; G.fx.fire(e); G.boost = 1; G.wins++; s.v += 5 + 17 * e; G.sound.burst(e); G.sparkAt(G.player.view.pos, '#9ff6ff', Math.round(20 + 60 * e)); }
+      else if (!G.burn) G.say('아직 에너지가 없어요', '');
     }
     if (G.burn) { const b = G.burn; b.t += dt; const top = 74 + 46 * b.e; if (s.v < top) s.v += (top - s.v) * 2.6 * dt; s.v += 2 * dt; G.boost = Math.max(G.boost, 0.35 + 0.5 * b.e * (1 - b.t / b.T)); if (b.t > b.T) G.burn = null; }
     G.hop = Math.max(0, (G.hop || 0) - dt * 5); s.h = 0.22 * Math.sin(Math.PI * G.hop);
@@ -36,7 +36,9 @@ export const energy = {
     free(G, dt, w, G.dir);
   },
   draw(G, dt) {
-    G.fx.update(G.e, G.dir ? G.load : 0, G.burn ? 1 - 0.5 * G.burn.t / G.burn.T : 0, dt, G.t); G.sound.charge(G.e, G.dir ? G.load : 0);
+    // 쓰는 동안에는 남은 양이 차에 그대로 보임 (앞코부터 꺼져 가며 뒤로 빠져나감)
+    const b = G.burn, left = b ? 1 - b.t / b.T : 0, level = Math.max(G.e, b ? b.e * left : 0);
+    G.fx.update(level, G.dir && !b ? G.load : 0, b ? (0.45 + 0.55 * b.e) * Math.min(1, 0.35 + left) : 0, dt, G.t); G.sound.charge(level, b ? 0.8 * left : G.dir ? G.load : 0);
     const t = G.track.turns.find((t) => t.s0 > G.st.s - 5 && t.s0 - G.st.s < 75);
     G.cue(G.t > 25 ? '' : G.e > 0.9 && !G.burn && !G.dir ? 'W 터뜨리기!' : t && !G.dir ? `Space + ${t.sign > 0 ? 'D ▶' : '◀ A'}` : '');
   },
