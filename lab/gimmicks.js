@@ -39,11 +39,11 @@ function railMesh(list) {
   for (const [t, rails] of list) for (const r of rails) { for (const tilt of r.up ? [0, 1] : [0]) { const n = Math.round((r.s1 - r.s0) / 3), b = P.length / 3; for (let i = 0; i <= n; i++) { const s = lerp(r.s0, r.s1, i / n), e = Math.min(i, n - i) * 3; for (const sd of [-1, 1]) { t.place(s, bend(r, s) + (tilt ? 0 : sd * (r.up ? 1.1 : HALF)), r.up ? arch(r, s) + tilt * sd * 0.8 : 0.06, o); P.push(o.pos.x, o.pos.y, o.pos.z); A.push(sd, s, Math.min(1, e / 14), r.id); } if (i < n) { const k = b + i * 2; I.push(k, k + 1, k + 2, k + 2, k + 1, k + 3); } } } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('a', new THREE.Float32BufferAttribute(A, 4)); g.setIndex(I);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, ...GLOW, uniforms: { t: time, on: live, at: { value: 0 }, c: { value: new THREE.Color('#59ffd2') } },
-    vertexShader: 'attribute vec4 a;varying vec4 v;void main(){v=a;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec4 v;uniform float t,on,at;uniform vec3 c;${FLOW}
+    vertexShader: 'attribute vec4 a;varying vec4 v;varying float near;void main(){v=a;vec4 m=modelViewMatrix*vec4(position,1.);near=smoothstep(2.,8.,length(m.xyz));gl_Position=projectionMatrix*m;}',
+    fragmentShader: `varying vec4 v;varying float near;uniform float t,on,at;uniform vec3 c;${FLOW}
       void main(){float x=v.x,y=v.y,me=on*(1.-step(.5,abs(v.w-at)));vec2 q=flow(x/(1.+.35*me),y,t*(1.+.25*me));
       float d=fwidth(x),edge=smoothstep(.04+d,.0,abs(abs(x)-.95))*.35,chev=smoothstep(.62,.7,fract((y-abs(x)*2.2)/9.-t*1.5))*smoothstep(.95,.3,abs(x))*.16;
-      gl_FragColor=vec4(c*(q.x*(.8+.25*me)+edge+chev)+mix(c,vec3(1.),.6)*q.y*(.75+.3*me),min(.8,q.x*.85))*v.z;}` }));
+      gl_FragColor=vec4(c*(q.x*(.8+.25*me)+edge+chev)+mix(c,vec3(1.),.6)*q.y*(.75+.3*me),min(.8,q.x*.85))*v.z*near;}` }));
   m.frustumCulled = false; m.renderOrder = 2; return m;
 }
 /** 문: 안쪽으로 휘어 오르는 금속 날개 한 쌍. 안쪽 날을 따라 빛줄, 바닥에는 화살 세 개. k: 빛나는 정도(0이면 금속), u: 빛이 흐르는 자리 */
