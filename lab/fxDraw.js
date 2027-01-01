@@ -28,13 +28,13 @@ export class Draw {
       if (this.v > 3) b.copy(a).addScaledVector(w, -(1.6 + 1.9 * R())); else { const c = 0.9 + 0.5 * R(); b.set(a.x * Math.cos(c) + a.z * Math.sin(c), a.y, a.z * Math.cos(c) - a.x * Math.sin(c)); } // 길은 뒤로 흘러가고, 차고에서는 둘레를 돎
       b.y += 0.25 + 0.55 * R(); q.d = (0.62 + 0.3 * R()) * (1 - 0.32 * hold);
     }
-    q.t = 0; q.on = true; const wd = this.st.w(grain, R) * (1 + 0.25 * hold), r = R(); for (let o = i * (SEG + 1) * 2, e = o + (SEG + 1) * 2; o < e; o++) { A.position.setXYZ(o, a.x, a.y, a.z); A.aB.setXYZ(o, b.x, b.y, b.z); A.aC.setXYZ(o, q.to.x, q.to.y, q.to.z); A.aS.setXYZ(o, r, wd, grain); A.aT.setXYZ(o, S.t % 1000, q.d, sip ? 1 : 0); } this.dirty = true;
+    q.t = 0; q.on = true; const wd = this.st.w(grain, R) * (1 + (this.st.grow || 0.25) * hold), r = R(); for (let o = i * (SEG + 1) * 2, e = o + (SEG + 1) * 2; o < e; o++) { A.position.setXYZ(o, a.x, a.y, a.z); A.aB.setXYZ(o, b.x, b.y, b.z); A.aC.setXYZ(o, q.to.x, q.to.y, q.to.z); A.aS.setXYZ(o, r, wd, grain); A.aT.setXYZ(o, S.t % 1000, q.d, sip ? 1 : 0); } this.dirty = true;
   }
   /** sip: 전류선을 타는 세기 0~1. 이번 프레임에 차에 닿은 수는 this.got */
   update(S, dt, sip) {
-    const go = S.burn <= 0, v = S.view, D = go && S.drift > 0.02 ? 34 + 40 * S.drift + 76 * S.hold : 0, P = go ? sip * 70 : 0; this.v = v.vel.length(); if (this.v > 3) this.w.copy(v.vel).divideScalar(this.v).transformDirection(this.U.uCarInv.value);
+    const go = S.burn <= 0, v = S.view, D = go && S.drift > 0.02 ? (this.st.base ?? 34) + 40 * S.drift + (this.st.more ?? 76) * S.hold : 0, P = go ? sip * 70 : 0; this.v = v.vel.length(); if (this.v > 3) this.w.copy(v.vel).divideScalar(this.v).transformDirection(this.U.uCarInv.value);
     this.acc = Math.min(8, this.acc + (D + P) * dt); this.got = 0; let any = false;
-    this.q.forEach((q, i) => { q.t += dt; if (q.on && q.t >= q.d * 0.94) { q.on = false; if (go) { this.got++; const h = this.hit[this.h = (this.h + 1) % HITS]; h.set(q.to.x, q.to.y, q.to.z, 1); } } if (q.t >= q.d * 1.4 && this.acc >= 1 && D + P > 0) { this.acc--; this.born(i, S, Math.random() * (D + P) < P); } if (q.t < q.d * 1.4) any = true; });
-    for (const h of this.hit) h.w *= Math.exp(-7 * dt); this.m.visible = S.warm || any; if (this.dirty) { for (const k of ['position', 'aB', 'aC', 'aS', 'aT']) this.g.attributes[k].needsUpdate = true; this.dirty = false; }
+    this.q.forEach((q, i) => { q.t += dt; if (q.on && q.t >= q.d * 0.94) { q.on = false; if (go) { this.got++; const h = this.hit[(this.h + 1) % HITS]; if (h.w < 0.3) { this.h = (this.h + 1) % HITS; h.set(q.to.x, q.to.y, q.to.z, 1); } } } if (q.t >= q.d * 1.4 && this.acc >= 1 && D + P > 0) { this.acc--; this.born(i, S, Math.random() * (D + P) < P); } if (q.t < q.d * 1.4) any = true; });
+    for (const h of this.hit) h.w *= Math.exp(-5 * dt); this.m.visible = S.warm || any; if (this.dirty) { for (const k of ['position', 'aB', 'aC', 'aS', 'aT']) this.g.attributes[k].needsUpdate = true; this.dirty = false; }
   }
 }

@@ -1,4 +1,5 @@
 // 네온 항구: 도약대로 길을 갈아타는 맵. 달리기 규칙은 energyMode.js 그대로, 공중에서는 실제 위치로 날다가 아래 있는 길에 내려앉음
+import { aimMat } from './fxJump.js';
 import * as THREE from 'three';
 import { lerp, ease, clamp } from './core.js';
 import { energy, arrows, MIN, GRAV } from './energyMode.js';
@@ -19,7 +20,8 @@ export const port = {
   build(G) {
     energy.build.call(this, G); G.net = G.home.net; G.e = 0.35; G.air = null; G.ramp = null; G.took = []; G.dist = 0; G.plan = ['dock', 'lift', 'box', 'ship'];
     for (const r of G.net.roads.slice(1)) arrows(G, r, this.arrowColor);
-    G.aim = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.9, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })); G.aim.visible = false; G.scene.add(G.aim);
+    G.aim = new THREE.Mesh(new THREE.RingGeometry(0.6, 2.2, 48, 3).rotateX(-Math.PI / 2), aimMat(G.car.color)); G.aim.position.y = -500; // 처음 한 장에서 셰이더가 준비되게 땅속에 둠
+    G.scene.add(G.aim);
   },
   /** 다른 길로 옮겨 타기 */
   board(G, t) { G.track = G.player.track = t; },

@@ -11,7 +11,10 @@ export function curve(xs, ys) {
 }
 const cr = (p, t) => { const n = p.length - 1, f = clamp(t, 0, 1) * n, i = Math.min(n - 1, Math.floor(f)), u = f - i, g = (j) => p[clamp(j, 0, n)], a = g(i - 1), b = g(i), c = g(i + 1), d = g(i + 2); return [0, 1].map((k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * u + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * u * u + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * u * u * u)); };
 
+/** 모양의 정밀도 (1 = 내 차, 작을수록 거침). carLite.js가 상대 차를 만들 때만 잠깐 낮춤 */
+let Q = 1; export const setQuality = (q) => { Q = q; }; const few = (n, lo) => Q === 1 ? n : Math.min(n, Math.max(lo, Math.round(n * Q)));
 export function grid(nu, nv, fn, keep) { // fn(i/nu, j/nv) → [x,y,z]
+  nu = few(nu, 2); nv = few(nv, 2);
   const pos = [], uv = [], idx = []; for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) { pos.push(...fn(i / nu, j / nv)); uv.push(i / nu, j / nv); }
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { if (keep && !keep((i + 0.5) / nu, (j + 0.5) / nv)) continue; const a = i * (nv + 1) + j; idx.push(a, a + 1, a + nv + 1, a + 1, a + nv + 2, a + nv + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
@@ -35,10 +38,10 @@ export function morph(make, mat, tint) { const a = merge(make(0), tint), b = mer
 /** 모양을 돌리고 옮김 */
 export const pose = (g, p, rot = [0, 0, 0], k = 1) => g.applyMatrix4(new THREE.Matrix4().compose(V(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), V(k, k, k)));
 export const box = (w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) => new THREE.BoxGeometry(w, h, d).applyMatrix4(new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), V(1, 1, 1)));
-export const tube = (pts, r, n = 40, k = 6) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => p.isVector3 ? p : V(...p))), n, r, k);
+export const tube = (pts, r, n = 40, k = 6) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => p.isVector3 ? p : V(...p))), few(n, 4), r, few(k, 3));
 /** 꺾인 선 (모서리가 살아 있는 관) */
-export const wire = (pts, r, k = 5) => pts.slice(1).map((b, i) => { const a = V(...pts[i]), c = V(...b), d = c.clone().sub(a), l = d.length(); return new THREE.CylinderGeometry(r, r, l + r, k).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.divideScalar(l))).translate((a.x + c.x) / 2, (a.y + c.y) / 2, (a.z + c.z) / 2); });
-const ext = (pts, t, bevel, seg, m) => new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), { depth: t, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: seg, curveSegments: 6 }).applyMatrix4(m);
+export const wire = (pts, r, k = 5) => pts.slice(1).map((b, i) => { const a = V(...pts[i]), c = V(...b), d = c.clone().sub(a), l = d.length(); return new THREE.CylinderGeometry(r, r, l + r, few(k, 3)).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.divideScalar(l))).translate((a.x + c.x) / 2, (a.y + c.y) / 2, (a.z + c.z) / 2); });
+const ext = (pts, t, bevel, seg, m) => new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), { depth: t, bevelEnabled: bevel > 0 && Q === 1, bevelSize: bevel, bevelThickness: bevel, bevelSegments: seg, curveSegments: 6 }).applyMatrix4(m);
 /** 위에서 본 모양 [[x,z]…], 두께 t */
 export const plate = (pts, y, t, bevel = 0.012) => ext(pts, t, bevel, 2, new THREE.Matrix4().makeBasis(V(1, 0, 0), V(0, 0, 1), V(0, -1, 0))).translate(0, y + t, 0);
 /** 옆에서 본 모양 [[z,y]…]을 x 쪽으로 두껍게 */
@@ -95,11 +98,11 @@ export const jetGeo = (r, sides) => new THREE.CylinderGeometry(r, 0.001, 1, side
 export function makeWheels(parent, WH, o) {
   const trim = o.trim, rimM = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.9, roughness: 0.26, envMapIntensity: 1.35, side: THREE.DoubleSide });
   return WH.flatMap((w) => [-1, 1].map((s) => {
-    const hub = new THREE.Group(), spin = new THREE.Group(); hub.position.set(s * w.x, w.y, w.z); hub.add(spin); parent.add(hub); const R = w.r, h = w.t / 2, Rr = R * 0.76, L = (pts, n = 44) => new THREE.LatheGeometry(pts.map(([r, x]) => new THREE.Vector2(r, x)), n).rotateZ(-Math.PI / 2 * s);
+    const hub = new THREE.Group(), spin = new THREE.Group(); hub.position.set(s * w.x, w.y, w.z); hub.add(spin); parent.add(hub); const R = w.r, h = w.t / 2, Rr = R * 0.76, L = (pts, n = 44) => new THREE.LatheGeometry(pts.map(([r, x]) => new THREE.Vector2(r, x)), few(n, 8)).rotateZ(-Math.PI / 2 * s);
     const add = (g, m, to) => { const q = new THREE.Mesh(g, m); to.add(q); return q; };
     // 고무: 둥근 어깨와 물길 두 줄, 안쪽 어두운 통, 브레이크 원판
-    const tread = [[Rr, h * 0.98], [R * 0.8, h * 1.03], [R * 0.93, h * 1.0], [R * 0.985, h * 0.88]]; for (const g of [0.36, -0.36]) tread.push([R, h * (g + 0.07)], [R * 0.975, h * (g + 0.06)], [R * 0.975, h * (g - 0.06)], [R, h * (g - 0.07)]); tread.push([R * 0.985, -h * 0.88], [R * 0.93, -h], [Rr, -h]);
-    add(merge([dye('#0c0d10', L(tread)), dye('#050608', L([[Rr, -h], [0.02, -h * 0.5]], 24)), dye('#8a909a', L([[R * 0.3, h * 0.1], [R * 0.6, h * 0.1], [R * 0.6, h * 0.0], [R * 0.3, h * 0.0]], 36)), dye('#23262c', Array.from({ length: 12 }, (_, i) => box(0.006, R * 0.2, 0.014, s * h * 0.12, 0, 0, 0.5).translate(0, R * 0.45, 0).applyMatrix4(new THREE.Matrix4().makeRotationX(i / 12 * 6.2832))))]), trim, spin);
+    const tread = [[Rr, h * 0.98], [R * 0.8, h * 1.03], [R * 0.93, h * 1.0], [R * 0.985, h * 0.88]]; if (Q === 1) for (const g of [0.36, -0.36]) tread.push([R, h * (g + 0.07)], [R * 0.975, h * (g + 0.06)], [R * 0.975, h * (g - 0.06)], [R, h * (g - 0.07)]); tread.push([R * 0.985, -h * 0.88], [R * 0.93, -h], [Rr, -h]);
+    add(merge([dye('#0c0d10', L(tread)), dye('#050608', L([[Rr, -h], [0.02, -h * 0.5]], 24)), dye('#8a909a', L([[R * 0.3, h * 0.1], [R * 0.6, h * 0.1], [R * 0.6, h * 0.0], [R * 0.3, h * 0.0]], 36)), dye('#23262c', Array.from({ length: Q === 1 ? 12 : 0 }, (_, i) => box(0.006, R * 0.2, 0.014, s * h * 0.12, 0, 0, 0.5).translate(0, R * 0.45, 0).applyMatrix4(new THREE.Matrix4().makeRotationX(i / 12 * 6.2832))))]), trim, spin);
     // 휠: 살은 바깥 면 모양을 눌러 오목하게
     const sp = []; for (let i = 0; i < o.n; i++) for (const d of o.twin ? [-o.twin, o.twin] : [0]) {
       const out = o.spoke, pts = [...out.map(([r, q]) => [q * R, r * Rr]), ...[...out].reverse().map(([r, q]) => [-q * R, r * Rr])], g = ext(pts.map(([z, y]) => [z + (o.lean || 0) * (y - 0.3 * Rr), y]), 0.02, 0.006, 1, new THREE.Matrix4().makeBasis(V(0, 0, 1), V(0, 1, 0), V(s, 0, 0)));
@@ -114,15 +117,15 @@ export function makeWheels(parent, WH, o) {
 }
 
 /** 차 공통 움직임. 차마다 pose(k 펼친 정도(살짝 넘침), raw 0~1, v, dt, time) 만 다름 */
-export function rig({ root, body, wheels, line, jet, jets, pose, hidden = [], jetLen = 1, rise = 9, fall = 5 }) {
+export function rig({ paint, root, body, wheels, line, jet, jets, pose, hidden = [], jetLen = 1, rise = 9, fall = 5 }) {
   const M = new THREE.Matrix4(), X = V(), st = { lift: 0, fast: 0, steer: 0, roll: 0, spin: 0, n: 0 }, snap = (x) => 1 - (1 - x) ** 3 + 0.3 * Math.sin(x * Math.PI) * x;
   return {
-    root, line, fire(c) { jet.uniforms.c.value.copy(c); },
+    root, line, parts: { body, wheels, jets, hidden, jet, paint, line }, fire(c) { jet.uniforms.c.value.copy(c); },
     sync(v, dt, time) {
       const e = (r) => 1 - Math.exp(-r * dt), fast = v.mode === 'accel' ? 1 : 0;
       st.fast = lerp(st.fast, fast, e(fast ? rise : fall)); if (st.fast < 0.001) st.fast = 0; st.steer = lerp(st.steer, v.steerVisual || 0, e(14)); st.roll = lerp(st.roll, clamp((v.latG || 0) / 30, -1, 1) * 0.045, e(8)); st.lift = lerp(st.lift, v.lift || 0, e(11)); st.spin += v.forwardSpeed * dt;
       root.position.copy(v.pos); X.crossVectors(v.up, v.fwd).normalize(); root.quaternion.setFromRotationMatrix(M.makeBasis(X, v.up, v.fwd)); body.rotation.z = st.roll;
-      for (const w of wheels) { w.hub.rotation.y = w.front ? -st.steer * 0.32 : 0; w.hub.rotation.z = w.sg * 0.24 * st.lift; w.hub.position.y = w.r - 0.06 * st.lift; w.spin.rotation.x = (st.spin / w.r) % 6.2832; }
+      for (const w of wheels) { w.hub.rotation.y = w.front ? -st.steer * 0.32 : 0; w.hub.rotation.z = w.sg * (w.front ? 0.24 : 0.12) * st.lift; w.hub.position.y = w.r - 0.06 * st.lift; w.spin.rotation.x = (st.spin / w.r) % 6.2832; }
       const k = st.fast, warm = st.n++ < 3; // 처음 몇 장은 숨은 부품도 그려서 셰이더를 미리 준비
       for (const h of hidden) h.visible = warm || k > 0.02;
       jet.uniforms.k.value = k * (0.88 + 0.12 * Math.sin(time * 60)); jet.uniforms.t.value = time; jets.forEach((f, i) => { f.visible = warm || k > 0.03; f.scale.set(1, 1, Math.max(0.01, jetLen * k * (1.1 + 1.3 * (v.rush?.k || 0)) * (0.9 + 0.1 * Math.sin(time * 47 + i * 2)))); });
@@ -131,3 +134,5 @@ export function rig({ root, body, wheels, line, jet, jets, pose, hidden = [], je
     dispose() { root.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); },
   };
 }
+/** 차체 색 바꾸기: 원래 [앞, 뒤, 아래] 세 색을 고른 색 하나에서 만든 세 색으로 */
+export function repaint(paint, list, emissive) { if (!paint) return; const c = new THREE.Color(paint), h = c.getHSL({}); list[0].copy(c); list[1].setHSL((h.h + 0.985) % 1, Math.min(1, h.s * 1.1), h.l * 0.72); list[2].setHSL(h.h, h.s * 0.6, h.l * 0.1); emissive.copy(c).multiplyScalar(0.12); }

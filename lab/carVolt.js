@@ -1,7 +1,8 @@
 // 볼트: 낮고 길고 날 선 롱테일. 물방울 조종석, 등지느러미, 번개 모양 불빛.
 // 에너지를 쓰면: 꼬리가 뒤로 길어지고, 등지느러미가 둘로 갈라져 눕고, 어깨 뒤 칼날 세 쌍이 옆으로 펼쳐지고, 뒷날개가 납작해짐
 import * as THREE from 'three';
-import { V, lerp, smooth, curve, grid, both, dye, merge, box, tube, wire, plate, slab, shell, trimMat, CARBON, DARK, GUN, glow, jetMat, jetGeo, makeWheels, rig, morph, pose } from './carKit.js';
+import { V, lerp, smooth, curve, grid, both, dye, merge, box, tube, wire, plate, slab, shell, trimMat, CARBON, DARK, GUN, glow, jetMat, jetGeo, makeWheels, rig, morph, pose, repaint } from './carKit.js';
+import { lighten } from './carLite.js';
 
 const Z = [2.56, 2.28, 1.88, 1.45, 0.95, 0.4, -0.25, -0.85, -1.4, -1.95, -2.5];
 const K = {
@@ -15,15 +16,17 @@ const K = {
 const WH = [{ z: 1.45, y: 0.335, r: 0.335, a: 0.376, x: 0.83, t: 0.27 }, { z: -1.4, y: 0.365, r: 0.365, a: 0.41, x: 0.86, t: 0.35 }];
 const sweep = (q, z) => { const a = Math.abs(q); return -0.34 * a ** 1.35 * smooth(1.75, 2.56, z) + 0.2 * a ** 2.4 * smooth(-1.95, -2.5, z); };
 
-export function createVolt({ paint = '#ffffff' } = {}) {
+/** paint: 차체 색 (없으면 원래 색), lite: 상대용 가벼운 판 (carLite.js) */
+export const createVolt = ({ paint, lite } = {}) => lite ? lighten(() => build(paint, true)) : build(paint, false);
+function build(paint, lite) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const P = new THREE.MeshPhysicalMaterial({ color: paint, vertexColors: true, metalness: 0.62, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06, iridescence: 0.7, iridescenceIOR: 1.6, iridescenceThicknessRange: [240, 420], emissive: '#1a0c6e', emissiveIntensity: 0.5, envMapIntensity: 1.05, side: THREE.DoubleSide });
+  const P = new THREE.MeshPhysicalMaterial({ color: '#ffffff', vertexColors: true, metalness: 0.62, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06, iridescence: 0.7, iridescenceIOR: 1.6, iridescenceThicknessRange: [240, 420], emissive: '#1a0c6e', emissiveIntensity: 0.5, envMapIntensity: 1.05, side: THREE.DoubleSide });
   const trim = trimMat(), glass = new THREE.MeshPhysicalMaterial({ color: '#070b18', metalness: 0.3, roughness: 0.04, clearcoat: 1, envMapIntensity: 1.5, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
   const head = glow('#e6f6ff'), tail = glow('#ff2450'), line = glow('#3ad8ff');
   const add = (g, m, to = body) => { const o = new THREE.Mesh(Array.isArray(g) ? merge(g) : g, m); to.add(o); return o; };
   const S = shell({ Z, K, wheels: WH, sweep, low: 0.13 }), F = S.F;
   // 도장: 앞은 전기 파랑, 뒤로 갈수록 보라, 아래는 어둡게
-  const A = new THREE.Color('#0f4dff'), B = new THREE.Color('#6a1cf0'), D = new THREE.Color('#0a0a2c'), q = new THREE.Color();
+  const A = new THREE.Color('#0f4dff'), B = new THREE.Color('#6a1cf0'), D = new THREE.Color('#0a0a2c'), q = new THREE.Color(); repaint(paint, [A, B, D], P.emissive); const few = (...l) => lite ? [] : l; // 가벼운 판에서는 뺄 작은 부품
   const tint = (x, y, z, c) => { q.copy(A).lerp(B, smooth(1.9, -1.7, z + Math.abs(x) * 0.3)).lerp(D, 0.75 * smooth(0.46, 0.16, y)); c.multiply(q); };
   const painted = (l, to) => { const o = new THREE.Mesh(merge(l, tint), P); (to || body).add(o); return o; };
 
@@ -41,23 +44,25 @@ export function createVolt({ paint = '#ffffff' } = {}) {
   ]);
   // 실내: 통, 의자, 운전자, 핸들, 계기
   add([
+    ...(lite ? [] : [
     dye('#0a0c12', grid(20, 10, (i, j) => { const a = Math.PI * (1 + j), z = lerp(0.7, -0.8, i); return [Math.cos(a) * gw(z) * 0.9, F.v(z) + 0.02 + Math.sin(a) * 0.3, z]; })),
     dye('#1b2030', box(0.36, 0.5, 0.1, 0, 0.62, -0.42, -0.3), box(0.38, 0.08, 0.42, 0, 0.4, -0.14), box(0.2, 0.14, 0.09, 0, 0.9, -0.52, -0.2)), dye('#11131a', box(0.72, 0.1, 0.2, 0, 0.66, 0.42, 0.4)),
     dye('#242c44', new THREE.SphereGeometry(0.17, 12, 8).scale(1.05, 1.1, 0.75).translate(0, 0.62, -0.28)), dye('#dfe6f5', new THREE.SphereGeometry(0.115, 18, 12).scale(1, 1.06, 1.15).translate(0, 0.86, -0.3)), dye('#0a0c14', new THREE.SphereGeometry(0.118, 14, 6, 0, Math.PI, 1.25, 0.6).scale(1, 1.05, 1.15).translate(0, 0.86, -0.298)),
     dye('#242c44', both(tube([[0.17, 0.68, -0.24], [0.25, 0.58, -0.06], [0.13, 0.66, 0.16]], 0.04, 10, 6))), dye('#0b0c10', new THREE.TorusGeometry(0.12, 0.018, 6, 20).rotateX(-0.35).translate(0, 0.67, 0.2)),
+    ]),
     // ---------- 카본: 앞 칼날, 옆 치마, 바람길, 날개 받침, 거울 ----------
     dye(CARBON,
       plate([[0, 2.7], [0.5, 2.52], [0.94, 2.16], [1.07, 1.86], [0.98, 1.82], [-0.98, 1.82], [-1.07, 1.86], [-0.94, 2.16], [-0.5, 2.52]], 0.075, 0.018), both(slab([[2.2, 0.09], [1.98, 0.36], [1.86, 0.36], [1.84, 0.09]], 1.055, 0.016)), both(plate([[0.84, 2.1], [1.04, 1.98], [1.05, 1.86], [0.9, 1.9]], 0.27, 0.01, 0.004)),
       both(plate([[0.8, 1.0], [0.98, 0.72], [1.09, -0.5], [1.12, -0.86], [0.86, -0.92]], 0.075, 0.03)), both(slab([[-0.5, 0.1], [-0.8, 0.3], [-0.92, 0.3], [-0.9, 0.1]], 1.09, 0.016)),
-      S.lips(0.014, -0.002), plate([[-0.84, 2.2], [0.84, 2.2], [0.84, -2.0], [-0.84, -2.0]], 0.1, 0.03, 0.01),
+      few(S.lips(0.014, -0.002)), plate([[-0.84, 2.2], [0.84, 2.2], [0.84, -2.0], [-0.84, -2.0]], 0.1, 0.03, 0.01),
       [-0.8, -0.54, -0.28, 0.28, 0.54, 0.8].map((x) => slab([[-1.95, 0.09], [-2.66 + Math.abs(x) * 0.15, 0.15], [-2.6 + Math.abs(x) * 0.15, 0.36], [-1.95, 0.3]], x, 0.016)), grid(6, 12, (i, j) => [lerp(-0.9, 0.9, j), lerp(0.12, 0.33, i ** 1.4), lerp(-1.9, -2.5, i)]),
-      both(slab([[-1.92, 0.68], [-2.14, 0.95], [-2.3, 0.955], [-2.2, 0.66]], 0.46, 0.02)), both(tube([[0.5, 0.62, 0.62], [0.68, 0.76, 0.6], [0.8, 0.79, 0.56]], 0.012, 12, 5)), both(new THREE.SphereGeometry(1, 14, 8).scale(0.115, 0.038, 0.09).translate(0.87, 0.805, 0.54)),
+      both(slab([[-1.92, 0.68], [-2.14, 0.95], [-2.3, 0.955], [-2.2, 0.66]], 0.46, 0.02)), both(tube([[0.5, 0.62, 0.62], [0.68, 0.76, 0.6], [0.8, 0.79, 0.56]], 0.012, 12, 5)), both(new THREE.SphereGeometry(1, lite ? 7 : 14, lite ? 4 : 8).scale(0.115, 0.038, 0.09).translate(0.87, 0.805, 0.54)),
       both(grid(40, 2, (i, j) => dome(lerp(0.9, -0.95, i), lerp(0.7, 0.735, j) - 0.1 * Math.sin(i * Math.PI), 1.011))),
       // 옆구리 바람 가르개
       both(slab([[0.86, 0.14], [0.5, 0.14], [0.2, 0.36], [0.34, 0.5], [0.72, 0.46]], 0.9, 0.018))),
     dye(DARK, S.wells(), S.cap(2.54, 0.15, -0.14), S.cap(-2.48, 0.32, 0.1), box(1.2, 0.28, 0.8, 0, 0.27, 1.45), box(1.3, 0.42, 0.86, 0, 0.36, -1.4), both(S.sideDecal(0.0, -0.72, 0.1, (i) => 0.45 + 0.35 * i, 0.006)), both(S.decal(1.2, 0.86, 0.34, 0.5)), both(S.sideDecal(-1.92, -2.3, (i) => 0.2 + 0.1 * i, 0.72, 0.004)), both(S.decal(-1.62, -2.12, 0.32, (i) => 0.5 - 0.08 * i))),
-    dye('#232838', both(S.decal(1.02, 0.99, 0.0, 0.62, 0.003, 2, 14)), S.topLine([[0.98, 0.64], [0.4, 0.62], [-0.3, 0.63], [-0.84, 0.62]], 0.0035, 0.001), S.sideLine([[0.56, 0.02], [0.48, 0.3], [0.5, 0.62], [0.34, 0.85]], 0.0035, 0), S.topLine([[-0.95, 0.02], [-0.95, 0.3], [-0.98, 0.62]], 0.0035, 0.001)),
-    dye(GUN, [0, 1, 2].flatMap((i) => S.sideLine([[-1.95, 0.34 + i * 0.13], [-2.12, 0.36 + i * 0.12], [-2.28, 0.4 + i * 0.11]], 0.009, 0.012, 8)), [1.16, 1.08, 1.0, 0.92].flatMap((z) => S.topLine([[z + 0.02, 0.35], [z, 0.42], [z - 0.02, 0.49]], 0.009, 0.01, 8)), [0, 1, 2, 3, 4].flatMap((i) => S.topLine([[-1.66 - i * 0.1, 0.33], [-1.68 - i * 0.1, 0.4], [-1.7 - i * 0.1, 0.46]], 0.009, 0.01, 8))),
+    lite ? [] : dye('#232838', both(S.decal(1.02, 0.99, 0.0, 0.62, 0.003, 2, 14)), S.topLine([[0.98, 0.64], [0.4, 0.62], [-0.3, 0.63], [-0.84, 0.62]], 0.0035, 0.001), S.sideLine([[0.56, 0.02], [0.48, 0.3], [0.5, 0.62], [0.34, 0.85]], 0.0035, 0), S.topLine([[-0.95, 0.02], [-0.95, 0.3], [-0.98, 0.62]], 0.0035, 0.001)),
+    lite ? [] : dye(GUN, [0, 1, 2].flatMap((i) => S.sideLine([[-1.95, 0.34 + i * 0.13], [-2.12, 0.36 + i * 0.12], [-2.28, 0.4 + i * 0.11]], 0.009, 0.012, 8)), [1.16, 1.08, 1.0, 0.92].flatMap((z) => S.topLine([[z + 0.02, 0.35], [z, 0.42], [z - 0.02, 0.49]], 0.009, 0.01, 8)), [0, 1, 2, 3, 4].flatMap((i) => S.topLine([[-1.66 - i * 0.1, 0.33], [-1.68 - i * 0.1, 0.4], [-1.7 - i * 0.1, 0.46]], 0.009, 0.01, 8))),
     // 뒤 추진구
     dye('#8d97aa', both([new THREE.TorusGeometry(0.1, 0.02, 6, 6).translate(0.17, 0.49, -2.5), new THREE.CylinderGeometry(0.1, 0.06, 0.18, 6, 1, true).rotateX(HP).rotateZ(HP / 3).translate(0.17, 0.49, -2.41)])),
   ], trim);
@@ -90,7 +95,7 @@ export function createVolt({ paint = '#ffffff' } = {}) {
   const wheels = makeWheels(body, WH, { trim, line, ring: true, n: 5, twin: 0.2, lean: 0.35, dish: 0.07, spoke: [[0.1, 0.045], [0.5, 0.032], [0.98, 0.05]], rim: '#aeb9d6', rimDark: '#1a1e2c', caliper: '#2fd0ff' });
   const C0 = P.color.clone(), C1 = new THREE.Color('#2c2658'), hue = new THREE.Color();
   return rig({
-    root, body, wheels, line, jet: jm, jets, jetLen: 1.25, hidden: [...blades, ext],
+    paint: P, root, body, wheels, line, jet: jm, jets, jetLen: 1.25, hidden: [...blades, ext],
     pose(o, k, v, dt, t) {
       body.position.y = -0.04 * o; ext.position.z = -0.34 * o + 0.3 * (1 - k); finG.forEach((g, i) => { g.rotation.z = (i ? -1 : 1) * 0.62 * o; g.position.x = (i ? 1 : -1) * 0.05 * o; });
       wing.rotation.x = 0.1 * o; wing.position.set(0, 1.0 - 0.05 * o, -2.24 - 0.3 * o); // 낮고 납작하게 뒤로

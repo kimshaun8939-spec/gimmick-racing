@@ -1,7 +1,8 @@
 // 엠버: 넓은 어깨와 긴 보닛의 근육질 쿠페. 각진 지붕, 금빛 휠, 깃털처럼 겹친 꼬리 날개.
 // 에너지를 쓰면: 꼬리 날개가 깃털 여섯 장으로 부채처럼 펼쳐지고, 보닛 덮개와 앞바퀴 뒤 아가미가 열려 속이 달아오르고, 뒤 노즐 꽃잎이 벌어짐
 import * as THREE from 'three';
-import { V, lerp, smooth, curve, grid, both, dye, merge, box, tube, wire, plate, slab, shell, trimMat, CARBON, DARK, GUN, glow, jetMat, jetGeo, makeWheels, rig, morph, pose } from './carKit.js';
+import { V, lerp, smooth, curve, grid, both, dye, merge, box, tube, wire, plate, slab, shell, trimMat, CARBON, DARK, GUN, glow, jetMat, jetGeo, makeWheels, rig, morph, pose, repaint } from './carKit.js';
+import { lighten } from './carLite.js';
 
 const Z = [2.26, 2.06, 1.78, 1.4, 0.95, 0.4, -0.2, -0.8, -1.34, -1.8, -2.24];
 const K = {
@@ -15,14 +16,16 @@ const K = {
 const WH = [{ z: 1.4, y: 0.37, r: 0.37, a: 0.415, x: 0.91, t: 0.3 }, { z: -1.34, y: 0.4, r: 0.4, a: 0.45, x: 0.965, t: 0.42 }];
 const sweep = (q, z) => { const a = Math.abs(q); return -0.2 * a ** 2.2 * smooth(1.7, 2.26, z) + 0.12 * a ** 3 * smooth(-1.9, -2.24, z); };
 
-export function createEmber({ paint = '#ffffff' } = {}) {
+/** paint: 차체 색 (없으면 원래 색), lite: 상대용 가벼운 판 (carLite.js) */
+export const createEmber = ({ paint, lite } = {}) => lite ? lighten(() => build(paint, true)) : build(paint, false);
+function build(paint, lite) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const P = new THREE.MeshPhysicalMaterial({ color: paint, vertexColors: true, metalness: 0.5, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.05, emissive: '#5a0206', emissiveIntensity: 0.45, envMapIntensity: 1.05, side: THREE.DoubleSide });
+  const P = new THREE.MeshPhysicalMaterial({ color: '#ffffff', vertexColors: true, metalness: 0.5, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.05, emissive: '#5a0206', emissiveIntensity: 0.45, envMapIntensity: 1.05, side: THREE.DoubleSide });
   const trim = trimMat(), glass = new THREE.MeshPhysicalMaterial({ color: '#120a08', metalness: 0.3, roughness: 0.05, clearcoat: 1, envMapIntensity: 1.4, transparent: true, opacity: 0.68, depthWrite: false, side: THREE.DoubleSide });
   const head = glow('#fff1d6'), tail = glow('#ff2a12'), line = glow('#ff9a2e'), hot = glow('#ff6a14');
   const add = (g, m, to = body) => { const o = new THREE.Mesh(Array.isArray(g) ? merge(g) : g, m); to.add(o); return o; };
   const S = shell({ Z, K, wheels: WH, sweep, low: 0.17 }), F = S.F, HP = Math.PI / 2;
-  const A = new THREE.Color('#c20a16'), B = new THREE.Color('#ff4a0c'), D = new THREE.Color('#2a0206'), q = new THREE.Color();
+  const A = new THREE.Color('#c20a16'), B = new THREE.Color('#ff4a0c'), D = new THREE.Color('#2a0206'), q = new THREE.Color(); repaint(paint, [A, B, D], P.emissive); const few = (...l) => lite ? [] : l; // 가벼운 판에서는 뺄 작은 부품
   const tint = (x, y, z, c) => { q.copy(A).lerp(B, 0.85 * smooth(-1.1, -2.2, z - Math.abs(x) * 0.25 + 0.2)).lerp(D, 0.8 * smooth(0.52, 0.18, y)); c.multiply(q); };
   const painted = (l, to) => { const o = new THREE.Mesh(merge(l, tint), P); (to || body).add(o); return o; };
 
@@ -42,15 +45,17 @@ export function createEmber({ paint = '#ffffff' } = {}) {
   const face = (x, y, d = 0) => { const a = Math.abs(x) / 0.9; return [x, y, 2.25 - 0.2 * a ** 2.2 + d]; }, tail3 = (x, y, d = 0) => [x, y, -2.24 + 0.12 * (Math.abs(x) / 1.08) ** 3 - d];
   add([
     // 실내
+    ...(lite ? [] : [
     dye('#100c0c', grid(20, 10, (i, j) => { const a = Math.PI * (1 + j), z = lerp(0.62, -0.95, i); return [Math.cos(a) * gb(z) * 0.95, F.v(z) + 0.03 + Math.sin(a) * 0.42, z]; })), dye('#17100f', box(1.3, 0.12, 0.3, 0, 0.84, 0.4, 0.35)),
     dye('#7a1016', both([box(0.4, 0.56, 0.1, 0.33, 0.78, -0.42, -0.22), box(0.42, 0.09, 0.42, 0.33, 0.53, -0.14), box(0.2, 0.15, 0.08, 0.33, 1.07, -0.5, -0.15)])),
     dye('#2a2020', new THREE.SphereGeometry(0.18, 12, 8).scale(1.05, 1.15, 0.75).translate(-0.33, 0.78, -0.28)), dye('#ffb52e', new THREE.SphereGeometry(0.118, 18, 12).scale(1, 1.05, 1.12).translate(-0.33, 1.035, -0.29)), dye('#0a0606', new THREE.SphereGeometry(0.121, 14, 6, 0, Math.PI, 1.25, 0.6).scale(1, 1.05, 1.12).translate(-0.33, 1.035, -0.288)), dye('#0c0a0a', new THREE.TorusGeometry(0.14, 0.019, 6, 20).rotateX(-0.35).translate(-0.33, 0.83, 0.16)),
     dye('#2a2020', tube([[-0.16, 0.86, -0.25], [-0.1, 0.74, -0.06], [-0.22, 0.84, 0.13]], 0.042, 10, 6), tube([[-0.5, 0.86, -0.25], [-0.57, 0.74, -0.06], [-0.44, 0.84, 0.13]], 0.042, 10, 6)),
+    ]),
     // 카본: 앞판, 옆 치마, 바람길, 바퀴 테두리, 거울, 창틀, 뒤창 덧살
     dye(CARBON,
       plate([[-0.72, 2.42], [0.72, 2.42], [1.02, 2.26], [1.16, 1.9], [1.1, 1.82], [-1.1, 1.82], [-1.16, 1.9], [-1.02, 2.26]], 0.085, 0.03), both(slab([[2.28, 0.1], [2.0, 0.34], [1.86, 0.36], [1.84, 0.1]], 1.11, 0.022)), both(plate([[0.98, 0.94], [1.12, 0.7], [1.16, -0.7], [1.2, -0.84], [0.9, -0.84]], 0.085, 0.055)),
-      S.lips(0.03, 0.012), plate([[-0.9, 2.1], [0.9, 2.1], [0.9, -1.9], [-0.9, -1.9]], 0.12, 0.03, 0.01), grid(6, 10, (i, j) => [lerp(-1.0, 1.0, j), lerp(0.14, 0.38, i ** 1.3), lerp(-1.85, -2.24, i)]),
-      [-0.86, -0.52, 0.52, 0.86].map((x) => slab([[-1.9, 0.1], [-2.42, 0.13], [-2.4, 0.36], [-1.9, 0.34]], x, 0.03)), both(tube([[0.72, 0.93, 0.5], [0.86, 0.985, 0.48], [0.95, 1.0, 0.45]], 0.018, 10, 5)), both(new THREE.SphereGeometry(1, 14, 8).scale(0.12, 0.06, 0.08).translate(0.99, 1.01, 0.42)),
+      few(S.lips(0.03, 0.012)), plate([[-0.9, 2.1], [0.9, 2.1], [0.9, -1.9], [-0.9, -1.9]], 0.12, 0.03, 0.01), grid(6, 10, (i, j) => [lerp(-1.0, 1.0, j), lerp(0.14, 0.38, i ** 1.3), lerp(-1.85, -2.24, i)]),
+      [-0.86, -0.52, 0.52, 0.86].map((x) => slab([[-1.9, 0.1], [-2.42, 0.13], [-2.4, 0.36], [-1.9, 0.34]], x, 0.03)), both(tube([[0.72, 0.93, 0.5], [0.86, 0.985, 0.48], [0.95, 1.0, 0.45]], 0.018, 10, 5)), both(new THREE.SphereGeometry(1, lite ? 7 : 14, lite ? 4 : 8).scale(0.12, 0.06, 0.08).translate(0.99, 1.01, 0.42)),
       both(tube(Array.from({ length: 14 }, (_, i) => V(...cab(lerp(0.5, -0.98, i / 13), winTop(i / 13), 0.004))), 0.008, 40, 5)), both(tube(Array.from({ length: 14 }, (_, i) => V(...cab(lerp(0.54, -0.98, i / 13), 0.13, 0.004))), 0.008, 40, 5)),
       [0, 1, 2, 3].map((i) => { const z = -0.9 - i * 0.16, w = gr(z) * 0.9; return box(w * 2, 0.014, 0.13, 0, gy(z) + 0.022, z, 0.02); }),
       plate([[-0.22, 0.2], [0.22, 0.2], [0.17, -0.24], [-0.17, -0.24]], 0, 0.0, 0.004).translate(0, 1.0, 1.0).scale(1, 0.0001, 1).translate(0, 0.2, 0)),
@@ -58,10 +63,10 @@ export function createEmber({ paint = '#ffffff' } = {}) {
     // 줄무늬: 보닛·지붕·꼬리
     dye('#0b0a0c', both(S.decal(2.24, 0.66, 0.05, 0.19, 0.003, 30, 3)), both(grid(16, 3, (i, j) => cab(lerp(0.0, -0.76, i), lerp(0.97, 0.845, j), 0.007))), both(S.decal(-1.84, -2.23, 0.05, 0.19, 0.005, 8, 3))),
     dye('#f0a42c', both(S.decal(2.24, 0.66, 0.205, 0.222, 0.0035, 30, 1)), both(grid(16, 1, (i, j) => cab(lerp(0.0, -0.76, i), lerp(0.83, 0.815, j), 0.0075))), both(S.decal(-1.84, -2.23, 0.205, 0.222, 0.0055, 8, 1))),
-    dye('#1c1214', S.sideLine([[0.42, 0.02], [0.36, 0.35], [0.38, 0.8]], 0.0045, 0.003), S.sideLine([[-0.62, 0.02], [-0.66, 0.3], [-0.4, 0.8]], 0.0045, 0.003), S.topLine([[0.84, 0.03], [0.84, 0.3], [0.9, 0.62]], 0.004, 0.001)),
+    lite ? [] : dye('#1c1214', S.sideLine([[0.42, 0.02], [0.36, 0.35], [0.38, 0.8]], 0.0045, 0.003), S.sideLine([[-0.62, 0.02], [-0.66, 0.3], [-0.4, 0.8]], 0.0045, 0.003), S.topLine([[0.84, 0.03], [0.84, 0.3], [0.9, 0.62]], 0.004, 0.001)),
     // 앞 그물과 아래 바람 구멍
-    dye('#24262c', [0.24, 0.3, 0.36, 0.42, 0.48].map((y) => tube([-0.62, -0.3, 0, 0.3, 0.62].map((x) => V(...face(x, y, -0.07))), 0.007, 16, 4)), [-0.45, -0.3, -0.15, 0, 0.15, 0.3, 0.45].map((x) => box(0.008, 0.28, 0.008, x, 0.36, face(x, 0)[2] - 0.07))),
-    dye('#6e6a66', both([0.58, 0.74].map((x) => new THREE.CylinderGeometry(0.058, 0.066, 0.1, 20, 1, true).rotateX(HP).translate(...face(x, 0.455, -0.04))))), [0, 1, 2].flatMap((i) => dye(GUN, S.sideLine([[-1.84, 0.36 + i * 0.12], [-1.97, 0.38 + i * 0.11], [-2.1, 0.42 + i * 0.1]], 0.011, 0.014, 8))),
+    lite ? [] : dye('#24262c', [0.24, 0.3, 0.36, 0.42, 0.48].map((y) => tube([-0.62, -0.3, 0, 0.3, 0.62].map((x) => V(...face(x, y, -0.07))), 0.007, 16, 4)), [-0.45, -0.3, -0.15, 0, 0.15, 0.3, 0.45].map((x) => box(0.008, 0.28, 0.008, x, 0.36, face(x, 0)[2] - 0.07))),
+    dye('#6e6a66', both([0.58, 0.74].map((x) => new THREE.CylinderGeometry(0.058, 0.066, 0.1, 20, 1, true).rotateX(HP).translate(...face(x, 0.455, -0.04))))), few(0, 1, 2).flatMap((i) => dye(GUN, S.sideLine([[-1.84, 0.36 + i * 0.12], [-1.97, 0.38 + i * 0.11], [-2.1, 0.42 + i * 0.1]], 0.011, 0.014, 8))),
     dye('#8d8478', both([0, 1].map((i) => new THREE.CylinderGeometry(0.045, 0.045, 0.3, 14, 1, true).rotateX(HP).rotateY(0.5).translate(1.06, 0.215, -0.56 - i * 0.14)))), // 옆 배기관
     dye('#6a5f56', both(new THREE.CylinderGeometry(0.125, 0.095, 0.24, 20, 1, true).rotateX(HP).translate(0.27, 0.54, -2.18))),
   ], trim);
@@ -94,7 +99,7 @@ export function createEmber({ paint = '#ffffff' } = {}) {
   const wheels = makeWheels(body, WH, { trim, line, n: 6, lean: 0, dish: 0.1, spoke: [[0.1, 0.1], [0.42, 0.055], [0.7, 0.07], [0.98, 0.15]], rim: '#d8952c', rimDark: '#1c1512', caliper: '#e01a1a' });
   const C0 = P.color.clone(), C1 = new THREE.Color('#5a2a26'), H0 = new THREE.Color('#3a0c04'), c = new THREE.Color();
   return rig({
-    root, body, wheels, line, jet: jm, jets, jetLen: 0.85, rise: 7, fall: 4,
+    paint: P, root, body, wheels, line, jet: jm, jets, jetLen: 0.85, rise: 7, fall: 4,
     pose(o, k, v, dt, t) {
       body.position.y = -0.02 * o; body.rotation.x = -0.012 * o;
       for (const m of [...feathers, open]) m.morphTargetInfluences[0] = o; petalG.scale.z = 0.55 + 0.55 * o;

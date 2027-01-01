@@ -41,7 +41,7 @@ export class Energy {
   /** 지금 단계의 색 가운데 하나 */
   tint(x) { const P = this.pal[this.lv], n = P.length, q = ((x % n) + n) % n, i = Math.floor(q); return this.tc.copy(P[i]).lerp(P[(i + 1) % n], q - i); }
   /** 터뜨리는 순간 */
-  fire(e) { this.fired = stage(e); this.lv = this.fired; this.flash = 0.15 + 0.2 * e; this.wave(0.6 + 0.8 * e); }
+  fire(e) { this.ft = 0; this.fired = stage(e); this.lv = this.fired; this.flash = 0.15 + 0.2 * e; this.wave(0.6 + 0.8 * e); }
   /** 뛰는 순간 / 내려앉는 순간 (k 0~1) */
   jump(k = 0.6) { this.jp.burst(k, this.p.view, false); }
   land(k = 0.5) { this.jp.burst(k, this.p.view, true); }
@@ -55,12 +55,15 @@ export class Energy {
     this.full += ((e >= 0.97 && burn <= 0 ? 1 : 0) - this.full) * ease(7, dt); const pw = [0.1, 0.32, 0.62, 1][lv] * (1 + 0.35 * this.hs), beat = this.K.smooth ? 0.92 + 0.08 * Math.sin(t * 6) : this.id === 'ember' ? 0.85 + 0.15 * Math.sin(t * 9) * Math.sin(t * 5.3) : 0.8 + 0.2 * (Math.sin(Math.floor(t * 17) * 12.9) > 0 ? 1 : 0);
     if (dt > 0) { this.side.crossVectors(v.up, v.fwd).normalize(); const k = this.tmp.subVectors(v.fwd, this.fwd).dot(this.side) / Math.max(0.2, v.vel.length() * dt), m = ease(6, dt), p = U.uPath.value; this.fwd.copy(v.fwd); p.x += (Math.max(-0.7, Math.min(0.7, v.vel.dot(this.side) / Math.max(20, v.vel.dot(v.fwd)))) - p.x) * m; p.y += (Math.max(-0.02, Math.min(0.02, k)) - p.y) * m; } // 쓸 때 뒤로 날아가는 것들이 달려온 길을 따라 휘게
     this.flow = (this.flow || 0) + dt * (burn > 0 ? -3.2 : 1); U.uLv.value = this.lvs; U.uE.value = E; U.uBurn.value = this.burn; U.uLeft.value = burn > 0 ? left : 0; U.uFull.value = this.full; U.uHold.value = this.hs; U.uFlash.value = this.flash; U.uFlow.value = this.flow % 1000; U.uT.value = t % 1000;
+    U.uRun.value = (U.uRun.value + dt * (burn > 0 ? 3 : [0.7, 1, 1.5, 2.1][lv])) % 1000; U.uFire.value = this.ft = (this.ft ?? 9) + dt; // 흐르는 빠르기는 단계마다, 터뜨린 뒤 지난 시간
+    U.uLen.value = 0.38 + 0.62 * Math.min(1, v.vel.length() / 25); // 차고에서는 뒤로 날아가는 길이를 짧게
     this.root.updateMatrixWorld(); U.uCarInv.value.copy(this.root.matrixWorld).invert();
     Object.assign(S, { E, lv, drift: burn > 0 ? 0 : drift, dir: drift, burn, b: this.burn, hold: this.hs, full: this.full, t, warm }); this.fx.update(S, dt); this.draw.update(S, dt, burn > 0 ? 0 : Math.min(1, this.sip || 0)); this.got = this.draw.got; this.jp.update(S, dt, Math.min(1, this.lift || 0));
-    this.col.copy(this.tint(t * 0.6)); this.light.color.copy(this.col); this.p.model.fire?.(this.tint(0.3)); const on = E > 0.03 && burn <= 0;
-    this.light.position.z = burn > 0 ? -3.4 : -0.4; this.light.intensity = (on ? pw : 0) * 16 * beat + this.burn * 6 + this.flash * 50;
+    this.col.copy(this.tint(t * 0.6)); this.light.color.copy(this.K.smooth ? this.tc.copy(this.pal[Math.min(2, this.lv)][1]) : this.col); this.p.model.fire?.(this.tint(0.3)); const on = E > 0.03 && burn <= 0;
+    this.light.position.z = burn > 0 ? -3.4 : -0.4; this.light.intensity = (on ? pw : 0) * (this.K.smooth ? 8 : 16) * beat + this.burn * 6 + this.flash * 50;
     this.pool.material.uniforms.k.value = (on ? pw * 0.85 : 0) * beat + this.burn * 0.3 + this.flash * 0.5; this.pool.visible = warm || this.pool.material.uniforms.k.value > 0.01;
     if (this.K.smooth) return; this.jet.visible = warm || this.burn > 0.03; this.jet.material.uniforms.k.value = this.burn * 0.8; this.jet.scale.set(1.1, 0.6, 2.6 + 3.2 * this.burn);
     const R = this.ring, T = this.K.ring ? 0.4 : 0.6; R.t += dt; R.visible = warm || R.t < T; if (R.t < T) { const q = R.t / T; R.position.addScaledVector(R.v, dt); R.scale.setScalar(1.2 + (this.K.ring ? 4.2 : 4.6) * (1 - (1 - q) ** 2)); R.material.uniforms.k.value = R.k0 * (1 - q) ** 1.4; } else R.material.uniforms.k.value = 0;
   }
 }
+export { EnergyLite } from './fxLite.js';

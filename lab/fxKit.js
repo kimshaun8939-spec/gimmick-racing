@@ -3,9 +3,9 @@ import * as THREE from 'three';
 
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const ease = (r, dt) => 1 - Math.exp(-r * dt);
-export const uniforms = () => ({ uLv: { value: 0 }, uE: { value: 0 }, uBurn: { value: 0 }, uLeft: { value: 1 }, uFull: { value: 0 }, uHold: { value: 0 }, uFlash: { value: 0 }, uT: { value: 0 }, uFlow: { value: 0 }, uHit: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uPath: { value: new THREE.Vector2() }, uCarInv: { value: new THREE.Matrix4() } });
+export const uniforms = () => ({ uLen: { value: 1 }, uRun: { value: 0 }, uFire: { value: 9 }, uLv: { value: 0 }, uE: { value: 0 }, uBurn: { value: 0 }, uLeft: { value: 1 }, uFull: { value: 0 }, uHold: { value: 0 }, uFlash: { value: 0 }, uT: { value: 0 }, uFlow: { value: 0 }, uHit: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uPath: { value: new THREE.Vector2() }, uCarInv: { value: new THREE.Matrix4() } });
 export const NOISE = `
-uniform float uLv,uE,uBurn,uLeft,uFull,uHold,uFlash,uT,uFlow;
+uniform float uLv,uE,uBurn,uLeft,uFull,uHold,uFlash,uT,uFlow,uRun,uFire;
 float eh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float en(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(eh(i),eh(i+vec3(1,0,0)),f.x),mix(eh(i+vec3(0,1,0)),eh(i+vec3(1,1,0)),f.x),f.y),mix(mix(eh(i+vec3(0,0,1)),eh(i+vec3(1,0,1)),f.x),mix(eh(i+vec3(0,1,1)),eh(i+vec3(1,1,1)),f.x),f.y),f.z);}
 `;
@@ -20,8 +20,11 @@ export function patch(m, U, st) {
     prev.call(this, sh, r); Object.assign(sh.uniforms, U);
     sh.vertexShader = 'varying vec3 vEn;uniform mat4 uCarInv;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vEn=(uCarInv*modelMatrix*vec4(transformed,1.)).xyz;');
     sh.fragmentShader = 'varying vec3 vEn;uniform vec4 uHit[6];\n' + NOISE + st.ecol + (st.fns || '') + '\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
+      { float mx=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)),dm=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)),hi=smoothstep(.45,1.3,mx)*smoothstep(.04,.2,dm); /* 해를 마주 봐도 도장이 하얗게 뜨지 않고 제 색으로 밝아지게 */
+        outgoingLight=mix(outgoingLight,diffuseColor.rgb/max(dm,.01)*mx,hi*.85)*mix(1.,(.6+.4*(1.-exp(-max(mx-.6,0.))))/max(mx,.6),hi*.8);
+        float dk=(1.-smoothstep(.04,.2,dm))*(1.-smoothstep(.15,.5,dot(totalEmissiveRadiance,vec3(1.))));outgoingLight*=mix(1.,(.16+.14*(1.-exp(-max(mx-.16,0.)*2.)))/max(mx,.16),dk); /* 검은 부품·창은 반사가 세도 어둡게 */ }
       if(uE+uBurn+uFlash>.005){ float front=mix(-3.1,3.3,uE),fill=smoothstep(front+.4,front-.4,vEn.z)*smoothstep(0.,.06,uE)*(1.-smoothstep(0.,.25,uBurn)),rim=pow(1.-clamp(abs(dot(normalize(normal),normalize(vViewPosition))),0.,1.),2.4); vec3 e=vec3(0.);
-        ${st.body} float ht=0.;for(int i=0;i<6;i++){vec3 d=vEn-uHit[i].xyz;ht+=uHit[i].w*exp(-dot(d,d)*9.);} e+=ecol(uLv,vEn)*min(ht,1.4)*.8*(1.-uBurn); outgoingLight+=e; }
+        ${st.body} float ht=0.,wb=(en(vEn*5.+uT)-.5)*.2;for(int i=0;i<6;i++){float w=uHit[i].w;if(w<.02)continue;float d=length(vEn-uHit[i].xyz)+wb,g=-log(w)*.2;ht+=w*exp(-d*d*12.)+sqrt(w)*.75*exp(-pow((d-g*2.1)/.085,2.));} e+=ecol(uLv,vEn)*min(ht,1.5)*.9*(1.-uBurn); outgoingLight+=e; }
       #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => key() + '|energy-' + st.id; m.needsUpdate = true;
@@ -35,7 +38,7 @@ export function skin(root, gap) {
     if (o.isMesh && mat?.isMeshStandardMaterial) {
       const p = o.geometry.attributes.position, I = o.geometry.index, n = I ? I.count : p.count; M.multiplyMatrices(inv, o.matrixWorld);
       for (let t = 0; t + 2 < n; t += 3) {
-        [a, b, c].forEach((v, k) => v.fromBufferAttribute(p, I ? I.getX(t + k) : t + k).applyMatrix4(M)); const m = Math.min(24, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / 0.07));
+        [a, b, c].forEach((v, k) => v.fromBufferAttribute(p, I ? I.getX(t + k) : t + k).applyMatrix4(M)); const m = Math.min(24, Math.ceil(0.001 + Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / 0.07));
         for (let u = 0; u <= m; u++) for (let w = 0; w <= m - u; w++) { const x = u / m, y = w / m, z = 1 - x - y; P.push(a.x * x + b.x * y + c.x * z, a.y * x + b.y * y + c.y * z, a.z * x + b.z * y + c.z * z); }
       }
     }

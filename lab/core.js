@@ -337,7 +337,7 @@ export class Sparks {
     this.g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); this.g.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
     this.m = new THREE.LineSegments(this.g, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); this.m.frustumCulled = false; scene.add(this.m);
   }
-  emit(at, vel, color, count, spread = 9) { const c = new THREE.Color(color); for (let k = 0; k < count; k++) { const q = this.p[this.i = (this.i + 1) % this.n]; q.x.copy(at); q.v.copy(vel).add(V().set(Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5).multiplyScalar(spread * 2)); q.t = 0.3 + Math.random() * 0.35; q.c = c; } }
+  emit(at, vel, color, count, spread = 9) { const c = new THREE.Color(color).multiplyScalar(0.6); for (let k = 0; k < count; k++) { const q = this.p[this.i = (this.i + 1) % this.n]; q.x.copy(at); q.v.copy(vel).add(V().set(Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5).multiplyScalar(spread * 2)); q.t = 0.3 + Math.random() * 0.35; q.c = c; } }
   update(dt) {
     this.p.forEach((q, i) => {
       const o = i * 6; if (q.t <= 0) { this.col.fill(0, o, o + 6); return; }

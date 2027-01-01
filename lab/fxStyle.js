@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 export const COLORS = {
   volt: { pal: [['#0c36d8', '#1a78ff'], ['#0f3fe6', '#1a78ff'], ['#1673ff', '#2fd2ff', '#3a8bff'], ['#55d4ff', '#dff8ff', '#7cc4ff']], hot: 'vec3(.82,.95,1.)',
-    c: ['vec3(.004,.07,.85)', 'vec3(.01,.27,1.)', 'vec3(.01,.22,1.)', 'vec3(.04,.7,1.)', 'vec3(.06,.42,1.)', 'vec3(.38,.86,1.)'] },
+    c: ['vec3(.004,.07,.85)', 'vec3(.04,.42,1.)', 'vec3(.01,.22,1.)', 'vec3(.04,.7,1.)', 'vec3(.06,.42,1.)', 'vec3(.38,.86,1.)'] },
   ember: { pal: [['#6e0806', '#c81c0a'], ['#7c0a06', '#d8220c'], ['#d4200a', '#ff4a10', '#f0340c'], ['#ff4c0c', '#ff9440', '#ff6a18']], hot: 'vec3(1.,.78,.5)',
     c: ['vec3(.34,.006,.004)', 'vec3(.85,.05,.01)', 'vec3(.8,.04,.006)', 'vec3(1.,.17,.015)', 'vec3(1.,.11,.008)', 'vec3(1.,.4,.06)'] },
 };
@@ -17,4 +17,4 @@ export function skinTex(g) {
   const t = new THREE.DataTexture(d, NA, NZ, THREE.RGBAFormat, THREE.HalfFloatType); t.wrapS = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 /** 공통으로 쓰는 길 자국: 매끈한 빛의 띠 */
-export const SKID = (car) => `${colorGLSL(car)}void main(){float u=vQ.y,r=abs(vQ.x),w=.75+.25*en(vec3(vQ.z*.5,uT*1.5,0.)),b=smoothstep(w,w*.35,r),c=smoothstep(.3,.02,r);gl_FragColor=vec4((vC*b*1.1+HOT*c*.5*length(vC)*u)*u*u,b*.4*u*min(1.,length(vC)*2.));}`;
+export const SKID = (car) => `${colorGLSL(car)}void main(){float u=vQ.y,r=abs(vQ.x),w=.75+.25*en(vec3(vQ.z*.5,uT*1.5,0.)),k=en(vec3(vQ.z*1.1,vQ.x*2.4+uT*.8,4.)),er=smoothstep(.95-u*1.3,1.25-u*1.3,k),b=smoothstep(w,w*.35,r)*er*(.55+.75*k),c=smoothstep(.26,.02,abs(vQ.x+.5*(k-.5)))*er;gl_FragColor=vec4((vC*b*1.1+HOT*c*.5*length(vC)*u)*u*u,b*.4*u*min(1.,length(vC)*2.));}`;
