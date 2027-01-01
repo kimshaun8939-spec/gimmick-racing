@@ -81,7 +81,7 @@ export const energy = {
     // 쓰는 동안에는 남은 양이 차에 그대로 보임 (앞코부터 꺼져 가며 뒤로 빠져나감)
     const b = G.burn, left = b ? 1 - b.t / b.T : 0, level = Math.max(G.e, b ? b.e * left : 0);
     G.fx.hold = G.hold; G.fx.sip = Math.max(G.sip || 0, G.drink || 0); G.fx.lift = G.player.view.lift = G.lift || 0; G.gim.draw(G, dt);
-    G.fx.update(level, G.dir && !b ? G.load : 0, b ? (0.45 + 0.55 * b.e) * Math.min(1, 0.35 + left) : 0, dt, G.t, left); if (G.fx.got > 0) G.sound.sip(level); G.bar(G.e, b ? b.e * left : 0, MIN); G.sound.charge(level, b ? 0.8 * left : G.dir ? G.load : 0);
+    G.fx.update(level, G.dir && !b ? G.load : 0, b ? (0.45 + 0.55 * b.e) * Math.min(1, 0.35 + left) : 0, dt, G.t, left); if (G.fx.got > 0) G.sound.sip(level); G.bar(G.e, b ? b.e * left : 0, MIN, dt, G.t); G.sound.charge(level, b ? 0.8 * left : G.dir ? G.load : 0);
     const t = G.track.turns.find((t) => t.s0 > G.st.s - 5 && t.s0 - G.st.s < 75);
     G.cue(G.t > 25 ? '' : G.e > 0.9 && !G.burn && !G.dir ? 'W 터뜨리기!' : G.gim.orbsAhead(G)?.s0 > G.st.s && G.e >= JUMP && !G.air ? 'Space 점프' : t && !G.dir ? `Shift + ${t.sign > 0 ? 'D ▶' : '◀ A'}` : '');
   },

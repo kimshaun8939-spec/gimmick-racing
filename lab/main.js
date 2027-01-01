@@ -9,6 +9,7 @@ import { coast } from './coastMode.js';
 import { CARS, carOf } from './cars.js';
 import { Garage } from './garage.js';
 import { Rivals } from './rivals.js';
+import { Reserve } from './reserve.js';
 import * as FX from './energy.js';
 import { createPostFx } from '../src/postFx.js';
 
@@ -60,8 +61,8 @@ function touchButtons(mode) {
   if (mode.fire) { T.lastChild.style.right = '150px'; add('a', mode.fire, 'fire'); } if (mode.jumpKey) { add('a j', mode.jumpKey, 'jump'); T.insertBefore(T.lastChild, T.querySelector('.a')); if (G.rivals) { add('a j w', '충격파', 'wave'); T.insertBefore(T.lastChild, T.querySelector('.a')); } }
 }
 // 에너지 바: 모은 양, 쓰는 중 남은 양(흐리게), 흰 선 = 쓸 수 있는 최소
-const enBar = document.createElement('div'); enBar.id = 'en'; enBar.innerHTML = '<kbd>W</kbd><div><u></u><i></i><s></s></div>'; hud.append(enBar);
-function bar(e, left, min) { enBar.style.setProperty('--e', e.toFixed(3)); enBar.style.setProperty('--b', left.toFixed(3)); enBar.style.setProperty('--m', min); enBar.className = e >= 1 ? 'ok full' : e >= min ? 'ok' : ''; $('#touch .a:last-child')?.classList.toggle('dim', e < min); }
+const enBar = document.createElement('div'); enBar.id = 'en'; enBar.innerHTML = '<kbd>W</kbd><div></div>'; hud.append(enBar); const reserve = new Reserve(enBar.lastChild);
+function bar(e, left, min, dt, t) { reserve.draw(e, left, min, dt, t); enBar.className = e >= 1 ? 'ok full' : e >= min ? 'ok' : ''; $('#touch .a:last-child')?.classList.toggle('dim', e < min); }
 let steer = 0;
 function controls(dt) {
   const want = (held.has('r') ? 1 : 0) - (held.has('l') ? 1 : 0); steer += (want - steer) * ease(want ? 14 : 18, dt);
@@ -92,7 +93,7 @@ async function start(mode, { auto = false, pick = false, race = !auto && data.ra
   window.game = G; G.post = createPostFx(renderer, scene, camera, () => coarse ? 'low' : 'high', mode.post || 'lab');
   mode.build(G); if (mode.hero && race) G.rivals = new Rivals(G, 3); $('#hName').textContent = mode.name; $('#pill').className = ''; G.cue(''); G.info('');
   $('#keys').innerHTML = mode.how.map(([k, t]) => `<div>${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')}${t}</div>`).join('') + '<div><kbd>R</kbd>처음부터 <kbd style="margin-left:8px">Esc</kbd>목록</div>';
-  touchButtons(mode); enBar.hidden = !mode.fire; FX.barColors(car.id).forEach((c, i) => c.forEach((v, j) => enBar.style.setProperty(`--c${i * 2 + j}`, v))); hud.hidden = false; frame(0.001);
+  touchButtons(mode); enBar.hidden = !mode.fire; { const c = FX.barColors(car.id); reserve.colors = [c[0][0], c.at(-1)[0], c.at(-1)[1]]; } hud.hidden = false; frame(0.001);
   try { await renderer.compileAsync(scene, camera); } catch {}
   history.replaceState(null, '', location.pathname + location.search + '#' + mode.id);
   panel.innerHTML = ''; last = performance.now(); raf = requestAnimationFrame(loop);
