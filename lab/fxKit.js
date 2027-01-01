@@ -3,7 +3,7 @@ import * as THREE from 'three';
 
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const ease = (r, dt) => 1 - Math.exp(-r * dt);
-export const uniforms = () => ({ uLen: { value: 1 }, uRun: { value: 0 }, uFire: { value: 9 }, uLv: { value: 0 }, uE: { value: 0 }, uBurn: { value: 0 }, uLeft: { value: 1 }, uFull: { value: 0 }, uHold: { value: 0 }, uFlash: { value: 0 }, uT: { value: 0 }, uFlow: { value: 0 }, uHit: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uPath: { value: new THREE.Vector2() }, uCarInv: { value: new THREE.Matrix4() } });
+export const uniforms = () => ({ uPx: { value: 500 }, uLen: { value: 1 }, uRun: { value: 0 }, uFire: { value: 9 }, uLv: { value: 0 }, uE: { value: 0 }, uBurn: { value: 0 }, uLeft: { value: 1 }, uFull: { value: 0 }, uHold: { value: 0 }, uFlash: { value: 0 }, uT: { value: 0 }, uFlow: { value: 0 }, uHit: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uPath: { value: new THREE.Vector2() }, uCarInv: { value: new THREE.Matrix4() } });
 export const NOISE = `
 uniform float uLv,uE,uBurn,uLeft,uFull,uHold,uFlash,uT,uFlow,uRun,uFire;
 float eh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -11,6 +11,9 @@ float en(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(e
 `;
 /** 더하기 빛 + 뒤를 조금 가림 → 밝은 노을 앞에서도 색이 남음 (색은 미리 곱해서, a = 가리는 정도) */
 export const BLEND = { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
+
+/** 그리기 직전에 '거리 1에서 1 m가 몇 점인지'를 넣음 → 가는 띠가 화면에서 한 점보다 얇아져 점선처럼 끊기지 않게 */
+export const sizer = (m, U) => { m.onBeforeRender = (r, sc, cam) => { U.uPx.value = (r.getRenderTarget()?.height || r.domElement.height) * cam.projectionMatrix.elements[5] / 2; }; return m; };
 
 /** 차 재질에 에너지 빛을 끼움. st: {id, ecol(GLSL), body(GLSL: e 에 더함)} */
 export function patch(m, U, st) {

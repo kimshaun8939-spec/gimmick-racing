@@ -89,8 +89,8 @@ export const glow = (c) => new THREE.MeshBasicMaterial({ color: c, toneMapped: f
 /** 추진 불길: 원뿔. sharp = 마디가 또렷한 플라스마, 아니면 일렁이는 불 */
 export function jetMat(c, sharp) {
   return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { k: { value: 0 }, t: { value: 0 }, c: { value: new THREE.Color(c) } },
-    vertexShader: 'varying float z;varying vec3 p;void main(){z=-position.z;p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying float z;varying vec3 p;uniform float k,t;uniform vec3 c;void main(){float s=${sharp ? '.55+.45*pow(abs(sin(z*15.-t*3.)),3.)' : '.75+.25*sin(z*11.-t*38.+sin(atan(p.y,p.x)*3.+t*9.)*1.6)'};vec3 q=mix(mix(c,vec3(1.,.97,.95),${sharp ? '.3' : '.6'}),c*1.2,smoothstep(0.,${sharp ? '.25' : '.3'},z));gl_FragColor=vec4(q*pow(max(0.,1.-z),1.5)*s*k*1.5,1.);}` });
+    vertexShader: sharp ? 'varying float z,f;varying vec3 p;uniform float t;void main(){z=-position.z;p=position;vec3 q=position;q.xy+=vec2(sin(z*5.-t*16.),cos(z*4.-t*13.))*.045*z;vec4 m=modelViewMatrix*vec4(q,1.);f=abs(dot(normalize(normalMatrix*vec3(position.xy+1e-5,0.)),normalize(m.xyz)));gl_Position=projectionMatrix*m;}' : 'varying float z;varying vec3 p;void main(){z=-position.z;p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: sharp ? 'varying float z,f;varying vec3 p;uniform float k,t;uniform vec3 c;void main(){vec3 b=c*c*c*vec3(.1,.42,1.);float s=.8+.2*sin(z*9.-t*22.),l=max(0.,1.-z);gl_FragColor=vec4((b*2.6+vec3(.1,.32,.45)*smoothstep(.35,0.,z))*pow(f,1.3)*l*sqrt(l)*s*k,1.);}' : `varying float z;varying vec3 p;uniform float k,t;uniform vec3 c;void main(){float s=${sharp ? '.55+.45*pow(abs(sin(z*15.-t*3.)),3.)' : '.75+.25*sin(z*11.-t*38.+sin(atan(p.y,p.x)*3.+t*9.)*1.6)'};vec3 q=mix(mix(c,vec3(1.,.97,.95),${sharp ? '.3' : '.6'}),c*1.2,smoothstep(0.,${sharp ? '.25' : '.3'},z));gl_FragColor=vec4(q*pow(max(0.,1.-z),1.5)*s*k*1.5,1.);}` });
 }
 export const jetGeo = (r, sides) => new THREE.CylinderGeometry(r, 0.001, 1, sides, 8, true).rotateX(Math.PI / 2).translate(0, 0, -0.5);
 

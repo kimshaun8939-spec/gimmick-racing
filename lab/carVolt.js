@@ -85,17 +85,17 @@ function build(paint, lite) {
   add([...both(tube(Array.from({ length: 26 }, (_, i) => { const p = S.side(lerp(1.02, -2.3, i / 25), 0, 0.004); return p; }), 0.0065, 90, 5)), tube([[0, gt(0.2) + 0.016, 0.2], [0, gt(-0.3) + 0.018, -0.3], [0, gt(-0.68) + 0.016, -0.68]], 0.007, 20, 5), ...both(tube([[1.0, 0.115, 0.68], [1.1, 0.115, -0.4], [1.135, 0.115, -0.84]], 0.008, 16, 5)), box(0.16, 0.05, 0.006, 0, 0.735, 0.34, -0.5), ...both(grid(4, 3, (i, j) => { const p = S.side(lerp(-0.1, -0.66, i), lerp(0.2, 0.26, j), 0.012); return p; }))], line);
 
   // ---------- 쓸 때 펼쳐지는 칼날 ----------
-  const jm = jetMat('#4db8ff', true), jets = [-1, 1].map((s) => { const o = add(jetGeo(0.085, 4), jm); o.position.set(s * 0.17, 0.49, -2.48); return o; });
+  const jm = jetMat('#4db8ff', true), jets = [-1, 1].map((s) => { const o = add(jetGeo(0.085, 9), jm); o.position.set(s * 0.17, 0.49, -2.48); return o; });
   const bladeAt = (k, i, s, l) => pose(l, [s * (0.84 - i * 0.07 + 0.1 * k), 0.79 - i * 0.03, -1.72 - i * 0.2 - 0.12 * k], [0.1 * k, -s * (0.2 + 0.24 * i) * k, -s * 0.18 * k], 0.3 + 0.9 * k), six = (fn) => [-1, 1].flatMap((s) => [0, 1, 2].map((i) => fn(s, i, 0.78 - i * 0.12)));
   const blades = [morph((k) => dye(CARBON, six((s, i, L) => bladeAt(k, i, s, plate([[0, 0.14], [s * 0.1, 0.08], [s * 0.055, -L], [0, -L + 0.16]], 0, 0.012, 0.005)))), trim), morph((k) => six((s, i, L) => wire([[s * 0.1, 0.008, 0.09], [s * 0.058, 0.008, -L]], 0.007).map((g) => bladeAt(k, i, s, g))), line)]; body.add(...blades);
   const ext = new THREE.Group(); ext.position.set(0, 0, 0); body.add(ext);
   add([...dye(CARBON, both(slab([[-2.2, 0.38], [-2.5, 0.4], [-2.72, 0.52], [-2.5, 0.62], [-2.2, 0.64]], 0.8, 0.03)), box(1.56, 0.02, 0.2, 0, 0.385, -2.42)), ...dye('#8d97aa', both([new THREE.CylinderGeometry(0.085, 0.07, 0.3, 4, 1, true).rotateX(HP).translate(0.58, 0.5, -2.42)]))], trim, ext);
-  for (const s of [-1, 1]) { const o = add(jetGeo(0.07, 4), jm, ext); o.position.set(s * 0.58, 0.5, -2.56); jets.push(o); }
+  for (const s of [-1, 1]) { const o = add(jetGeo(0.07, 9), jm, ext); o.position.set(s * 0.58, 0.5, -2.56); jets.push(o); }
 
   const wheels = makeWheels(body, WH, { trim, line, ring: true, n: 5, twin: 0.2, lean: 0.35, dish: 0.07, spoke: [[0.1, 0.045], [0.5, 0.032], [0.98, 0.05]], rim: '#aeb9d6', rimDark: '#1a1e2c', caliper: '#2fd0ff' });
   const C0 = P.color.clone(), C1 = new THREE.Color('#b4b0ee'), hue = new THREE.Color();
   return rig({
-    paint: P, root, body, wheels, line, jet: jm, jets, jetLen: 1.25, hidden: [...blades, ext],
+    paint: P, root, body, wheels, line, jet: jm, jets, jetLen: 1.7, hidden: [...blades, ext],
     pose(o, k, v, dt, t) {
       body.position.y = -0.04 * o; ext.position.z = -0.34 * o + 0.3 * (1 - k); finG.forEach((g, i) => { g.rotation.z = (i ? -1 : 1) * 0.62 * o; g.position.x = (i ? 1 : -1) * 0.05 * o; });
       wing.rotation.x = 0.1 * o; wing.position.set(0, 1.0 - 0.05 * o, -2.24 - 0.3 * o); // 낮고 납작하게 뒤로
