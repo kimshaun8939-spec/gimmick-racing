@@ -8,6 +8,7 @@ import { port } from './portMode.js';
 import { coast } from './coastMode.js';
 import { CARS, carOf } from './cars.js';
 import { Garage } from './garage.js';
+import { Rivals } from './rivals.js';
 import * as FX from './energy.js';
 import { createPostFx } from '../src/postFx.js';
 
@@ -34,7 +35,7 @@ const held = { has: (k) => [...keys.values()].includes(k), delete: (k) => keys.d
 // Shift는 한글 입력기에 따라 e.code가 비어 오기도 해서 e.key로도 알아봄
 const codeOf = (e) => (e.key === 'Shift' && !/^Shift(Left|Right)$/.test(e.code) ? (e.location === 2 ? 'ShiftRight' : 'ShiftLeft') : e.code);
 const shiftUp = () => { keys.delete('ShiftLeft'); keys.delete('ShiftRight'); };
-const KEYS = { KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', Space: 'jump', ShiftLeft: 'act', ShiftRight: 'act', Digit1: 'm1', Digit2: 'm2', Digit3: 'm3', KeyW: 'fire', ArrowUp: 'fire', KeyE: 'fire', KeyJ: 'm1', KeyK: 'm2', KeyL: 'm3' };
+const KEYS = { KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', Space: 'jump', ShiftLeft: 'act', ShiftRight: 'act', Digit1: 'm1', Digit2: 'm2', Digit3: 'm3', KeyW: 'fire', ArrowUp: 'fire', KeyE: 'wave', KeyJ: 'm1', KeyK: 'm2', KeyL: 'm3' };
 const down = (k, code = k) => { if (!held.has(k)) pressed.add(k); keys.set(code, k); };
 addEventListener('keydown', (e) => {
   sound.start();
@@ -56,7 +57,7 @@ function touchButtons(mode) {
   const add = (cls, label, k, right) => { const b = document.createElement('button'); b.className = cls; b.textContent = label; if (right != null) b.style.right = right + 'px'; const off = () => { held.delete(k); b.classList.remove('on'); }; b.onpointerdown = (e) => { e.preventDefault(); down(k); b.classList.add('on'); }; b.onpointerup = b.onpointercancel = b.onpointerleave = off; T.append(b); };
   add('l', '◀', 'l'); add('r', '▶', 'r');
   if (mode.buttons) mode.buttons.forEach((t, i) => add('m', t, 'm' + (i + 1), 20 + (2 - i) * 76)); else if (mode.how[1]) add('a', mode.act || ACT[mode.id], 'act');
-  if (mode.fire) { T.lastChild.style.right = '150px'; add('a', mode.fire, 'fire'); } if (mode.jumpKey) { add('a j', mode.jumpKey, 'jump'); T.insertBefore(T.lastChild, T.querySelector('.a')); }
+  if (mode.fire) { T.lastChild.style.right = '150px'; add('a', mode.fire, 'fire'); } if (mode.jumpKey) { add('a j', mode.jumpKey, 'jump'); T.insertBefore(T.lastChild, T.querySelector('.a')); if (G.rivals) { add('a j w', '충격파', 'wave'); T.insertBefore(T.lastChild, T.querySelector('.a')); } }
 }
 // 에너지 바: 모은 양, 쓰는 중 남은 양(흐리게), 흰 선 = 쓸 수 있는 최소
 const enBar = document.createElement('div'); enBar.id = 'en'; enBar.innerHTML = '<kbd>W</kbd><div><u></u><i></i><s></s></div>'; hud.append(enBar);
@@ -64,11 +65,11 @@ function bar(e, left, min) { enBar.style.setProperty('--e', e.toFixed(3)); enBar
 let steer = 0;
 function controls(dt) {
   const want = (held.has('r') ? 1 : 0) - (held.has('l') ? 1 : 0); steer += (want - steer) * ease(want ? 14 : 18, dt);
-  const c = { steer, act: held.has('act'), actP: pressed.has('act'), fire: held.has('fire'), fireP: pressed.has('fire'), jump: held.has('jump'), jumpP: pressed.has('jump'), m: pressed.has('m1') ? 1 : pressed.has('m2') ? 2 : pressed.has('m3') ? 3 : 0 }; pressed.clear(); return c;
+  const c = { steer, act: held.has('act'), actP: pressed.has('act'), fire: held.has('fire'), fireP: pressed.has('fire'), jump: held.has('jump'), jumpP: pressed.has('jump'), waveP: pressed.has('wave'), m: pressed.has('m1') ? 1 : pressed.has('m2') ? 2 : pressed.has('m3') ? 3 : 0 }; pressed.clear(); return c;
 }
 
 // ---------- 달리기 ----------
-async function start(mode, { auto = false, pick = false } = {}) {
+async function start(mode, { auto = false, pick = false, race = !auto && data.race !== false } = {}) {
   stop(); room?.dispose(); room = null; held.clear(); pressed.clear(); steer = 0;
   panel.innerHTML = '<div class="load">코스를 만드는 중…</div>'; await new Promise((r) => setTimeout(r, 30));
   cfg ||= await Promise.all(['cars', 'car'].map((f) => fetch(`data/${f}.json`).then((r) => r.json())));
@@ -78,7 +79,7 @@ async function start(mode, { auto = false, pick = false } = {}) {
   const car = carOf(data.car), look = mode.hero ? { create: car.create } : cfg[0].cars.find((c) => c.id === mode.car).look;
   const player = new Player(scene, track, look, cfg[1].speedFx, cfg[1].camera); player.fx.setMuted(muted);
   G = {
-    mode, car, fxId: Q.get('fx') || fxOf(), scene, track, home: track, world, sections, player, sound, auto, state: 'ready', t: 0, boost: 0, combo: 0, wins: 0, hits: 0, top: 0, frames: [],
+    main: true, mode, car, fxId: Q.get('fx') || fxOf(), scene, track, home: track, world, sections, player, sound, auto, state: 'ready', t: 0, boost: 0, combo: 0, wins: 0, hits: 0, top: 0, frames: [],
     st: { s: 12, x: 0, th: 0, h: 0, v: 55, vx: 0, nose: 0, roll: 0, steer: 0 }, sparks: new Sparks(scene),
     gain(a, text) { this.st.v += a; this.boost = Math.min(1, this.boost + 0.35 + a * 0.06); this.wins++; sound.good(this.combo); if (text) this.say(text, 'good'); },
     hit(k, text) { this.hits++; if (mode.guard?.(this, k)) return; this.st.v *= 1 - k; this.boost = 0; sound.bad(); this.say(text, 'bad'); this.sparkAt(player.view.pos, '#ffb27a', 16); },
@@ -89,7 +90,7 @@ async function start(mode, { auto = false, pick = false } = {}) {
     spark(col, n, side = 0) { const v = player.view, p = v.pos.clone().addScaledVector(v.up, 0.2).addScaledVector(v.fwd, -1.8); if (side) p.addScaledVector(new THREE.Vector3().crossVectors(v.fwd, v.up), side * 0.9); this.sparks.emit(p, v.vel.clone().multiplyScalar(0.75), col, n, 3); },
   };
   window.game = G; G.post = createPostFx(renderer, scene, camera, () => coarse ? 'low' : 'high', mode.post || 'lab');
-  mode.build(G); $('#hName').textContent = mode.name; $('#pill').className = ''; G.cue(''); G.info('');
+  mode.build(G); if (mode.hero && race) G.rivals = new Rivals(G, 3); $('#hName').textContent = mode.name; $('#pill').className = ''; G.cue(''); G.info('');
   $('#keys').innerHTML = mode.how.map(([k, t]) => `<div>${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')}${t}</div>`).join('') + '<div><kbd>R</kbd>처음부터 <kbd style="margin-left:8px">Esc</kbd>목록</div>';
   touchButtons(mode); enBar.hidden = !mode.fire; FX.barColors(car.id).forEach((c, i) => c.forEach((v, j) => enBar.style.setProperty(`--c${i * 2 + j}`, v))); hud.hidden = false; frame(0.001);
   try { await renderer.compileAsync(scene, camera); } catch {}
@@ -98,19 +99,23 @@ async function start(mode, { auto = false, pick = false } = {}) {
   if (auto || (!pick && data.car && data[mode.id]?.best)) go(); else intro(mode);
 }
 function intro(mode) {
-  const k = coarse ? mode.how.map(([a, t], i) => [['◀ ▶', mode.act || ACT[mode.id] || '오른쪽 버튼', mode.fire, mode.jumpKey][i], t.replace(/ \((?:(?:1 2 3|↑ )도 돼요|Space도)\)/, '')]) : mode.how;
+  const k = coarse ? mode.how.map(([a, t], i) => [['◀ ▶', mode.act || ACT[mode.id] || '오른쪽 버튼', mode.fire, mode.jumpKey, '충격파'][i], t.replace(/ \((?:(?:1 2 3|↑ )도 돼요|Space도)\)/, '')]) : mode.how;
   panel.innerHTML = `<div class="sheet"><div class="box"><h2>${mode.name}</h2><p>${mode.tip}</p><div class="how">${k.map(([a, t]) => `<div><span>${(coarse ? [a] : a.split(' ')).map((x) => `<kbd>${x}</kbd>`).join('')}</span><span>${t}</span></div>`).join('')}</div><p style="margin:-6px 0 18px">가속은 자동이고 브레이크는 없어요. ${mode.note || ''}</p>${mode.hero ? `<div class="spec small">${spec(G.car)}</div>${picks()}` : ''}<div class="btns"><button class="main" data-a="go">달리기</button><button data-a="demo">시범 보기</button><button data-a="menu">목록</button></div></div></div>`;
 }
 function go() { if (!G) return; panel.innerHTML = ''; held.clear(); pressed.clear(); G.state = 'run'; sound.tone(300, 600, 0.3, 0.12); if (G.auto) G.say('시범 운전'); }
-function stop() { cancelAnimationFrame(raf); if (!G) return; G.player.dispose(); G.scene.traverse((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } o.dispose?.(); }); G.post.dispose?.(); G = null; window.game = null; sound.engine(0, false); sound.charge(0, 0); }
+function stop() { cancelAnimationFrame(raf); if (!G) return; G.player.dispose(); G.rivals?.dispose(); G.scene.traverse((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } o.dispose?.(); }); G.post.dispose?.(); G = null; window.game = null; sound.engine(0, false); sound.charge(0, 0); }
 const BASE = 62, H = 1 / 120;
 function step(dt) {
   const s = G.st, c = G.auto ? autoControls() : controls(dt);
   G.t += dt; s.steer = c.steer; const v0 = s.v;
-  G.mode.step(G, dt, c);
-  const base = G.mode.hero ? G.car.tune.base : BASE; if (s.v > base) s.v -= (0.5 + (s.v - base) * 0.04) * dt; else if (!G.dir) s.v += 9 * dt; // 잘하면 쌓이고 쉬면 천천히 식음
-  s.v = clamp(s.v, 42, 140); G.top = Math.max(G.top, s.v); G.boost = Math.max(0, G.boost - dt * 1.1); G.acc = lerp(G.acc || 0, (s.v - v0) / dt, 0.05);
+  if (c.waveP) G.rivals?.wave(G); G.mode.step(G, dt, c);
+  cruise(G, v0, dt); G.top = Math.max(G.top, s.v); G.rivals?.step(dt, cruise);
   if (G.track === G.home && s.s > G.track.length - 60) finish();
+}
+/** 저절로 붙는 속도: 잘하면 쌓이고 쉬면 천천히 식음 (상대 차도 같음) */
+function cruise(G, v0, dt) {
+  const s = G.st, base = G.mode.hero ? G.car.tune.base : BASE; if (s.v > base) s.v -= (0.5 + (s.v - base) * 0.04) * dt; else if (!G.dir) s.v += 9 * dt;
+  s.v = clamp(s.v, 42, 140); G.boost = Math.max(0, G.boost - dt * 1.1); G.acc = lerp(G.acc || 0, (s.v - v0) / dt, 0.05);
 }
 function autoControls() { const a = G.mode.auto(G), act = !!a.act, c = { steer: a.steer || 0, act, actP: act && !G.pa, fire: !!a.fire, fireP: !!a.fire && !G.pf, jump: !!a.jump, jumpP: !!a.jump && !G.pj, m: a.m || 0 }; G.pa = act; G.pf = !!a.fire; G.pj = !!a.jump; return c; }
 let acc = 0;
@@ -118,7 +123,7 @@ function frame(dt) {
   if (G.state === 'run') { acc += dt; while (acc >= H && G.state === 'run') { step(H); acc -= H; } }
   else if (G.state === 'done') { G.t += dt; G.st.s = Math.min(G.track.length - 4, G.st.s + G.st.v * dt); G.st.v = Math.max(0, G.st.v - 60 * dt); G.st.th *= 0.95; G.st.nose *= 0.95; }
   G.fleet?.update(G.state === 'run' ? dt : 0, G.st.s);
-  G.player.update(G.st, dt, G.t, camera, G.boost); if (G.state !== 'done') G.mode.draw(G, dt); G.sparks.update(dt); G.world.update?.(G, dt);
+  G.player.update(G.st, dt, G.t, camera, G.boost); if (G.state !== 'done') G.mode.draw(G, dt); G.rivals?.draw(dt); G.sparks.update(dt); G.world.update?.(G, dt);
   G.world.sky.position.copy(camera.position); G.world.lamp.position.copy(camera.position).addScaledVector(camera.up, 12); G.world.lamp.target.position.copy(G.player.view.pos);
   const f = G.player.fx.state; G.post.setSpeedBlur(matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : f.blurK, f.fx, f.fy); G.post.render();
   sound.engine(G.st.v, G.state === 'run');
@@ -133,11 +138,11 @@ function loop(now) {
   frame(dt);
 }
 function finish() {
-  G.state = 'done'; G.end = G.t; sound.charge(0, 0); G.cue(''); held.clear(); sound.good(5); const m = G.mode, d = data[m.id] ||= {}, auto = G.auto; G.result = { time: +G.t.toFixed(2), avg: Math.round((G.dist ?? G.home.length) / G.t * 3.6), top: Math.round(G.top * 3.6), wins: G.wins, hits: G.hits };
+  G.state = 'done'; G.end = G.t; G.place = G.rivals?.place() || 1; sound.charge(0, 0); G.cue(''); held.clear(); sound.good(5); const m = G.mode, d = data[m.id] ||= {}, auto = G.auto; G.result = { time: +G.t.toFixed(2), avg: Math.round((G.dist ?? G.home.length) / G.t * 3.6), top: Math.round(G.top * 3.6), wins: G.wins, hits: G.hits };
   const old = d.best; if (!auto) { d.plays = (d.plays || 0) + 1; if (!old || G.t < old) d.best = +G.t.toFixed(2); save(data); }
   const g = G, i = MODES.indexOf(m), nx = MODES[(i + 1) % MODES.length];
   setTimeout(() => { if (G !== g) return; const r = G.result;
-    panel.innerHTML = `<div class="sheet"><div class="box"><h2>${auto ? '시범 끝' : old && r.time < old ? '최고 기록!' : '도착!'}</h2><p>${m.name}${!auto && old ? ` · 내 최고 ${Math.min(old, r.time).toFixed(1)}초` : ''}</p><div class="nums"><div><b>${r.time.toFixed(1)}초</b><span>시간</span></div><div><b>${r.avg}</b><span>평균 km/h</span></div><div><b>${r.top}</b><span>최고 km/h</span></div><div><b>${r.wins}번</b><span>빨라진 횟수</span></div></div>${auto ? '' : `<div class="rate"><span>재미있었나요?</span>${[1, 2, 3, 4, 5].map((n) => `<button data-star="${n}" class="${n <= (d.star || 0) ? 'on' : ''}" aria-label="${n}점">★</button>`).join('')}</div>`}<div class="btns"><button class="main" data-a="again">${auto ? '직접 달리기' : '한 번 더'}</button><button data-a="next" data-id="${nx.id}">다음: ${nx.name}</button><button data-a="menu">목록</button></div></div></div>`; }, 900);
+    panel.innerHTML = `<div class="sheet"><div class="box"><h2>${auto ? '시범 끝' : old && r.time < old ? '최고 기록!' : '도착!'}</h2><p>${g.rivals ? `<b class="place">${g.place}등</b> / ${g.rivals.list.length + 1}대 · ` : ''}${m.name}${!auto && old ? ` · 내 최고 ${Math.min(old, r.time).toFixed(1)}초` : ''}</p><div class="nums"><div><b>${r.time.toFixed(1)}초</b><span>시간</span></div><div><b>${r.avg}</b><span>평균 km/h</span></div><div><b>${r.top}</b><span>최고 km/h</span></div><div><b>${r.wins}번</b><span>빨라진 횟수</span></div></div>${auto ? '' : `<div class="rate"><span>재미있었나요?</span>${[1, 2, 3, 4, 5].map((n) => `<button data-star="${n}" class="${n <= (d.star || 0) ? 'on' : ''}" aria-label="${n}점">★</button>`).join('')}</div>`}<div class="btns"><button class="main" data-a="again">${auto ? '직접 달리기' : '한 번 더'}</button><button data-a="next" data-id="${nx.id}">다음: ${nx.name}</button><button data-a="menu">목록</button></div></div></div>`; }, 900);
 }
 /** 에너지 모습 후보 고르기 */
 const EFFECTS = FX.EFFECTS || [], fxOf = () => (EFFECTS.find((f) => f.id === data.fx) || EFFECTS[0])?.id;
@@ -150,7 +155,7 @@ function roomLoop(now) { raf = requestAnimationFrame(roomLoop); const dt = (now 
 function menu() {
   stop(); hud.hidden = true; history.replaceState(null, '', location.pathname + location.search); const mine = MODES.filter((m) => m.hero), old = MODES.filter((m) => !m.hero);
   const card = (m, i) => { const d = data[m.id] || {}; return `<button class="map${i ? '' : ' lead'}" data-id="${m.id}"><img src="lab/img/${m.id}.jpg" alt="" ${i > 3 ? 'loading="lazy"' : ''}><div><b>${m.name}</b><p>${m.line}</p><small>${d.best ? `내 최고 ${d.best.toFixed(1)}초` : ''}</small></div></button>`; };
-  panel.innerHTML = `<div class="lobby"><section class="stage"><header><h1>에너지 드리프트</h1><a href="./">원래 게임으로</a></header><div class="view" title="끌어서 돌려 보기"></div><div class="spec">${spec(carOf(data.car))}</div>${looks()}${picks()}</section><section class="maps"><h2>맵을 고르면 바로 달려요</h2>${mine.map(card).join('')}<details><summary>먼저 만든 다른 주행 방식 ${old.length}가지</summary><div>${old.map((m) => card(m, 9)).join('')}</div></details></section></div>`;
+  panel.innerHTML = `<div class="lobby"><section class="stage"><header><h1>에너지 드리프트</h1><a href="./">원래 게임으로</a></header><div class="view" title="끌어서 돌려 보기"></div><div class="spec">${spec(carOf(data.car))}</div>${looks()}${picks()}</section><section class="maps"><h2>맵을 고르면 바로 달려요</h2><div class="vs" role="radiogroup" aria-label="달리는 방식">${[['1', '상대 3대와'], ['0', '혼자 기록 재기']].map(([v, t]) => `<button role="radio" data-race="${v}" aria-checked="${(data.race !== false) === (v === '1')}">${t}</button>`).join('')}</div>${mine.map(card).join('')}<details><summary>먼저 만든 다른 주행 방식 ${old.length}가지</summary><div>${old.map((m) => card(m, 9)).join('')}</div></details></section></div>`;
   room ||= new Garage(renderer, data.car, fxOf()); last = performance.now(); raf = requestAnimationFrame(roomLoop);
 }
 panel.addEventListener('pointerdown', (e) => { if (e.target.closest('.view')) grab = e.clientX; }); addEventListener('pointermove', (e) => { if (grab != null) { pull += e.clientX - grab; grab = e.clientX; } }); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { grab = null; });
@@ -158,6 +163,7 @@ panel.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.star) { data[G.mode.id].star = +b.dataset.star; save(data); panel.querySelectorAll('[data-star]').forEach((x) => x.classList.toggle('on', +x.dataset.star <= +b.dataset.star)); return; }
   if (b.dataset.car) { const same = b.dataset.car === carOf(data.car).id; data.car = b.dataset.car; save(data); if (G?.state === 'ready') return same ? 0 : start(G.mode, { pick: true }); if (!same) { room?.load(data.car, fxOf()); $('.spec').innerHTML = spec(carOf(data.car)); } panel.querySelectorAll('[data-car]').forEach((x) => x.setAttribute('aria-checked', x === b)); return; }
+  if (b.dataset.race) { data.race = b.dataset.race === '1'; save(data); panel.querySelectorAll('[data-race]').forEach((x) => x.setAttribute('aria-checked', x === b)); return; }
   if (b.dataset.fx) { data.fx = b.dataset.fx; save(data); room?.load(data.car, data.fx); panel.querySelectorAll('[data-fx]').forEach((x) => x.setAttribute('aria-checked', x === b)); return; }
   const a = b.dataset.a, id = b.dataset.id;
   if (id) return start(MODES.find((m) => m.id === id));

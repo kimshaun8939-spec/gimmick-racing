@@ -15,7 +15,7 @@ function locate(t, p) {
 export const port = {
   ...energy, id: 'port', name: '네온 항구', line: '도약대마다 길이 갈라지고, 샛길에서 또 샛길로 갈아타는 코스', world: buildPort, net: () => { const n = buildNet(); n.main.net = n; return n.main; },
   tip: '도약대를 타면 다른 길로 넘어가요. 「에너지」라고 적힌 길은 에너지를 터뜨리며 뛰어야 닿고, 못 닿으면 아래 길로 떨어져요.', arrowColor: '#ff8a5c',
-  how: [['A D', '조향 (공중에서도 돼요)'], ['Shift', '누른 채 꺾어 에너지 모으기'], ['W', '에너지를 터뜨려 튀어 나가기'], ['Space', '에너지로 점프 (길게 누르면 더 높이)']],
+  how: [['A D', '조향 (공중에서도 돼요)'], ['Shift', '누른 채 꺾어 에너지 모으기'], ['W', '에너지를 터뜨려 튀어 나가기'], ['Space', '에너지로 점프 (길게 누르면 더 높이)'], ['E', '충격파로 앞차 늦추기']],
   build(G) {
     energy.build.call(this, G); G.net = G.home.net; G.e = 0.35; G.air = null; G.ramp = null; G.took = []; G.dist = 0; G.plan = ['dock', 'lift', 'box', 'ship'];
     for (const r of G.net.roads.slice(1)) arrows(G, r, this.arrowColor);
@@ -38,7 +38,7 @@ export const port = {
   launch(G, slope, h, cap = 12, end = false) {
     const s = G.st, t = G.track, o = t.place(s.s, s.x, h, { pos: new THREE.Vector3(), up: new THREE.Vector3(), right: new THREE.Vector3(), fwd: new THREE.Vector3() });
     const v = o.fwd.clone().multiplyScalar(Math.cos(s.th)).addScaledVector(o.right, Math.sin(s.th)), vy = Math.min(cap, (v.y + slope) * s.v); v.y = 0; v.normalize();
-    G.air = { p: o.pos, d: v, vy, t: 0, from: t, end, s: t.map(s.s) }; for (const r of G.net.roads) r.h0 = locate(r, o.pos).h; s.th = 0; G.dir = 0; if (slope) G.sound.tone(260, 620, 0.5, 0.07, 'triangle');
+    G.air = { p: o.pos, d: v, vy, t: 0, from: t, end, s: t.map(s.s) }; G.air.h0 = new Map(G.net.roads.map((r) => [r, locate(r, o.pos).h])); s.th = 0; G.dir = 0; if (slope) G.sound.tone(260, 620, 0.5, 0.07, 'triangle');
     const up = new THREE.Vector3(0, 1, 0); s.over = (q) => { q.pos.copy(G.air.p); q.fwd.copy(G.air.d); q.right.crossVectors(q.fwd, up); q.up.copy(up); };
   },
   fly(G, dt, c) {
@@ -49,7 +49,7 @@ export const port = {
     for (const r of G.net.roads) {
       if (a.end && r === a.from) continue; // 길 끝에서 뛴 차가 그 길에 다시 붙지 않게
       const q = locate(r, a.p), in_ = Math.abs(q.x) < r.W + 1.2 && q.s > 0 && q.s < r.length - 1, lip = r !== a.from && q.s < 9 && q.h > -2.2 && a.vy < 8; // 길 앞 끝에 살짝 모자라면 올려 줌
-      if (in_ && q.h <= 0 && (r.h0 > 0 || lip)) return this.land(G, r, q); if (r === G.track) { s.s = clamp(q.s, 0, r.length); s.x = q.x; } if (in_ && r.h0 < -2.2 && q.h > -2.2 && a.vy > 0 && q.s > 9) { a.vy = 0; a.p.y -= q.h + 2.2; q.h = -2.2; } r.h0 = q.h; if (q.s > -70 && q.s < r.length && q.h > -3 && q.h < 45) { const e = Math.abs(q.x) - r.W + 1.5, k = Math.max(0, e) + Math.max(0, -q.s) * 0.04; if (k < out) { out = k; ex = e; back = -Math.sign(q.x); side = r.frame(Math.max(0, q.s)).r; } } if (in_ && q.h > 0 && q.h < gap) { gap = q.h; a.under = r; a.us = q.s; a.ux = q.x; }
+      if (in_ && q.h <= 0 && (a.h0.get(r) > 0 || lip)) return this.land(G, r, q); if (r === G.track) { s.s = clamp(q.s, 0, r.length); s.x = q.x; } if (in_ && a.h0.get(r) < -2.2 && q.h > -2.2 && a.vy > 0 && q.s > 9) { a.vy = 0; a.p.y -= q.h + 2.2; q.h = -2.2; } a.h0.set(r, q.h); if (q.s > -70 && q.s < r.length && q.h > -3 && q.h < 45) { const e = Math.abs(q.x) - r.W + 1.5, k = Math.max(0, e) + Math.max(0, -q.s) * 0.04; if (k < out) { out = k; ex = e; back = -Math.sign(q.x); side = r.frame(Math.max(0, q.s)).r; } } if (in_ && q.h > 0 && q.h < gap) { gap = q.h; a.under = r; a.us = q.s; a.ux = q.x; }
     }
     if (side && ex > 0) { D.set(side.x, 0, side.z).normalize(); a.p.addScaledVector(D, back * Math.min(ex, 25) * ease(11, dt)); const w = a.d.dot(D) * back; if (w < 0) a.d.addScaledVector(D, -back * w * ease(7, dt)).normalize(); } // 길 바깥 허공으로는 나가지 않게
     s.h = a.p.y - G.track.height(s.s); G.gim.step(G, s0, dt); s.h = 0;

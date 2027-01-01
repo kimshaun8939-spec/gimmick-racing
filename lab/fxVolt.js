@@ -1,13 +1,13 @@
-// 볼트의 이펙트 = 번개. 각지고 튀는 모양, 파랑 → 보라 → 흰빛 도는 분홍
-//   모으는 중: 차 겉면에 금이 가듯 번개 무늬, 바퀴에서 땅으로 튀는 번개, 길 위의 꺾인 자국 / 가득: 날개 끝끼리 이어지는 큰 번개와 곧은 테두리 빛
+// 볼트의 이펙트 = 푸른 번개. 색은 끝까지 푸른빛(짙은 파랑 → 하늘빛 → 거의 흰 하늘빛)이고 단계는 모양으로 구분
+//   1단계 이음새를 흐르는 가는 금 / 2단계 차체를 타는 가지 번개 / 3단계 굵은 줄기, 바닥으로 떨어지는 번개, 날개 끝의 고리 방전 / 가득: 날개 끝끼리 이어짐
 //   쓰는 중: 번개가 뒤로 꺾이며 쏘아지고, 곧은 빛줄기 두 줄이 길게 남음
 import * as THREE from 'three';
 import { V, NOISE, BLEND, ribbons, Trails, Motes } from './fxKit.js';
 
-export const PAL = [['#1560ff', '#12e4ff'], ['#1560ff', '#12e4ff'], ['#7a22ff', '#c43bff', '#8a5cff'], ['#ff5fe0', '#ffc4f7', '#a884ff']];
+export const PAL = [['#0c36d8', '#1a78ff'], ['#0f3fe6', '#1a78ff'], ['#1673ff', '#2fd2ff', '#3a8bff'], ['#55d4ff', '#dff8ff', '#7cc4ff']];
 const ecol = `
 vec3 ecol(float lv,vec3 p){float a=step(.5,en(p*2.3+vec3(floor(uT*9.)*.7,0.,-uFlow*1.6)));
-  vec3 c1=mix(vec3(.02,.24,1.),vec3(.05,.85,1.),a),c2=mix(vec3(.4,.05,1.),vec3(.85,.2,1.),a),c3=mix(vec3(1.,.3,.86),vec3(.72,.55,1.),a);
+  vec3 c1=mix(vec3(.005,.08,.9),vec3(.01,.3,1.),a),c2=mix(vec3(.02,.3,1.),vec3(.04,.78,1.),a),c3=mix(vec3(.14,.58,1.),vec3(.6,.92,1.),a);c2+=vec3(.12,-.06,0.)*step(.8,en(p*1.7+4.));
   return mix(mix(c1,c2,smoothstep(1.3,1.7,lv)),c3,smoothstep(2.3,2.7,lv));}
 `;
 const fns = `
@@ -18,9 +18,9 @@ vec3 crack(vec2 x){vec2 n=floor(x),f=fract(x),mr,mg;float md=8.;for(int j=-1;j<=
 `;
 const body = `
   vec2 cq=vec2(vEn.z*1.5,(abs(vEn.x)+vEn.y*1.15)*2.1);vec3 ck=crack(cq);vec3 col=ecol(uLv,vEn);
-  float tick=floor(uT*11.),on=step(.62-.42*uE-.2*uFull-.15*uHold,fract(ck.y*7.+tick*.37+ck.z*3.)),w=.022+.02*uE,ln=smoothstep(w,w*.25,ck.x),gl=exp(-ck.x*13.);
-  float pulse=.55+.9*pow(.5+.5*sin(vEn.z*3.2-uFlow*9.),6.);
-  e+=fill*(col*(ln*1.5*pulse+gl*.34)*(.3+.7*on)*(.55+.6*uE)+vec3(.85,.93,1.)*ln*on*pulse*(.25+.5*uE));
+  float tick=floor(uT*11.),on=step(.62-.42*uE-.2*uFull-.15*uHold,fract(ck.y*7.+tick*.37+ck.z*3.)),w=.014+.012*uLv-.016*uFull,ln=smoothstep(w,w*.25,ck.x),gl=exp(-ck.x*13.)*(1.-.55*uFull);
+  float pulse=mix(.2,.6,smoothstep(1.,2.,uLv))+1.1*pow(.5+.5*sin(vEn.z*3.2-uFlow*9.),6.);
+  e+=fill*(col*(ln*1.5*pulse+gl*.34)*(.25+.75*on)*(.4+.25*uLv)*(1.-.35*uFull)+vec3(.85,.93,1.)*ln*on*pulse*(.1+.2*uLv)*(1.-.4*uFull));
   e+=col*rim*fill*(.1*uE+.3*uFull)+col*uFlash*(.25+rim);
   // 가득: 앞뒤로 계속 달리는 얇은 빛 띠
   float ring=exp(-pow((fract(vEn.z*.17-uT*1.5)-.5)*16.,2.));e+=mix(col,vec3(1.),.5)*ring*uFull*.55*fill;
@@ -28,12 +28,18 @@ const body = `
   float cut=mix(-2.9,2.9,uLeft),rest=step(vEn.z,cut),ed=exp(-abs(vEn.z-cut)*5.),st=step(.72,eh(vec3(floor(vEn.x*9.),floor(vEn.y*9.),floor(vEn.z*1.3+uT*15.))));
   e+=uBurn*(col*(rest*(ln*1.3+st*.3)+ed*.8+rim*.22)+vec3(1.)*ed*ed*.4);
 `;
-export const style = { id: 'volt', ecol, fns, body };
+/** 빨려 드는 모양: 각지게 꺾이는 가닥과 반짝이는 조각. 등지느러미와 옆 이음새로 들어감 */
+const draw = { grain: 0.45, tail: '.62', w: (g, R) => g ? 0.05 + 0.05 * R() : 0.055 + 0.045 * R(),
+  wob: 'float k=floor(uT*14.+r*9.),s=u*(13.+5.*r);p+=vec3(zz(s+r*40.,k),zz(s*1.1+r*70.,k+5.)*.7,zz(s*.9+r*20.,k+9.))*f*mix(.2,.1,aS.z);',
+  frag: 'float core=smoothstep(.34,.08,r),halo=pow(1.-r,2.),fa=1.-.75*vU.x,tw=mix(1.,.55+.45*step(.4,fract(uT*9.+vS.x*7.)),g);if(g>.5){halo*=1.-abs(vU.x*2.-1.);core*=1.-abs(vU.x*2.-1.);}gl_FragColor=vec4((col*halo*1.25+vec3(.85,.95,1.)*core*(.45+.55*vP))*fa*tw*vL,(halo*.55+core*.35)*fa*vL);',
+  to: (p, s, R) => R() < 0.4 ? p.set(s * 0.05, 1.02 + 0.08 * R(), -0.5 - 1.5 * R()) : p.set(s * (0.86 + 0.08 * R()), 0.45 + 0.3 * R(), -2 + 2.4 * R()) };
+const mark = 'vec3 c=crack(q*1.5+seed);float l=length(q*vec2(1.2,.75)),R=.6+3.4*K;v=(smoothstep(.07,.01,c.x)*1.3+exp(-c.x*9.)*.25)*smoothstep(R,R*.6,l)*step(.25,fract(c.y*9.+seed));';
+export const style = { id: 'volt', ecol, fns, body, draw, mark, markFns: fns };
 
-/** 번개 가닥들. 자리: 겉면 / 겉면에서 밖으로 / 바퀴에서 땅으로 / 가득 찼을 때 큰 번개 */
+/** 번개 가닥들. 자리: 겉면(0~9) / 바퀴에서 땅으로(10~13) / 날개 끝의 고리(14~17) / 가득 찼을 때 날개 사이(18·19) */
 class Bolts {
   constructor(g) {
-    this.src = g; this.n = 26; this.len = 13; this.a = Array.from({ length: this.n }, () => ({ t: 0, k: 0 })); const c = this.n * this.len * 2, q = this.g = new THREE.BufferGeometry(), I = [];
+    this.src = g; this.n = 20; this.len = 13; this.a = Array.from({ length: this.n }, () => ({ t: 0, k: 0 })); const c = this.n * this.len * 2, q = this.g = new THREE.BufferGeometry(), I = [];
     for (const k of ['position', 'aT', 'aQ', 'color']) q.setAttribute(k, new THREE.BufferAttribute(new Float32Array(c * 3), 3)); for (let i = 0; i < this.n; i++) for (let j = 0; j < this.len - 1; j++) { const o = (i * this.len + j) * 2; I.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); } q.setIndex(I);
     this.m = new THREE.Mesh(q, new THREE.ShaderMaterial({ ...BLEND, vertexColors: true,
       vertexShader: 'attribute vec3 aT,aQ;varying vec3 vC;varying vec2 vQ;void main(){vC=color;vQ=aQ.xz;vec4 a=modelViewMatrix*vec4(position,1.);vec3 d=(modelViewMatrix*vec4(aT,0.)).xyz;a.xyz+=normalize(cross(d,a.xyz)+1e-5)*aQ.x*aQ.y;a.z+=.03;gl_Position=projectionMatrix*a;}',
@@ -44,16 +50,15 @@ class Bolts {
   strike(i, tint, lv, hold, full) {
     const A = this.a[i], R = Math.random, L = this.len, NZ = this.src.NZ, p = []; let w = 0.03 + 0.014 * lv; A.t = 0.045 + R() * 0.08; A.k = 0.6 + 0.4 * R();
     const zig = (a, b, amp) => { for (let j = 0; j < L; j++) { const u = j / (L - 1), e = Math.sin(Math.PI * Math.min(1, u * 1.6 + 0.1)) ** 0.5 * amp; p.push([a[0] + (b[0] - a[0]) * u + (R() - 0.5) * e, Math.max(0.05, a[1] + (b[1] - a[1]) * u + (R() - 0.5) * e), a[2] + (b[2] - a[2]) * u + (R() - 0.5) * e]); } };
-    if (i < 10) { let u = NZ * (0.06 + 0.7 * R()), v = R() * 36, du = (R() < 0.5 ? -1 : 1) * (1.4 + 2.2 * R()), dv = (R() - 0.5) * 4; for (let j = 0; j < L; j++) { p.push(this.at(u, v, 0.03 + 0.08 * R())); u += du + (R() - 0.5) * 4; v += dv + (R() - 0.5) * 4.5; } } // 겉면
-    else if (i < 14) { const s = i % 2 ? 1 : -1, a = [s * 0.98, 0.3 + 0.25 * R(), -1.4 - 0.5 * R()]; zig(a, [s * (1.5 + (0.5 + 0.5 * hold + 0.2 * lv) * R()), 0.05, a[2] - 0.3 - 1.4 * R()], 0.34); w *= 1.15; } // 바퀴 → 땅
-    else if (i < 22) { const a = this.at(NZ * (0.02 + 0.4 * R()), R() < 0.5 ? R() * 12 - 2 : 24 + R() * 14, 0), l = (0.45 + 0.35 * lv + 0.5 * hold) * (0.5 + 0.7 * R()); if (i > 18 && this.br) { const b = this.br[3 + Math.floor(R() * 5)]; zig(b, [b[0] + (R() - 0.5) * 0.7 * l + b[0] * 0.25, b[1] + (R() - 0.3) * 0.5 * l, b[2] - 0.7 * l], 0.2); w *= 0.6; } else { zig(a, [a[0] + a[3] * l * 0.75, a[1] + Math.max(-0.1, a[4]) * l * 0.35, a[2] - l * 1.25], 0.36); this.br = p; } } // 밖으로 뻗고 갈라짐
-    else if (i < 24) { const s = i % 2 ? 1 : -1; zig([s * 1.04, 0.95, -2.2], [s * 0.72, 0.72, 2.1], 0.3); w *= 1.1; } // 가득: 옆을 따라 꼬리에서 앞코까지
-    else { const k = i === 24 ? 0.16 : 0.34; zig([-1.02, 0.98, -2.3], [1.02, 0.98, -2.3], k); p.forEach((q, j) => { q[1] += Math.sin(j / (L - 1) * Math.PI) * k * 1.1; }); w *= 1.25; } // 가득: 날개 끝끼리
+    if (i < 10) { const big = lv > 2; if (big) w *= 1.55; let u = NZ * (0.06 + (big ? 0.25 : 0.7) * R()), v = R() * 36, du = big ? 3 + 2 * R() : (R() < 0.5 ? -1 : 1) * (1.4 + 2.2 * R()), dv = (R() - 0.5) * 4; for (let j = 0; j < L; j++) { p.push(this.at(u, v, 0.03 + 0.08 * R())); u += du + (R() - 0.5) * 4; v += dv + (R() - 0.5) * 4.5; } } // 겉면
+    else if (i < 14) { const s = i % 2 ? 1 : -1, a = [s * 0.98, 0.3 + 0.25 * R(), -1.4 - 0.5 * R()]; zig(a, [s * (1.5 + (0.5 + 0.5 * hold + 0.2 * lv) * R()), 0.05, a[2] - 0.3 - 1.4 * R()], 0.34); w *= 1.5; } // 바퀴 → 땅
+    else if (i < 18) { const s = i % 2 ? 1 : -1, r0 = (i > 15 ? 0.2 : 0.33) + 0.05 * R() + 0.06 * hold, h = R() * 6.3; for (let j = 0; j < L; j++) { const q = h + j / (L - 1) * 5.6, r = r0 * (1 + (R() - 0.5) * 0.42); p.push([s * 1.06 + Math.cos(q) * r, 0.94 + Math.sin(q) * r, -2.3 + Math.sin(q + s) * 0.1]); } w *= 0.95; } // 날개 끝을 감는 고리
+    else { const k = i === 18 ? 0.14 : 0.3; zig([-1.02, 0.98, -2.3], [1.02, 0.98, -2.3], k); p.forEach((q, j) => { q[1] += Math.sin(j / (L - 1) * Math.PI) * k * 1.1; }); w *= 1.25; } // 가득: 날개 끝끼리
     const g = this.g.attributes; p.forEach((q, j) => { const a = p[Math.max(0, j - 1)], b = p[Math.min(L - 1, j + 1)], k = w * 1.9 * Math.sin(Math.PI * (j + 0.7) / (L + 0.2)) ** 0.5; for (let e = 0; e < 2; e++) { const o = (i * L + j) * 2 + e; g.position.setXYZ(o, q[0], q[1], q[2]); g.aT.setXYZ(o, b[0] - a[0], b[1] - a[1], b[2] - a[2]); g.aQ.setXYZ(o, e ? 1 : -1, k, 1); g.color.setXYZ(o, tint.r, tint.g, tint.b); } });
   }
   update(S, dt) {
-    const g = this.g.attributes, { lv, E, drift, burn, hold, full } = S, on = burn <= 0 && E > 0.03, N = [0, 3, 6, 10][lv] + 2 * hold, O = [0, 0, 4, 8][lv] + 2 * hold; this.m.visible = S.warm || on || this.was; this.was = on;
-    this.a.forEach((A, i) => { const act = on && (i < 10 ? i < Math.max(1, N) : i < 14 ? drift > 0.1 && i < 11 + lv : i < 22 ? i - 14 < O : full > 0.4); A.t -= dt; if (A.t <= 0 && act && Math.random() < dt * (8 + 9 * lv + 12 * hold + (i > 21 ? 20 : 0))) this.strike(i, S.tint(i * 0.7 + S.t * 2), lv, hold, full); const f = A.t > 0 && act ? A.k * (0.6 + 0.4 * Math.random()) : 0; for (let o = i * this.len * 2; o < (i + 1) * this.len * 2; o++) g.aQ.setZ(o, f); });
+    const g = this.g.attributes, { lv, E, drift, burn, hold, full } = S, on = burn <= 0 && E > 0.03, N = [0, 0, 7, 4][lv] * (1 - 0.75 * full) + 2 * hold * (lv > 1); this.m.visible = S.warm || on || this.was; this.was = on;
+    this.a.forEach((A, i) => { const act = on && (i < 10 ? i < N : i < 14 ? lv > 2 && (drift > 0.02 || i < 12) : i < 18 ? lv > 2 && (full < 0.5 || i < 16) : full > 0.4); A.t -= dt; if (A.t <= 0 && act && Math.random() < dt * (8 + 9 * lv + 12 * hold + (i > 13 ? 16 : 0))) this.strike(i, S.tint(i * 0.7 + S.t * 2), lv, hold, full); const f = A.t > 0 && act ? A.k * (0.6 + 0.4 * Math.random()) : 0; for (let o = i * this.len * 2; o < (i + 1) * this.len * 2; o++) g.aQ.setZ(o, f); });
     for (const n of ['position', 'aT', 'aQ', 'color']) g[n].needsUpdate = true;
   }
 }
@@ -84,12 +89,12 @@ export class VoltFx {
   update(S, dt) {
     const { root, view: v, side, E, lv, drift, burn, hold, full, tint, t } = S; this.bolts.update(S, dt); this.shot.visible = S.warm || S.b > 0.02; if (S.dir <= 0.02) this.skid.cut(); if (S.b <= 0.05) this.tail.cut();
     for (const s of [-1, 1]) {
-      const l = s > 0 ? 1 : 0; if (drift > 0.02 && v.grounded !== false) this.skid.push(l, this.tmp.copy(v.pos).addScaledVector(v.up, 0.06).addScaledVector(v.fwd, -1.5).addScaledVector(side, s * 0.9), side, 0.26 + 0.07 * lv + 0.16 * hold, 0.5 + 0.2 * lv, tint(l * 0.5 + t * 1.5));
+      const l = s > 0 ? 1 : 0; if (drift > 0.02 && v.grounded !== false) this.skid.push(l, this.tmp.copy(v.pos).addScaledVector(v.up, 0.06).addScaledVector(v.fwd, -1.5).addScaledVector(side, s * 0.9), side, 0.12 + 0.11 * lv + 0.12 * hold, 0.5 + 0.2 * lv, tint(l * 0.5 + t * 1.5));
       if (S.b > 0.05) this.tail.push(l, this.tmp.copy(v.pos).addScaledVector(v.up, 0.5).addScaledVector(v.fwd, -2.75).addScaledVector(side, s * 0.58), side, 0.075, S.b * 0.9, tint(l * 0.5 + t), 1);
     }
     this.skid.update(dt); this.tail.update(dt);
-    const away = burn > 0; // 모을 때는 길에서 차로 튀어 들어오고, 쓸 때는 뒤로 흩어짐. 움직임은 뚝뚝 끊김
-    this.motes.update(away ? 120 * burn : drift > 0.02 ? 50 + 50 * drift + 60 * hold : full > 0.5 ? 14 : 0, dt, (q) => { const s = Math.random() < 0.5 ? -1 : 1; q.away = away; q.d = away ? 0.3 + Math.random() * 0.3 : 0.24 + Math.random() * 0.2; q.l = away ? V(s * (0.5 + 0.5 * Math.random()), 0.3 + 0.6 * Math.random(), -2 + 2 * Math.random()) : V(s * (1.3 + 1.5 * Math.random()), 0.1 + 0.9 * Math.random(), -2.6 + 2 * Math.random()); q.to = away ? V(q.l.x * (1.2 + Math.random()), q.l.y + 0.2, -9 - 8 * Math.random()) : V(s * 0.8, 0.5 + 0.3 * Math.random(), -1.6 + 3.2 * Math.random() * Math.max(0.3, E)); q.z = (away ? 0.13 : 0.1) + 0.1 * Math.random(); q.c.copy(tint(Math.random() * 4)); q.j = 0; },
+    const away = true; // 쓸 때 뒤로 흩어지는 조각. 움직임은 뚝뚝 끊김 (모을 때 들어오는 것은 fxDraw.js)
+    this.motes.update(burn > 0 ? 120 * burn : 0, dt, (q) => { const s = Math.random() < 0.5 ? -1 : 1; q.away = away; q.d = away ? 0.3 + Math.random() * 0.3 : 0.24 + Math.random() * 0.2; q.l = away ? V(s * (0.5 + 0.5 * Math.random()), 0.3 + 0.6 * Math.random(), -2 + 2 * Math.random()) : V(s * (1.3 + 1.5 * Math.random()), 0.1 + 0.9 * Math.random(), -2.6 + 2 * Math.random()); q.to = away ? V(q.l.x * (1.2 + Math.random()), q.l.y + 0.2, -9 - 8 * Math.random()) : V(s * 0.8, 0.5 + 0.3 * Math.random(), -1.6 + 3.2 * Math.random() * Math.max(0.3, E)); q.z = (away ? 0.13 : 0.1) + 0.1 * Math.random(); q.c.copy(tint(Math.random() * 4)); q.j = 0; },
       (q) => { const k = Math.floor(q.t / q.d * 6) / 6 + 0.02; if (q.j !== k) { q.j = k; q.r = Math.random() * 6.3; q.jx = (Math.random() - 0.5) * 0.35; q.jy = (Math.random() - 0.5) * 0.3; } q.p.copy(q.l).lerp(q.to, q.away ? q.t / q.d : k); q.p.x += q.jx; q.p.y = Math.max(0.08, q.p.y + q.jy); q.p.applyMatrix4(root.matrixWorld); });
   }
 }

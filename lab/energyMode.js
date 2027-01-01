@@ -17,9 +17,9 @@ export function arrows(G, track, color) {
 
 export const energy = {
   id: 'energy', name: '에너지 드리프트 · 밤 도시', line: '건물 사이를 미끄러져 달리는 연습하기 좋은 코스', hero: true, theme: 'dusk',
-  how: [['A D', '조향'], ['Shift', '누른 채 꺾어 에너지 모으기'], ['W', '에너지를 터뜨려 튀어 나가기'], ['Space', '에너지로 점프 (길게 누르면 더 높이)']],
+  how: [['A D', '조향'], ['Shift', '누른 채 꺾어 에너지 모으기'], ['W', '에너지를 터뜨려 튀어 나가기'], ['Space', '에너지로 점프 (길게 누르면 더 높이)'], ['E', '충격파로 앞차 늦추기']],
   tip: '짧게 여러 번보다 한 번에 길게 미끄러져야 에너지가 빨리 차요.',
-  note: '곧은 길에서는 초록 전류선을 따라가면 에너지가 차고, 에너지를 쓰면서 가속 문을 지나면 더 오래가요.', fire: '터뜨리기', act: '미끄럼', jumpKey: '점프', post: 'neon',
+  note: '곧은 길에서는 초록 전류선을 따라가면 에너지가 차고, 에너지를 쓰면서 가속 문을 지나면 더 오래가요.', fire: '터뜨리기', act: '드리프트', jumpKey: '점프', post: 'neon',
   track: { W: 15, bankK: 10, pieces: [[230], [170, 105], [70], [176, -110, 6], [124, 75], [40], [130, -80], [40], [250, 160, -6], [150], [152, -95], [40], [146, 90], [262, -170, 8], [130], [146, 90], [40], [124, -75], [200, 125, -8], [290]] },
   arrowColor: '#ffb45a',
   build(G) {
@@ -66,7 +66,8 @@ export const energy = {
     this.touch(G, a.v - s.v * t.slope(s.s)); G.air = null; s.air = false;
   },
   /** 내려앉음 */
-  touch(G, hit) { G.leapt = false; G.lift = 0; G.sound.tone(120, 46, 0.3, clamp(-hit / 90, 0.06, 0.28)); if (hit < -8) { G.fx.land?.(clamp(-hit / 30, 0.2, 1)); for (const sd of [-1, 1]) G.spark('#ffe0a0', 8, sd); } },
+  touch(G, hit) { G.leapt = false; G.lift = 0; G.e = Math.min(1, G.e + clamp((-hit - 12) * 0.008, 0, 0.25)); // 떨어진 힘이 에너지로 돌아옴
+    G.sound.tone(120, 46, 0.3, clamp(-hit / 90, 0.06, 0.28)); if (hit < -8) { G.fx.land?.(clamp(-hit / 30, 0.2, 1)); for (const sd of [-1, 1]) G.spark('#ffe0a0', 8, sd); } },
   /** 모은 에너지 쓰기 */
   burst(G, dt, c) {
     const s = G.st;
@@ -79,17 +80,17 @@ export const energy = {
   draw(G, dt) {
     // 쓰는 동안에는 남은 양이 차에 그대로 보임 (앞코부터 꺼져 가며 뒤로 빠져나감)
     const b = G.burn, left = b ? 1 - b.t / b.T : 0, level = Math.max(G.e, b ? b.e * left : 0);
-    G.fx.hold = G.hold; G.fx.sip = G.gim.on; G.fx.lift = G.player.view.lift = G.lift || 0; G.gim.draw(G, dt);
+    G.fx.hold = G.hold; G.fx.sip = Math.max(G.sip || 0, G.drink || 0); G.fx.lift = G.player.view.lift = G.lift || 0; G.gim.draw(G, dt);
     G.fx.update(level, G.dir && !b ? G.load : 0, b ? (0.45 + 0.55 * b.e) * Math.min(1, 0.35 + left) : 0, dt, G.t, left); if (G.fx.got > 0) G.sound.sip(level); G.bar(G.e, b ? b.e * left : 0, MIN); G.sound.charge(level, b ? 0.8 * left : G.dir ? G.load : 0);
     const t = G.track.turns.find((t) => t.s0 > G.st.s - 5 && t.s0 - G.st.s < 75);
     G.cue(G.t > 25 ? '' : G.e > 0.9 && !G.burn && !G.dir ? 'W 터뜨리기!' : G.gim.orbsAhead(G)?.s0 > G.st.s && G.e >= JUMP && !G.air ? 'Space 점프' : t && !G.dir ? `Shift + ${t.sign > 0 ? 'D ▶' : '◀ A'}` : '');
   },
   /** 자동 운전: 공중 에너지 앞에서 뜀 */
-  orbJump(G) { const o = G.gim.orbsAhead(G); return G.air ? (G.jet > JET - 0.16) : !!o && G.e >= JUMP && Math.abs(o.s0 - G.st.s) < G.st.v * 0.12; },
+  orbJump(G) { if (G.dodge > 0) return true; const o = G.gim.orbsAhead(G); return G.air ? (G.jet > JET - 0.16) : !!o && G.e >= JUMP && Math.abs(o.s0 - G.st.s) < G.st.v * 0.12; },
   auto(G) {
     const s = G.st, t = G.track, ka = t.curv(s.s + s.v * (G.dir ? 0.45 : 0.3)), k = t.curv(s.s), act = Math.abs(ka) > 0.0045 && (!G.dir || Math.sign(ka) === G.dir), d = Math.sign(ka) || 1;
     const aim = G.gim.aim(G), fire = G.e > (G.t < 20 || G.gim.gatesAhead(G) ? 0.45 : 0.9) && !act && !G.burn && Math.abs(t.curv(s.s + s.v)) < 0.004;
-    const jump = this.orbJump(G); if (!act) return { jump, steer: clamp((t.curv(s.s + s.v * 0.1) * s.v + (clamp((aim.x - s.x) * (aim.k ? 0.06 : 0.03), -0.25, 0.25) - s.th) * 3.5) / turnRate(s.v) / (G.burn ? G.car.tune.grip : 1), -1, 1), fire };
+    const jump = this.orbJump(G); if (!act) return { jump, steer: clamp((t.curv(s.s + s.v * 0.1) * s.v + (clamp(((aim.k ? aim.x : G.lane || 0) - s.x) * (aim.k ? 0.06 : 0.03), -0.25, 0.25) - s.th) * 3.5) / turnRate(s.v) / (G.burn ? G.car.tune.grip : 1), -1, 1), fire };
     const want = d * 6, w = k * s.v + clamp((want - s.x) * 0.04 - s.th, -1, 1) * 2.4, R = s.v / Math.max(0.05, w * d);
     return { act, steer: G.dir ? d * (R < 95 ? clamp((95 - R) / 45, 0, 1) : -clamp((R - 95) / 245, 0, 1)) : d };
   },

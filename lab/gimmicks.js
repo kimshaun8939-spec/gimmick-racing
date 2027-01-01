@@ -60,7 +60,7 @@ export class Gimmicks {
   constructor(G, tracks) {
     this.list = tracks.map((t) => { const d = t.rails || t.gates ? { rails: t.rails || [], gates: t.gates || [] } : layout(t); const gates = d.gates.map((g) => ({ ...g, hit: -9 })), orbs = t.orbs || orbits(t, gates); return [t, d.rails, gates, orbs]; });
     let id = 0; for (const [, r] of this.list) for (const q of r) q.id = id++; for (const l of this.list) for (const q of l[3]) q.id = id++;
-    this.rail = railMesh(this.list.map(([t, r, , a]) => [t, [...r, ...a]])); G.scene.add(this.rail); this.chain = 0; this.on = 0; this.hue = new THREE.Color(G.car.color);
+    this.rail = railMesh(this.list.map(([t, r, , a]) => [t, [...r, ...a]])); G.scene.add(this.rail); this.hue = new THREE.Color(G.car.color);
     const all = this.list.flatMap(([t, , g]) => g.map((q) => [t, q])), m = this.gate = new THREE.InstancedMesh(gateGeo(), new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { t: time, hot: { value: 0 }, c: { value: this.hue } },
       vertexShader: 'attribute vec2 k;attribute float hit;varying vec2 vK;varying float vH;varying vec3 vN,vV;void main(){vK=k;vH=hit;vN=normalize(normalMatrix*mat3(instanceMatrix)*normal);vec3 p=position;p.x*=1.+hit*.14;vec4 q=modelViewMatrix*instanceMatrix*vec4(p,1.);vV=-normalize(q.xyz);gl_Position=projectionMatrix*q;}',
       fragmentShader: 'varying vec2 vK;varying float vH;varying vec3 vN,vV;uniform float t,hot;uniform vec3 c;void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;float f=pow(1.-abs(dot(n,vV)),3.),up=n.y*.5+.5,run=smoothstep(.55,1.,fract(vK.y*.9-t*1.6));vec3 m=mix(vec3(.006,.007,.012),vec3(.045,.052,.08),up*up)+vec3(.12,.15,.22)*f+c*(.012+.07*hot)*(.3+vK.y);vec3 e=mix(c*c*1.25,vec3(1.1),clamp(run*.45+hot*.3,0.,.8))*(.85+run*.5+hot*.3);gl_FragColor=vec4(mix(m,e,vK.x)+mix(c,vec3(1.),.4)*vH*(.05+.5*vK.x),1.);\n#include <colorspace_fragment>\n}' }), Math.max(1, all.length));
@@ -73,23 +73,23 @@ export class Gimmicks {
   step(G, s0, dt) {
     const s = G.st, [, rails, gates, orbs] = this.here(G), air = G.air || s.h > 0.5;
     const on = (r) => s.s > r.s0 && s.s < r.s1, r = air ? orbs.find(on) : !G.dir && rails.find(on), near = r ? clamp(HALF + 0.9 + (air ? 0.8 : 0) - Math.abs(s.x - bend(r, s.s)), 0, 1) * (air ? clamp(3.2 - Math.abs(s.h + 0.6 - arch(r, s.s)), 0, 1) : 1) : 0;
-    this.on = near; if (r) this.rail.material.uniforms.at.value = r.id;
-    if (near) { G.e = Math.min(1, G.e + (air ? 0.55 : 0.28) * near * dt); s.v += 7 * near * dt; this.tick = (this.tick || 0) - dt; if (this.tick < 0) { this.tick = 0.09; G.spark('#8dffe0', 3); } }
+    G.sip = near; if (r && G.main) this.rail.material.uniforms.at.value = r.id;
+    if (near) { G.e = Math.min(1, G.e + (air ? 0.55 : 0.28) * near * dt); s.v += 7 * near * dt; G.tick = (G.tick || 0) - dt; if (G.tick < 0) { G.tick = 0.09; G.spark('#8dffe0', 3); } }
     for (const g of gates) if (g.s > s0 && g.s <= s.s && !air && Math.abs(s.x - g.x) < GATE + 0.3) {
       g.hit = G.t; const b = G.burn;
-      if (b) { this.chain = G.t - (this.last ?? -9) < 3 ? this.chain + 1 : 1; this.last = G.t; b.t = Math.max(0, b.t - 0.8); s.v += 3; G.boost = Math.min(1, G.boost + 0.3); G.wins++; G.sound.good(this.chain); G.sparkAt(G.player.view.pos, this.hue, 26); if (this.chain > 1) G.say('가속 문 ×' + this.chain, 'good'); }
+      if (b) { G.chain = G.t - (G.gateT ?? -9) < 3 ? G.chain + 1 : 1; G.gateT = G.t; b.t = Math.max(0, b.t - 0.8); s.v += 3; G.boost = Math.min(1, G.boost + 0.3); G.wins++; G.sound.good(G.chain); G.sparkAt(G.player.view.pos, this.hue, 26); if (G.chain > 1) G.say('가속 문 ×' + G.chain, 'good'); }
       else { G.e = Math.min(1, G.e + 0.05); G.sound.tick(); }
     }
   }
   /** 자동 운전이 노릴 옆 위치 */
   aim(G) {
-    const s = G.st, [, rails, gates] = this.here(G), g = gates.find((g) => g.s > s.s && g.s - s.s < 90); if (g) { SINK.x = g.x; SINK.k = 1; return SINK; }
+    const s = G.st, use = (q) => !G.skip?.(q.id ?? q.s), rails = this.here(G)[1].filter(use), gates = this.here(G)[2], g = gates.find((g) => g.s > s.s && g.s - s.s < 90 && use(g)); if (g) { SINK.x = g.x; SINK.k = 1; return SINK; }
     const u = this.orbsAhead(G); if (u) { SINK.x = u.x0; SINK.k = 1; return SINK; }
     const r = rails.find((r) => s.s > r.s0 - 60 && s.s < r.s1 - 6); SINK.x = r ? bend(r, s.s + s.v * 0.25) : 0; SINK.k = r ? 1 : 0; return SINK;
   }
   gatesAhead(G) { return this.here(G)[2].some((g) => g.s > G.st.s && g.s - G.st.s < 130); }
   draw(G, dt) {
-    time.value = G.t; live.value = lerp(live.value, this.on, Math.min(1, dt * 12)); const u = this.gate.material.uniforms.hot; u.value = lerp(u.value, G.burn ? 1 : 0, Math.min(1, dt * 8));
+    time.value = G.t; live.value = lerp(live.value, G.sip || 0, Math.min(1, dt * 12)); const u = this.gate.material.uniforms.hot; u.value = lerp(u.value, G.burn ? 1 : 0, Math.min(1, dt * 8));
     this.all.forEach((q, i) => { this.hits.array[i] = Math.max(0, 1 - (G.t - q.hit) * 2.2); }); this.hits.needsUpdate = true;
   }
 }

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const ease = (r, dt) => 1 - Math.exp(-r * dt);
-export const uniforms = () => ({ uLv: { value: 0 }, uE: { value: 0 }, uBurn: { value: 0 }, uLeft: { value: 1 }, uFull: { value: 0 }, uHold: { value: 0 }, uFlash: { value: 0 }, uT: { value: 0 }, uFlow: { value: 0 }, uPath: { value: new THREE.Vector2() }, uCarInv: { value: new THREE.Matrix4() } });
+export const uniforms = () => ({ uLv: { value: 0 }, uE: { value: 0 }, uBurn: { value: 0 }, uLeft: { value: 1 }, uFull: { value: 0 }, uHold: { value: 0 }, uFlash: { value: 0 }, uT: { value: 0 }, uFlow: { value: 0 }, uHit: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uPath: { value: new THREE.Vector2() }, uCarInv: { value: new THREE.Matrix4() } });
 export const NOISE = `
 uniform float uLv,uE,uBurn,uLeft,uFull,uHold,uFlash,uT,uFlow;
 float eh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -19,9 +19,9 @@ export function patch(m, U, st) {
   m.onBeforeCompile = function (sh, r) {
     prev.call(this, sh, r); Object.assign(sh.uniforms, U);
     sh.vertexShader = 'varying vec3 vEn;uniform mat4 uCarInv;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vEn=(uCarInv*modelMatrix*vec4(transformed,1.)).xyz;');
-    sh.fragmentShader = 'varying vec3 vEn;\n' + NOISE + st.ecol + (st.fns || '') + '\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
+    sh.fragmentShader = 'varying vec3 vEn;uniform vec4 uHit[6];\n' + NOISE + st.ecol + (st.fns || '') + '\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
       if(uE+uBurn+uFlash>.005){ float front=mix(-3.1,3.3,uE),fill=smoothstep(front+.4,front-.4,vEn.z)*smoothstep(0.,.06,uE)*(1.-smoothstep(0.,.25,uBurn)),rim=pow(1.-clamp(abs(dot(normalize(normal),normalize(vViewPosition))),0.,1.),2.4); vec3 e=vec3(0.);
-        ${st.body} outgoingLight+=e; }
+        ${st.body} float ht=0.;for(int i=0;i<6;i++){vec3 d=vEn-uHit[i].xyz;ht+=uHit[i].w*exp(-dot(d,d)*9.);} e+=ecol(uLv,vEn)*min(ht,1.4)*.8*(1.-uBurn); outgoingLight+=e; }
       #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => key() + '|energy-' + st.id; m.needsUpdate = true;
@@ -93,7 +93,7 @@ export class Motes {
   }
   /** rate 1초에 몇 개, born(q) 처음 상태, move(q, dt) */
   update(rate, dt, born, move) {
-    this.acc = Math.min(20, this.acc + rate * dt); let any = false;
+    this.acc = Math.min(60, this.acc + rate * dt); let any = false;
     this.q.forEach((q, i) => { q.t += dt; if (q.t >= q.d) { if (this.acc < 1) { this.a[i * 3 + 1] = 0; return; } this.acc--; q.t = 0; born(q); } any = true; move(q, dt); const k = q.t / q.d, f = Math.sin(Math.min(1, k * 1.15 + 0.12) * Math.PI); this.pos[i * 3] = q.p.x; this.pos[i * 3 + 1] = q.p.y; this.pos[i * 3 + 2] = q.p.z; this.col[i * 3] = q.c.r; this.col[i * 3 + 1] = q.c.g; this.col[i * 3 + 2] = q.c.b; this.a[i * 3] = q.z; this.a[i * 3 + 1] = Math.max(0, f); this.a[i * 3 + 2] = q.r; });
     this.m.visible = any; for (const k of ['position', 'color', 'aA']) this.g.attributes[k].needsUpdate = true;
   }

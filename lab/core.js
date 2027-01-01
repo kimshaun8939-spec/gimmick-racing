@@ -349,12 +349,10 @@ export class Sparks {
   }
 }
 
-// ---------- 내 차 + 카메라 ----------
-export class Player {
-  constructor(scene, track, look, speedCfg, camCfg) {
-    this.track = track; this.cam = camCfg;
-    this.model = look.create ? look.create() : createCarModel(look); scene.add(this.model.root);
-    this.fx = createSpeedFx(scene, speedCfg);
+// ---------- 차 한 대의 몸: 주행 상태를 세계 위치로 ----------
+export class Body {
+  constructor(scene, track, model) {
+    this.track = track; this.model = model; scene.add(model.root);
     const v = this.view = { pos: V(), up: V().set(0, 1, 0), fwd: V().set(0, 0, 1), vel: V(), forwardSpeed: 0, grounded: true, flying: false, mode: 'normal', form: null, steerVisual: 0, latG: 0, lonG: 0, thr: 1, brk: 0, load: 0, yawRate: 0, surface: 'road', drs: 0, boostTime: 0, cfg: {}, rush: { active: false, k: 0 } };
     this.o = spot(); this.prev = null; this.F = V(); this.Up = V().set(0, 1, 0); this.fov = 70; this.first = true;
     this.blob = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 6.2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, map: canvasTex(64, 128, (g) => { g.scale(1, 2); const r = g.createRadialGradient(32, 32, 6, 32, 32, 31); r.addColorStop(0, 'rgba(0,0,0,.6)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }) }));
@@ -362,7 +360,7 @@ export class Player {
     v.cfg = { feel: {} };
   }
   /** st: 주행 상태, pulse: 0~1 방금 빨라진 느낌 */
-  update(st, dt, time, camera, pulse) {
+  pose(st, dt, time, pulse) {
     const t = this.track, v = this.view, o = this.o;
     if (st.over) { t.place(st.s, st.x, 0, o); st.over(o); } else if (st.air) airPoint(t, st.s, st.x, st.h, o); else t.place(st.s, st.x, st.h, o);
     v.pos.copy(o.pos); v.up.copy(o.up);
@@ -379,6 +377,14 @@ export class Player {
     // 그림자
     const b = this.blob, q = t.place(st.s, st.x, 0.05, this._s); b.visible = !st.noShadow && !st.over; b.position.copy(q.pos);
     b.quaternion.setFromRotationMatrix(this._m.makeBasis(q.right, v.fwd, q.up)); b.material.opacity = clamp(1 - st.h / 16, 0.15, 1);
+  }
+}
+
+// ---------- 내 차 + 카메라 ----------
+export class Player extends Body {
+  constructor(scene, track, look, speedCfg, camCfg) { super(scene, track, look.create ? look.create() : createCarModel(look)); this.cam = camCfg; this.fx = createSpeedFx(scene, speedCfg); }
+  update(st, dt, time, camera, pulse) {
+    const v = this.view, o = this.o; this.pose(st, dt, time, pulse);
     // 카메라: 가는 방향과 길 방향의 사이
     const want = o.fwd.clone().multiplyScalar(Math.cos(st.th * 0.6)).addScaledVector(o.right, Math.sin(st.th * 0.6)).normalize();
     if (this.first) { this.F.copy(want); this.Up.copy(o.up); } else { this.F.lerp(want, ease(9, dt)).normalize(); this.Up.lerp(o.up, ease(st.camUp || 6, dt)).normalize(); }

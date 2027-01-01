@@ -109,20 +109,20 @@ export function makeWheels(parent, WH, o) {
     const hx = h * 0.82 - o.dish * 0.75; add(merge([dye(o.rim, sp, L([[Rr * 0.9, h * 0.72], [Rr * 0.96, h * 0.98], [Rr * 1.03, h * 1.05], [Rr * 1.04, h * 0.98], [Rr * 0.97, h * 0.8]])), dye(o.rimDark, L([[Rr * 0.97, h * 0.8], [Rr * 0.9, h * 0.3], [Rr * 0.93, -h * 0.8]]), L([[0.001, hx + 0.045], [R * 0.13, hx + 0.04], [R * 0.17, hx]], 20)), dye(o.caliper, L([[0.001, hx + 0.055], [R * 0.07, hx + 0.052], [R * 0.08, hx + 0.03]], 6))]), rimM, spin);
     if (o.ring) add(new THREE.TorusGeometry(Rr * 1.06, 0.006, 4, 48).rotateY(Math.PI / 2).translate(s * h * 1.03, 0, 0), o.line, spin);
         const a0 = w.z > 0 ? 2.5 : 0.1; add(merge(dye(o.caliper, grid(10, 8, (i, j) => { const a = a0 + i * 0.95, b = j * 6.2832, r = R * 0.55 + Math.cos(b) * R * 0.13; return [s * (h * 0.1 + Math.sign(Math.sin(b)) * Math.abs(Math.sin(b)) ** 0.5 * 0.05), Math.sin(a) * r, Math.cos(a) * r]; }))), trim, hub); // 안 도는 캘리퍼
-    return { hub, spin, front: w.z > 0, r: R };
+    return { hub, spin, sg: s, front: w.z > 0, r: R };
   }));
 }
 
 /** 차 공통 움직임. 차마다 pose(k 펼친 정도(살짝 넘침), raw 0~1, v, dt, time) 만 다름 */
 export function rig({ root, body, wheels, line, jet, jets, pose, hidden = [], jetLen = 1, rise = 9, fall = 5 }) {
-  const M = new THREE.Matrix4(), X = V(), st = { fast: 0, steer: 0, roll: 0, spin: 0, n: 0 }, snap = (x) => 1 - (1 - x) ** 3 + 0.3 * Math.sin(x * Math.PI) * x;
+  const M = new THREE.Matrix4(), X = V(), st = { lift: 0, fast: 0, steer: 0, roll: 0, spin: 0, n: 0 }, snap = (x) => 1 - (1 - x) ** 3 + 0.3 * Math.sin(x * Math.PI) * x;
   return {
     root, line, fire(c) { jet.uniforms.c.value.copy(c); },
     sync(v, dt, time) {
       const e = (r) => 1 - Math.exp(-r * dt), fast = v.mode === 'accel' ? 1 : 0;
-      st.fast = lerp(st.fast, fast, e(fast ? rise : fall)); if (st.fast < 0.001) st.fast = 0; st.steer = lerp(st.steer, v.steerVisual || 0, e(14)); st.roll = lerp(st.roll, clamp((v.latG || 0) / 30, -1, 1) * 0.045, e(8)); st.spin += v.forwardSpeed * dt;
+      st.fast = lerp(st.fast, fast, e(fast ? rise : fall)); if (st.fast < 0.001) st.fast = 0; st.steer = lerp(st.steer, v.steerVisual || 0, e(14)); st.roll = lerp(st.roll, clamp((v.latG || 0) / 30, -1, 1) * 0.045, e(8)); st.lift = lerp(st.lift, v.lift || 0, e(11)); st.spin += v.forwardSpeed * dt;
       root.position.copy(v.pos); X.crossVectors(v.up, v.fwd).normalize(); root.quaternion.setFromRotationMatrix(M.makeBasis(X, v.up, v.fwd)); body.rotation.z = st.roll;
-      for (const w of wheels) { w.hub.rotation.y = w.front ? -st.steer * 0.32 : 0; w.spin.rotation.x = (st.spin / w.r) % 6.2832; }
+      for (const w of wheels) { w.hub.rotation.y = w.front ? -st.steer * 0.32 : 0; w.hub.rotation.z = w.sg * 0.24 * st.lift; w.hub.position.y = w.r - 0.06 * st.lift; w.spin.rotation.x = (st.spin / w.r) % 6.2832; }
       const k = st.fast, warm = st.n++ < 3; // 처음 몇 장은 숨은 부품도 그려서 셰이더를 미리 준비
       for (const h of hidden) h.visible = warm || k > 0.02;
       jet.uniforms.k.value = k * (0.88 + 0.12 * Math.sin(time * 60)); jet.uniforms.t.value = time; jets.forEach((f, i) => { f.visible = warm || k > 0.03; f.scale.set(1, 1, Math.max(0.01, jetLen * k * (1.1 + 1.3 * (v.rush?.k || 0)) * (0.9 + 0.1 * Math.sin(time * 47 + i * 2)))); });
