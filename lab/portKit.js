@@ -1,5 +1,4 @@
 // 네온 항구 부품: 건물·크레인·배·컨테이너·가로등을 작은 면으로 쌓음 (쌓는 도구는 노을 해안과 같은 Kit, 그림은 portArt)
-import * as THREE from 'three';
 import { Kit } from './coastKit.js';
 import { UV } from './portArt.js';
 import { lerp } from './core.js';
@@ -70,16 +69,4 @@ export const trims = NEON;
 /** 지금 자리의 안에서 옆으로 옮김 (건물 여러 개를 한 자리에 쌓을 때) */
 PortKit.prototype.at2 = function (x, y, z) { const p = this.w([x, y, z]); this.x = p[0]; this.y = p[1]; this.z = p[2]; return this; };
 
-/** 재질이 같은 모양들을 한 번에 그리는 덩어리. 안에서는 작은 칸(cell m)으로 나뉘어 화면 밖 칸은 건너뜀 (여러 조각을 한 호출로: WEBGL_multi_draw).
- *  items = [{ g: 모양, show(카메라 자리): 보일지 }]. 모양은 합친 뒤 버림 */
-export function multi(items, mat, cell = 110) {
-  const first = items[0].g, geo = new THREE.BufferGeometry(), parts = [], whole = [], idx = [], p3 = new THREE.Vector3(), names = Object.keys(first.attributes); let nV = 0; for (const { g } of items) nV += g.attributes.position.count;
-  for (const k of names) { const a = first.attributes[k], out = new a.array.constructor(nV * a.itemSize); let o = 0; for (const { g } of items) { out.set(g.attributes[k].array, o); o += g.attributes[k].array.length; } geo.setAttribute(k, new THREE.BufferAttribute(out, a.itemSize, a.normalized)); }
-  const P = geo.attributes.position.array; let base = 0;
-  for (const { g, show } of items) { const I = g.index.array, by = new Map(); for (let i = 0; i < I.length; i += 3) { const a = (I[i] + base) * 3, b = (I[i + 1] + base) * 3, c = (I[i + 2] + base) * 3, k = Math.floor((P[a] + P[b] + P[c]) / 3 / cell) * 4096 + Math.floor((P[a + 2] + P[b + 2] + P[c + 2]) / 3 / cell); (by.get(k) || by.set(k, []).get(k)).push(a / 3, b / 3, c / 3); }
-    const at = idx.length * 4; for (const L of by.values()) { const box = new THREE.Box3(); for (const v of L) box.expandByPoint(p3.fromArray(P, v * 3)); parts.push({ start: idx.length * 4, n: L.length, show, ball: box.getBoundingSphere(new THREE.Sphere()) }); for (const v of L) idx.push(v); } if (!g.boundingSphere) g.computeBoundingSphere(); whole.push({ start: at, n: I.length, show, ball: g.boundingSphere.clone() }); base += g.attributes.position.count; g.dispose(); }
-  geo.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1)); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
-  const m = new THREE.Mesh(geo, mat), F = new THREE.Frustum(), M = new THREE.Matrix4(), cam = new THREE.Vector3(); m.isBatchedMesh = true; m.frustumCulled = false; m._multiDrawStarts = new Int32Array(parts.length); m._multiDrawCounts = new Int32Array(parts.length); m._multiDrawCount = 0;
-  m.onBeforeRender = (r, s, c) => { F.setFromProjectionMatrix(M.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); cam.setFromMatrixPosition(c.matrixWorld); const on = []; for (const q of r.extensions.has('WEBGL_multi_draw') ? parts : whole) if ((!q.show || q.show(cam)) && F.intersectsSphere(q.ball)) { q.d = q.ball.center.distanceToSquared(cam); on.push(q); } on.sort((a, b) => a.d - b.d); on.forEach((q, i) => { m._multiDrawStarts[i] = q.start; m._multiDrawCounts[i] = q.n; }); m._multiDrawCount = on.length; }; // 가까운 칸부터. 한 번에 못 그리는 옛 브라우저는 잘게 나누지 않은 덩어리(whole)로
-  return m;
-}
+export { multi } from './coastKit.js';
