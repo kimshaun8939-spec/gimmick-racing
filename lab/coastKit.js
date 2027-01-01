@@ -16,7 +16,7 @@ const col = new THREE.Color(), tints = new Map(), lin = (c) => { if (Array.isArr
 const W1 = [1, 1, 1], mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 
 export class Kit {
-  constructor(seed = 5) { this.cells = new Map(); this.R = rng(seed); this.at(0, 0, 0); }
+  constructor(seed = 5, uv = UV) { this.UV = uv; this.cells = new Map(); this.R = rng(seed); this.at(0, 0, 0); }
   rr(a, b) { return a + this.R() * (b - a); } pick(a) { return a[Math.floor(this.R() * a.length)]; }
   /** 지금부터 쌓을 자리. kind 'big' 멀리서도 보임 / 'small' 가까이서만 */
   at(x, y, z, yaw = 0, k = 1, kind = this.def || 'big') { this.x = x; this.y = y; this.z = z; this.c = Math.cos(yaw) * k; this.s = Math.sin(yaw) * k; this.k = k; const key = kind + Math.floor(x / CELL) + ',' + Math.floor(z / CELL); this.q = this.cells.get(key); if (!this.q) this.cells.set(key, this.q = new Pile()); return this; }
@@ -25,7 +25,7 @@ export class Kit {
   n(v) { const k = this.k; return [(v[0] * this.c + v[2] * this.s) / k, v[1], (-v[0] * this.s + v[2] * this.c) / k]; }
   /** 네 점(왼아래·오른아래·오른위·왼위, 바깥에서 볼 때). lo = 아래쪽 어둡기, N = 점마다의 법선 */
   quad(a, b, c, d, tile = 'white', tint = W1, { lo = 1, uv, N, both } = {}) {
-    const P = [a, b, c, d].map((p) => this.w(p)), t = lin(tint), B = mul(t, lo), q = this.q, U = UV[tile], R = uv || [0, 0, 1, 1]; let nn;
+    const P = [a, b, c, d].map((p) => this.w(p)), t = lin(tint), B = mul(t, lo), q = this.q, U = this.UV[tile], R = uv || [0, 0, 1, 1]; let nn;
     if (N) nn = N.map((v) => this.n(v)); else { const e = P[1].map((v, i) => v - P[0][i]), f = P[3].map((v, i) => v - P[0][i]), g = P[2].map((v, i) => v - P[0][i]); let x = e[1] * g[2] - e[2] * g[1], y = e[2] * g[0] - e[0] * g[2], z = e[0] * g[1] - e[1] * g[0]; if (Math.abs(x) + Math.abs(y) + Math.abs(z) < 1e-9) { x = g[1] * f[2] - g[2] * f[1]; y = g[2] * f[0] - g[0] * f[2]; z = g[0] * f[1] - g[1] * f[0]; } const l = Math.hypot(x, y, z) || 1; nn = Array(4).fill([x / l, y / l, z / l]); }
     const us = [R[0], R[2], R[2], R[0]], vs = [R[1], R[1], R[3], R[3]], go = (sg) => { const i = P.map((p, j) => { const m = nn[j], k = j < 2 ? B : t; return q.vert(p[0], p[1], p[2], m[0] * sg, m[1] * sg, m[2] * sg, lerp(U[0], U[2], us[j]), lerp(U[1], U[3], vs[j]), k[0], k[1], k[2]); }); if (sg > 0) { q.tri(i[0], i[1], i[2]); q.tri(i[0], i[2], i[3]); } else { q.tri(i[0], i[2], i[1]); q.tri(i[0], i[3], i[2]); } };
     go(1); if (both) go(-1); return this;

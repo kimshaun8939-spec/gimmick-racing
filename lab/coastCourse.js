@@ -53,7 +53,9 @@ export function buildNet() {
   // 기믹 자리: 곧은 길의 전류선(x0 → x1)과 가속 문. 그림과 규칙은 gimmicks.js
   const R = (tag, a, b, x0, x1) => ({ s0: on(tag, a), s1: on(tag, b), x0, x1 }), P = (tag, d, x = 0) => ({ s: on(tag, d), x });
   for (const t of roads) { t.rails = []; t.gates = []; }
-  main.rails = [R('start', 70, 250, -6, 6), R('hill', 60, 240, -9, -3), R('vil', 210, 400, 7, -6), R('vis', 30, 210, -5, 6), R('low', 50, 270, 7, -7), R('br1', 190, 340, -7, 3), R('br1', 370, 540, 6, -6), R('br2', 40, 300, 7, -7), R('mouth', 40, 190, -6, 5), R('cave', 60, 260, -9, -3), R('exit', 30, 170, 5, -6), R('quay', 120, 360, -9, 4), R('mole', 40, 270, 7, -7), R('beach', 90, 280, -9, -3), R('fin', 30, 220, -6, 6)];
+  main.rails = [R('start', 70, 250, -6, 6), R('hill', 60, 240, -9, -3), R('vil', 210, 400, 7, -6), R('vis', 30, 210, -5, 6), R('low', 50, 270, 7, -7), R('br1', 190, 340, -7, 3), R('br1', 370, 540, 6, -6), R('br2', 40, 300, 7, -7), R('mouth', 40, 190, -6, 5), R('cave', 60, 260, -9, -3), R('exit', 30, 170, 5, -6), R('quay', 120, 360, -9, 4), R('mole', 40, 270, 7, -7), R('beach', 90, 280, -9, -3), R('fin', 30, 220, -6, 6),
+    // 도약대 옆 빈 곳: 샛길로 안 가고 큰길에 남아도 할 일이 있게
+    { s0: 1152, s1: 1352, x0: -7, x1: -4 }, { s0: 2762, s1: 2934, x0: 0, x1: 0 }, { s0: 5318, s1: 5428, x0: -6, x1: -6 }, { s0: 6932, s1: 7124, x0: 5, x1: -5 }];
   main.gates = [P('start', 290), P('hill', 20, -5), P('vil', 60, 5), P('vis', 225, 5), P('low', 20, -6), P('br1', 350, 6), P('br2', 15, -5), P('mouth', 20, 6), P('in', 30), P('cave', 290), P('exit', 15, -4), P('quay', 110, -8), P('mole', 20, 6), P('beach', 300, 5), P('fin', 10, -6), P('fin', 240, 6)];
   for (const [id, a, b, x] of [['mill', 0.12, 0.6, 4], ['roof', 0.3, 0.85, 5], ['arch', 0.1, 0.45, 3], ['boat', 0.1, 0.4, 4], ['pier', 0.1, 0.5, 5], ['market', 0.2, 0.8, 4]]) { const t = by[id]; t.rails.push({ s0: t.length * a, s1: t.length * b, x0: -x, x1: x }); t.gates.push({ s: t.length * (b + 0.06), x: 0 }); }
   by.pier.gates.push({ s: by.pier.length * 0.8, x: 0 }); by.roof.gates.push({ s: by.roof.length * 0.15, x: 0 });

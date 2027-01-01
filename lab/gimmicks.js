@@ -79,7 +79,8 @@ export class Gimmicks {
     const s = G.st, [, rails, gates, orbs] = this.here(G), air = G.air || s.h > 0.5;
     const on = (r) => s.s > r.s0 && s.s < r.s1, r = air ? orbs.find(on) : !G.dir && rails.find(on), near = r ? clamp(HALF + 0.9 + (air ? 0.8 : 0) - Math.abs(s.x - bend(r, s.s)), 0, 1) * (air ? clamp(3.2 - Math.abs(s.h + 0.6 - arch(r, s.s)), 0, 1) : 1) : 0;
     G.sip = near; if (r && G.main) this.rail.material.uniforms.at.value = r.id;
-    if (near) { G.e = Math.min(1, G.e + (air ? 0.55 : 0.28) * near * dt); s.v += 7 * near * dt; G.tick = (G.tick || 0) - dt; if (G.tick < 0) { G.tick = 0.09; G.spark('#8dffe0', 3); } }
+    if (near) { if (!air) G.hold = Math.min(1, G.hold + dt * near * 3.6); // 드리프트처럼 이어 탈수록 빨리 참 (그냥 달리면 3씩 식음)
+      G.e = Math.min(1, G.e + (air ? 0.55 : 0.28 * (1 + 1.9 * G.hold)) * near * dt); s.v += 7 * near * dt; G.tick = (G.tick || 0) - dt; if (G.tick < 0) { G.tick = 0.09; G.spark('#8dffe0', 3); } }
     for (const g of gates) if (g.s > s0 && g.s <= s.s && !air && Math.abs(s.x - g.x) < GATE + 0.3) {
       g.hit = G.t; const b = G.burn;
       if (b) { G.chain = G.t - (G.gateT ?? -9) < 3 ? G.chain + 1 : 1; G.gateT = G.t; b.t = Math.max(0, b.t - 0.8); s.v += 3; G.boost = Math.min(1, G.boost + 0.3); G.wins++; G.sound.good(G.chain); G.sparkAt(G.player.view.pos, this.hue, 26); if (G.chain > 1) G.say('가속 문 ×' + G.chain, 'good'); }
