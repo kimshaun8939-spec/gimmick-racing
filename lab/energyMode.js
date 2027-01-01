@@ -3,6 +3,7 @@ import { clamp, lerp, ease, ribbon } from './core.js';
 import { free, arrowTex, unlit } from './modes.js';
 import { Energy } from './energy.js';
 import { Gimmicks } from './gimmicks.js';
+import { buildCity } from './cityWorld.js';
 
 export const GRAV = 34, JUMP = 0.12; // 점프에 드는 에너지 (길게 누르면 JET초 동안 더 씀)
 const JET = 0.5;
@@ -21,7 +22,7 @@ export const energy = {
   tip: '짧게 여러 번보다 한 번에 길게 미끄러져야 에너지가 빨리 차요.',
   note: '곧은 길에서는 초록 전류선을 따라가면 에너지가 차고, 에너지를 쓰면서 가속 문을 지나면 더 오래가요.', fire: '터뜨리기', act: '드리프트', jumpKey: '점프', post: 'neon',
   track: { W: 15, bankK: 10, pieces: [[230], [170, 105], [70], [176, -110, 6], [124, 75], [40], [130, -80], [40], [250, 160, -6], [150], [152, -95], [40], [146, 90], [262, -170, 8], [130], [146, 90], [40], [124, -75], [200, 125, -8], [290]] },
-  arrowColor: '#ffb45a',
+  arrowColor: '#ffb45a', world: buildCity,
   build(G) {
     G.st.v = 58; G.e = 0; G.dir = 0; G.burn = null; G.load = 0; G.air = null; G.jet = 0; G.fx = new Energy(G.scene, G.player, G.car.id, G.fxId); G.hold = 0; G.gim = new Gimmicks(G, G.home.net?.roads || [G.home]); G.fx.up = (lv) => { const f = lv === 3 ? 880 : 590; G.sound.tone(f, f * 1.5, 0.22, 0.07, 'triangle'); };
     arrows(G, G.track, this.arrowColor);
