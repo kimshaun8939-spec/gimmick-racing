@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, lerp, rng, ribbon, canvasTex } from './core.js';
-import { PortKit, trims } from './portKit.js';
+import { PortKit, multi, trims } from './portKit.js';
 import { atlas, road as roadArt, boards } from './portArt.js';
 import { MARKS, ORDER } from './portMarks.js';
 import { rampH } from './portCourse.js';
@@ -166,7 +166,7 @@ export function buildPort(scene, main) {
   tick('땅');
   // ---------- 길: 재질마다 하나로 합침 ----------
   const th = { road: '#151426', line: '#efe6ff' };
-  const wetRoad = (tex, gap) => { const m = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, side: THREE.DoubleSide, fog: false }); m.customProgramCacheKey = () => 'portRoad'; m.onBeforeCompile = (o) => { Object.assign(o.uniforms, U, { uGap: { value: gap } }); o.vertexShader = o.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <fog_vertex>', 'vW=(modelMatrix*vec4(transformed,1.)).xyz;');
+  const wetRoad = (tex, gap) => { const m = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, side: THREE.DoubleSide, fog: false }); m.customProgramCacheKey = () => 'portRoad'; m.onBeforeCompile = (o) => { Object.assign(o.uniforms, U, { uGap: { value: gap } }); o.vertexShader = '#undef USE_BATCHING\n' + o.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <fog_vertex>', 'vW=(modelMatrix*vec4(transformed,1.)).xyz;');
     o.fragmentShader = o.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD.replace(/varying[^;]*;/g, '') + 'varying vec3 vW;uniform float uGap;').replace('#include <map_fragment>', `vec4 rt=texture2D(map,vMapUv);float wet=smoothstep(.3,.75,rt.b*.8+n2(vW.xz*.055)*.55),sM=vMapUv.y*24.,eU=abs(vMapUv.x-.5)*2.;diffuseColor.rgb=mix(vec3(.066,.064,.098)*(.35+1.5*rt.r)*(1.-.4*wet),vec3(.66,.63,.62),rt.g*.92);`)
       .replace('#include <emissivemap_fragment>', `vec3 to=vW-cameraPosition;float dR=length(to);vec3 vR=to/dR;vec3 nW=normalize(inverseTransformDirection(normal,viewMatrix));float rp=(n2(vW.xz*1.7)-.5)*.10*(1.-wet*.8);vec3 rR=reflect(vR,normalize(nW+vec3(rp,0.,-rp)));float Fr=pow(1.-clamp(-dot(vR,nW),0.,1.),3.5);vec3 eC=env(rR)*smoothstep(.16,.04,vR.y);
       float pl=step(uGap,41.)*exp(-pow((eU-.84)*15.,2.)/34.-pow((fract((sM-18.)/uGap+.5)-.5)*uGap,2.)/90.);vec3 warm=vec3(1.,.66,.38);totalEmissiveRadiance+=eC*(.06+.62*Fr)*(.22+.78*wet)*(1.-rt.g*.7)+(diffuseColor.rgb*3.2+.035*wet)*warm*pl*.55+vColor*vColor*exp(-(1.-eU)*9.)*.05*(.4+wet);`)
@@ -190,7 +190,7 @@ export function buildPort(scene, main) {
     if (t !== main) { sheet(t, 0, Math.min(56, e / 2), -W * 0.5, W * 0.5, 0.05, arrow, c.clone().multiplyScalar(0.42)); for (const k of [-1, 1]) sheet(t, 0, e, k * W * 0.55 - 0.25, k * W * 0.55 + 0.25, -1.46, strip, c, Math.ceil(e / 10)); for (const s of [0, e]) sheet(t, s - (s ? 1.4 : 0), s + (s ? 0 : 1.4), -W, W, 0.07, strip, c, 2); for (const s of [0.2, e - 0.2]) { const g = new THREE.BufferGeometry(), a = [[-W, -0.5], [W, -0.5], [-W, 0], [W, 0]].map(([x, h]) => t.place(s, x, h, { pos: V(), up: V(), right: V(), fwd: V() }).pos); g.setFromPoints(a); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); g.setIndex([0, 1, 2, 2, 1, 3]); g.computeVertexNormals(); take({ geometry: g }, strip, c); } }
     for (const q of t.ramps) { const rc = C(TONE[q.route.id]), h = (u) => rampH(q, u) + 0.04; sheet(t, q.s, q.s + q.len, q.x - q.half, q.x + q.half, h, arrow, rc.clone().multiplyScalar(0.55), 16); for (const g of [-1, 1]) { const x = q.x + g * q.half; sheet(t, q.s, q.s + q.len, x, x, (u, k) => k ? h(u) - 0.05 : 0, flank, rc, 16); sheet(t, q.s, q.s + q.len, x, x, (u, k) => h(u) + (k ? 0.3 : -0.05), strip, rc, 16); } sheet(t, q.s + q.len, q.s + q.len + 0.01, q.x - q.half, q.x + q.half, (u) => u ? 0 : h(1), flank, rc, 1); }
   }
-  for (const [mat, list] of sets) { const g = mergeGeometries(list.map((g) => { for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k); return g; })); const m = add(new THREE.Mesh(g, mat)); m.frustumCulled = false; list.forEach((g) => g.dispose()); }
+  for (const [mat, list] of sets) { const g = mergeGeometries(list.map((g) => { for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k); return g; })); list.forEach((g) => g.dispose()); add(multi([{ g }], mat, 120)); }
   { const chk = canvasTex(128, 32, (g) => { for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#e8e4f0' : '#16141f'; g.fillRect(i * 8, j * 8, 8, 8); } }); add(ribbon(main, L - 60, L - 54, [-15, -10, -5, 0, 5, 10, 15], 0.04, new THREE.MeshBasicMaterial({ map: chk, side: THREE.DoubleSide }), 1e9)); }
   tick('길');
 
@@ -253,7 +253,7 @@ export function buildPort(scene, main) {
   kmat.vertexShader = kmat.vertexShader.replace('varying float vD;', 'varying float vD,vA;').replace('vC=color;', 'vC=color.rgb;vA=color.a;').replace('vN=normal;', 'vN=normal;vA=1.;\n#ifdef USE_INSTANCING\nvN=mat3(instanceMatrix)*normal;\n#endif\n').replace('vC=instanceColor;', 'vC*=instanceColor;');
   const many = (g, A, mat = kmat) => { const m = new THREE.InstancedMesh(g, mat, A.length); A.forEach((a, i) => { const s = a.s || [1, 1, 1]; m.setMatrixAt(i, M4.compose(a.p, Qt.setFromAxisAngle(Y, a.r || 0), S3.set(...s))); m.setColorAt(i, a.c || C('#ffffff')); }); m.frustumCulled = false; return add(m); };
   for (const [g, A] of later) { const q = new Map(), big = g.index.count * A.length > 24000; for (const a of A) { const k = big ? Math.floor((a.p.x - X0) / 1500) + ',' + Math.floor((a.p.z - Z0) / 1500) : 0; (q.get(k) || q.set(k, []).get(k)).push(a); } for (const B of q.values()) { const m = many(g, B); m.computeBoundingSphere(); m.frustumCulled = true; } }
-  const piles = new Map(); for (const a of cont) { const k = Math.floor(a.p.x / 560) + ',' + Math.floor(a.p.z / 560); (piles.get(k) || piles.set(k, []).get(k)).push(a); } // 화면 밖 더미는 안 그리게 560 m 칸으로
+  const piles = new Map(); for (const a of cont) { const k = Math.floor(a.p.x / 400) + ',' + Math.floor(a.p.z / 400); (piles.get(k) || piles.set(k, []).get(k)).push(a); } // 화면 밖 더미는 안 그리게 400 m 칸으로
   const can = part('상자', (k) => { const a = 0.5; k.quad([-a, -a, a], [a, -a, a], [a, a, a], [-a, a, a], 'contDoor'); k.quad([a, -a, -a], [-a, -a, -a], [-a, a, -a], [a, a, -a], 'contDoor'); k.quad([a, -a, a], [a, -a, -a], [a, a, -a], [a, a, a], 'contLogo'); k.quad([-a, -a, -a], [-a, -a, a], [-a, a, a], [-a, a, -a], 'contSide'); k.quad([-a, a, a], [a, a, a], [a, a, -a], [-a, a, -a], 'contSide'); }); for (const A of piles.values()) { const m = many(can, A); m.computeBoundingSphere(); m.frustumCulled = true; yards.push(m); }
   const bm = many(part('예인선', (k) => k.tug()), boats.map((b, i) => ({ p: V(b.x, 0, b.z), c: b.c = C(['#ffffff', '#b8d0ff', '#fff0c8'][i % 3]) })));
   let wm = null; if (wheel) { wm = add(new THREE.Mesh(kit.geometry('wheel'), kmat)); kit.cells.delete('wheel'); wm.position.set(wheel.x, wheel.y, wheel.z); wm.rotation.set(0, wheel.r, 0); wm.scale.setScalar(wheel.K); }
@@ -263,7 +263,7 @@ export function buildPort(scene, main) {
   // 땅 위 불빛 지도: 바다와 젖은 땅이 이것을 보고 빛을 비춤
   UL.uLight.value = canvasTex(1024, 1024, (g, w) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, w); g.globalCompositeOperation = 'lighter'; const k = w / LW; for (const [x, z, r, c, a] of spots) { const X = (x - LX) * k, Y_ = (z - LZ) * k, R = Math.max(2.5, r * k), q = g.createRadialGradient(X, Y_, 0, X, Y_, R); q.addColorStop(0, c); q.addColorStop(0.35, c + '70'); q.addColorStop(1, c + '00'); g.globalAlpha = a * 0.75; g.fillStyle = q; g.fillRect(X - R, Y_ - R, R * 2, R * 2); } }); UL.uLight.value.flipY = false; UL.uLight.value.anisotropy = 1;
   // 칸마다 한 덩어리로 묶고, 멀면 간단한 것으로
-  const near = [], mid = [], hilo = []; let tris = 0; for (const [k, q] of kit.cells) { if (!q.m) continue; tris += q.m / 3; const g = q.geometry(), m = add(new THREE.Mesh(g, kmat)); m.matrixAutoUpdate = false; m.name = k; if (k.startsWith('small')) near.push(m); else if (k.startsWith('big')) mid.push(m); else { const [i, j] = k.slice(2).split(',').map(Number); hilo.push({ m, hi: k[0] === 'h', x: (i + 0.5) * 360, z: (j + 0.5) * 360 }); } }
+  const items = []; let tris = 0; for (const [k, q] of kit.cells) { if (!q.m) continue; tris += q.m / 3; const g = q.geometry(), { center, radius } = g.boundingSphere, [i, j] = k.replace(/^[a-z]+/, '').split(',').map((v) => (+v + 0.5) * 360), hi = k[0] === 'h'; items.push({ g, show: k.startsWith('small') ? (c) => center.distanceTo(c) < 210 + radius : k.startsWith('big') ? (c) => center.distanceTo(c) < 1150 : (c) => { const d = Math.hypot(i - c.x, j - c.z); return (d < 200) === hi && d < 1500; } }); } add(multi(items, kmat)).name = '부품';
   for (const m of root.children) if (m !== sky && m !== ray && m !== wm && m.isMesh) { m.updateMatrix(); m.matrixAutoUpdate = false; }
   tick('묶기');
 
@@ -273,7 +273,7 @@ export function buildPort(scene, main) {
     pow = lerp(pow, G.burn ? 0.4 + 0.6 * G.burn.e : 0, 1 - Math.exp(-(G.burn ? 9 : 2.2) * dt)); const t = U.uT.value = (U.uT.value + dt) % 1000; U.uS.value = G.st.s; U.uPow.value = pow; U.uE.value = G.e;
     cp.copy(sky.position); let nb = 0; boats.forEach((b, i) => { if (Math.hypot(b.x - cp.x, b.z - cp.z) > 800) return; const a = b.r + t * b.v; bm.setColorAt(nb, b.c); bm.setMatrixAt(nb++, M4.compose(S3.set(b.x + Math.cos(a) * b.R, -0.35 + 0.12 * Math.sin(t + i), b.z + Math.sin(a) * b.R), Qt.setFromAxisAngle(Y, Math.PI - a), ONE)); }); bm.count = nb; bm.instanceMatrix.needsUpdate = bm.instanceColor.needsUpdate = true;
     for (const m of yards) m.visible = m.boundingSphere.center.distanceTo(cp) < 850 + m.boundingSphere.radius;
-    for (const m of near) m.visible = m.geometry.boundingSphere.center.distanceTo(cp) < 210 + m.geometry.boundingSphere.radius; for (const m of mid) m.visible = m.geometry.boundingSphere.center.distanceTo(cp) < 1150; for (const q of hilo) { const d = Math.hypot(q.x - cp.x, q.z - cp.z); q.m.visible = (d < 200) === q.hi && d < 1500; }
+    
     if (wm) wm.rotation.z = t * 0.12;
     for (const m of ray.children) { m.rotation.x = 0.4 * Math.sin(t * 0.23 + m.ph); m.rotation.z = 0.45 * Math.cos(t * 0.19 + m.ph * 2); }
   } };
