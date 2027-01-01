@@ -61,7 +61,9 @@ export class Rivals {
     for (const m of [this.floor, this.crest]) { m.frustumCulled = false; m.count = 0; m.renderOrder = 3; scene.add(m); }
   }
   /** 길에 에너지를 흘림 */
-  drop(g, s, x, e, own) { const n = this.nodes[this.next = (this.next + 1) % NODES]; if (s < 1 || s > g.track.length - 1) return; for (const o of this.nodes) if (o !== n && o.life > 0 && o.track === g.track && Math.abs(o.s - s) < LEN * 0.8 && Math.abs(o.x - x) < 2) o.gone = 1; Object.assign(n, { life: LIFE, track: g.track, s, x: clamp(x, -g.track.W + 1, g.track.W - 1), e, own, col: new THREE.Color(g.car.color), gone: 0 }); g.track.place(n.s, n.x, 0.09, this.o); n.m = new THREE.Matrix4().makeBasis(this.o.right.clone().multiplyScalar(2.6), this.o.up.clone(), this.o.fwd.clone().multiplyScalar(LEN)).setPosition(this.o.pos); }
+  drop(g, s, x, e, own, a = 1) { const n = this.nodes[this.next = (this.next + 1) % NODES]; if (s < 1 || s > g.track.length - 1) return; for (const o of this.nodes) if (o !== n && o.life > 0 && o.track === g.track && Math.abs(o.s - s) < LEN * 0.8 && Math.abs(o.x - x) < 2) o.gone = 1; Object.assign(n, { life: LIFE, track: g.track, s, x: clamp(x, -g.track.W + 1, g.track.W - 1), e, own, a, col: new THREE.Color(g.car.color), gone: 0 }); g.track.place(n.s, n.x, 0.09, this.o); const at = this.o.pos.clone(), last = own && g.tail, f = this.o.fwd.clone().multiplyScalar(LEN); // 앞 조각 끝에 이어 붙임
+    if (last && last.track === g.track && at.distanceTo(last.at) < LEN * 2) f.subVectors(at, last.at); if (own) g.tail = { track: g.track, at };
+    n.m = new THREE.Matrix4().makeBasis(this.o.right.clone().multiplyScalar(2.6), this.o.up.clone(), f).setPosition(at.clone().addScaledVector(f, -0.5)); }
   /** 충격파 쏘기 */
   wave(g) {
     if (g.e < WAVE) { g.say('충격파에는 에너지가 조금 더 필요해요', ''); return false; } if (high(g) > 1.5 || this.waves.length > 7) return false;
@@ -71,7 +73,7 @@ export class Rivals {
     w.hit.add(g); const me = this.G; if (w.own.main) { me.wins++; me.sound.good(2); me.say('명중!', 'good'); }
     if (g.e >= 0.5) { g.e -= 0.25; g.fx.flash = 0.5; if (g.main) { g.say('에너지가 충격파를 막았어요', ''); g.sound.tone(900, 180, 0.3, 0.12, 'triangle'); } return; }
     this.G.sparkAt(g.player.view.pos, w.own.car.color, 26); const lost = Math.min(g.e, 0.25) + 0.08; g.e = Math.max(0, g.e - 0.25); g.st.v *= 0.8; g.burn = null; g.boost = 0; if (g.main) { g.say('충격파! 에너지를 쏟았어요', 'bad'); g.sound.bad(); }
-    for (let i = 0; i < 9; i++) this.drop(g, g.st.s + 6 + i * LEN, g.st.x + Math.sin(i * 1.3) * 2.2, lost / 9, null);
+    for (let i = 0; i < 9; i++) this.drop(g, g.st.s + 6 + i * LEN, g.st.x + Math.sin(i * 1.3) * 2.2, lost / 9, null, Math.sin((i + 1) * 0.314));
   }
   step(dt, cruise) {
     this.cruise = cruise;
@@ -82,7 +84,7 @@ export class Rivals {
     }
     for (const g of this.all) { // 쓰면서 흘리고, 남이 흘린 것을 마심
       const on = high(g) < 0.8; g.drink = Math.max(0, (g.drink || 0) - dt * 4);
-      if (g.burn && on && !g.end) { g.trail = (g.trail || 0) + g.st.v * dt; if (g.trail > LEN) { g.trail -= LEN; this.drop(g, g.st.s - 3, g.st.x, 0.012, g); } }
+      if (g.burn && on && !g.end) { g.trail = (g.trail || 0) + g.st.v * dt; if (g.trail > LEN) { g.trail -= LEN; this.drop(g, g.st.s - 3, g.st.x, 0.012, g, clamp(Math.min(g.burn.t, g.burn.T - g.burn.t) * 5, 0.06, 1)); } }
       if (on) for (const n of this.nodes) if (n.life > 0 && !n.gone && n.track === g.track && n.own !== g && Math.abs(n.s - g.st.s) < 3.5 && Math.abs(n.x - g.st.x) < 2.1) { n.gone = 1; g.e = Math.min(1, g.e + n.e); g.drink = 1; }
     }
     for (const n of this.nodes) if (n.life > 0) n.life -= dt * (n.gone ? 22 : 1);
@@ -112,7 +114,7 @@ export class Rivals {
       const b = R.player, v = b.view; b.track = R.track; b.pose(R.st, dt, G.t, R.boost); b.first = false; const d = v.pos.distanceTo(G.player.view.pos), near = d < 420; b.model.root.visible = near; if (!near) b.blob.visible = false;
       const q = R.burn, left = q ? 1 - q.t / q.T : 0; R.fx.hold = R.hold; if (near) R.fx.update(Math.max(R.e, q ? q.e * left : 0), R.dir && !q ? R.load : 0, q ? (0.45 + 0.55 * q.e) * Math.min(1, 0.35 + left) : 0, dt, G.t, left);
     }
-    let n = 0; for (const q of this.nodes) if (q.life > 0) { this.floor.setMatrixAt(n, q.m); this.nc.setXYZ(n, q.col.r, q.col.g, q.col.b); this.nl.setXY(n, Math.min(1, q.life / 1.4, (LIFE - q.life) * 5 + 0.05) * /* 앞 끝도 서서히 */ (q.gone ? 1.1 : 0.72), Math.round(q.s / LEN) % 64); n++; } this.floor.count = n;
+    let n = 0; for (const q of this.nodes) if (q.life > 0) { this.floor.setMatrixAt(n, q.m); this.nc.setXYZ(n, q.col.r, q.col.g, q.col.b); this.nl.setXY(n, Math.min(1, q.life / 1.4, (LIFE - q.life) * 5 + 0.05) * /* 앞 끝도 서서히 */ (q.gone ? 0.9 : 0.72) * q.a, Math.round(q.s / LEN) % 64); n++; } this.floor.count = n;
     let k = 0; for (const w of this.waves) { w.track.place(w.s, w.x, 0.05, this.o); this.crest.setMatrixAt(k, this.M.makeBasis(this.o.right, this.o.up, this.o.fwd).setPosition(this.o.pos)); this.wc.setXYZ(k, w.col.r, w.col.g, w.col.b); this.wl.setXY(k, clamp(3 - w.d / REACH * 1.5, 0, 1), 0); k++; } this.crest.count = k;
     for (const m of [this.floor, this.crest]) { m.instanceMatrix.needsUpdate = true; } for (const a of [this.nc, this.nl, this.wc, this.wl]) a.needsUpdate = true;
     const t = `${G.state === 'done' ? G.place : this.place()} / ${this.all.length}`; if (this.rank.textContent !== t) this.rank.textContent = t;
