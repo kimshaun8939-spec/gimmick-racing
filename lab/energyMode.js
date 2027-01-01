@@ -17,14 +17,14 @@ export function arrows(G, track, color) {
 }
 
 export const energy = {
-  id: 'energy', name: '에너지 드리프트 · 밤 도시', line: '건물 사이를 미끄러져 달리는 연습하기 좋은 코스', hero: true, theme: 'dusk',
+  id: 'energy', name: '밤 도시', line: '건물 사이를 미끄러져 달리는 연습하기 좋은 코스', hero: true, theme: 'dusk',
   how: [['A D', '조향'], ['Shift', '누른 채 꺾어 에너지 모으기'], ['W', '에너지를 터뜨려 튀어 나가기'], ['Space', '에너지로 점프 (길게 누르면 더 높이)'], ['E', '충격파로 앞차 늦추기']],
   tip: '짧게 여러 번보다 한 번에 길게 미끄러져야 에너지가 빨리 차요.',
   note: '곧은 길에서는 초록 전류선을 따라가면 에너지가 차고, 에너지를 쓰면서 가속 문을 지나면 더 오래가요.', fire: '터뜨리기', act: '드리프트', jumpKey: '점프', post: 'neon',
   track: { W: 15, bankK: 10, pieces: [[230], [170, 105], [70], [176, -110, 6], [124, 75], [40], [130, -80], [40], [250, 160, -6], [150], [152, -95], [40], [146, 90], [262, -170, 8], [130], [146, 90], [40], [124, -75], [200, 125, -8], [290]] },
   arrowColor: '#ffb45a', world: buildCity,
   build(G) {
-    G.st.v = 58; G.e = 0; G.dir = 0; G.burn = null; G.load = 0; G.air = null; G.jet = 0; G.fx = new Energy(G.scene, G.player, G.car.id, G.fxId); G.hold = 0; G.gim = new Gimmicks(G, G.home.net?.roads || [G.home]); G.fx.up = (lv) => { const f = lv === 3 ? 880 : 590; G.sound.tone(f, f * 1.5, 0.22, 0.07, 'triangle'); };
+    G.st.v = G.auto ? 58 : 0; G.e = 0; G.dir = 0; G.burn = null; G.load = 0; G.air = null; G.jet = 0; G.fx = new Energy(G.scene, G.player, G.car.id, G.fxId); G.hold = 0; G.gim = new Gimmicks(G, G.home.net?.roads || [G.home]); G.fx.up = (lv) => { const f = lv === 3 ? 880 : 590; G.sound.tone(f, f * 1.5, 0.22, 0.07, 'triangle'); };
     arrows(G, G.track, this.arrowColor);
   },
   guard(G, k) { if (k < 0.05) return false; if (G.e < 0.5) { G.e *= 0.6; return false; } G.e = 0.12; G.fx.flash = 0.8; G.say('에너지가 막아 줬어요', ''); G.sound.tone(900, 180, 0.3, 0.12, 'triangle'); G.sparkAt(G.player.view.pos, G.car.color, 34); return true; },

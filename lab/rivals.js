@@ -2,7 +2,7 @@
 //  흘린 에너지: 에너지를 쓰며 지나간 자리에 남음 → 다른 차가 따라가면 흡수
 //  충격파: 에너지를 써서 앞으로 쏨 → 맞으면 느려지고 에너지를 길에 쏟음. 떠 있으면 피하고, 에너지가 반 넘게 있으면 막음
 import * as THREE from 'three';
-import { Body, clamp, lerp, spot } from './core.js';
+import { Body, clamp, ease, lerp, spot } from './core.js';
 import { CARS } from './cars.js';
 import * as FX from './energy.js';
 import { FLOW, GLOW } from './gimmicks.js';
@@ -26,6 +26,8 @@ class Glow {
   fire() {} jump() {} land() {}
 }
 
+/** 결승선을 지난 차: 들어온 순서대로 자리를 나눠 비스듬히 섬 */
+export function park(g, i, dt) { const s = g.st, left = g.home.length - 7 - i * 5.2 - s.s, x = [0, -5, 5, -1][i % 4]; s.v = Math.min(s.v, Math.max(0, left * 2.2)); s.s += s.v * dt; s.x = lerp(s.x, x, ease(2.2, dt)); s.h = lerp(s.h, 0, ease(6, dt)); s.th *= 0.94; s.steer = 0; s.nose = lerp(s.nose, [0.5, -0.4, 0.4, 0.3][i % 4], ease(2, dt)); }
 export class Rivals {
   constructor(G, n) {
     this.G = G; this.list = []; this.nodes = Array.from({ length: NODES }, () => ({ life: 0 })); this.next = 0; this.waves = []; this.o = spot(); this.M = new THREE.Matrix4(); this.used = 0;
@@ -78,9 +80,9 @@ export class Rivals {
   step(dt, cruise) {
     this.cruise = cruise;
     for (const R of this.list) {
-      if (R.end) { R.st.v = Math.max(20, R.st.v - 30 * dt); R.st.s = Math.min(R.track.length - 6, R.st.s + R.st.v * dt); continue; }
+      if (R.end) { park(R, R.slot, dt); R.burn = null; continue; }
       R.t += dt; const a = this.think(R, dt), act = !!a.act, v0 = R.st.v, c = { steer: clamp(a.steer || 0, -1, 1), act, actP: act && !R.pa, fire: !!a.fire, fireP: !!a.fire && !R.pf, jump: !!a.jump, jumpP: !!a.jump && !R.pj }; R.pa = act; R.pf = !!a.fire; R.pj = !!a.jump;
-      R.st.steer = c.steer; R.mode.step(R, dt, c); cruise(R, v0, dt); if (R.track === R.home && R.st.s > R.home.length - 60) R.end = R.t;
+      R.st.steer = c.steer; R.mode.step(R, dt, c); cruise(R, v0, dt); if (R.track === R.home && R.st.s > R.home.length - 60) { R.end = R.t; R.slot = this.all.filter((g) => g.slot != null).length; }
     }
     for (const g of this.all) { // 쓰면서 흘리고, 남이 흘린 것을 마심
       const on = high(g) < 0.8; g.drink = Math.max(0, (g.drink || 0) - dt * 4);

@@ -8,7 +8,7 @@ import { port } from './portMode.js';
 import { coast } from './coastMode.js';
 import { CARS, carOf } from './cars.js';
 import { Garage } from './garage.js';
-import { Rivals } from './rivals.js';
+import { Rivals, park } from './rivals.js';
 import { Reserve } from './reserve.js';
 import * as FX from './energy.js';
 import { createPostFx } from '../src/postFx.js';
@@ -81,7 +81,7 @@ async function start(mode, { auto = false, pick = false, race = !auto && data.ra
   const player = new Player(scene, track, look, cfg[1].speedFx, cfg[1].camera); player.fx.setMuted(muted);
   G = {
     main: true, mode, car, fxId: Q.get('fx'), scene, track, home: track, world, sections, player, sound, auto, state: 'ready', t: 0, boost: 0, combo: 0, wins: 0, hits: 0, top: 0, frames: [],
-    st: { s: 12, x: 0, th: 0, h: 0, v: 55, vx: 0, nose: 0, roll: 0, steer: 0 }, sparks: new Sparks(scene),
+    st: { s: 12, x: 0, th: 0, h: 0, v: mode.hero ? 0 : 55, vx: 0, nose: 0, roll: 0, steer: 0 }, sparks: new Sparks(scene),
     gain(a, text) { this.st.v += a; this.boost = Math.min(1, this.boost + 0.35 + a * 0.06); this.wins++; sound.good(this.combo); if (text) this.say(text, 'good'); },
     hit(k, text) { this.hits++; if (mode.guard?.(this, k)) return; this.st.v *= 1 - k; this.boost = 0; sound.bad(); this.say(text, 'bad'); this.sparkAt(player.view.pos, '#ffb27a', 16); },
     say(text, cls = '') { const p = $('#pill'); p.textContent = text; p.className = 'on ' + cls; this.sayT = this.t + 0.9; },
@@ -94,7 +94,7 @@ async function start(mode, { auto = false, pick = false, race = !auto && data.ra
   mode.build(G); if (mode.hero && race) G.rivals = new Rivals(G, 3); $('#hName').textContent = mode.name; $('#pill').className = ''; G.cue(''); G.info('');
   $('#keys').innerHTML = mode.how.map(([k, t]) => `<div>${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')}${t}</div>`).join('') + '<div><kbd>R</kbd>처음부터 <kbd style="margin-left:8px">Esc</kbd>목록</div>';
   touchButtons(mode); enBar.hidden = !mode.fire; { const c = FX.barColors(car.id); reserve.colors = [c[0][0], c.at(-1)[0], c.at(-1)[1]]; } hud.hidden = false;
-  scene.onBeforeRender(renderer); try { await renderer.compileAsync(scene, camera); } catch {} frame(0.001); // 셰이더를 먼저 나눠 만들고 나서 첫 장을 그림
+  scene.onBeforeRender(renderer); try { await renderer.compileAsync(scene, camera); } catch {} frame(0.001); { const gl = renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); } // 셰이더를 먼저 나눠 만들고 첫 장이 다 그려질 때까지 '만드는 중'에 머묾 (출발할 때 안 멈칫하게)
   history.replaceState(null, '', location.pathname + location.search + '#' + mode.id);
   panel.innerHTML = ''; last = performance.now(); raf = requestAnimationFrame(loop);
   if (auto || (!pick && data.car && data[mode.id]?.best)) go(); else intro(mode);
@@ -129,15 +129,22 @@ function cruise(G, v0, dt) {
   s.v = clamp(s.v, Math.min(42, G.t * 90), 140); G.boost = Math.max(0, G.boost - dt * 1.1); G.acc = lerp(G.acc || 0, (s.v - v0) / dt, 0.05);
 }
 function autoControls() { const a = G.mode.auto(G), act = !!a.act, c = { steer: a.steer || 0, act, actP: act && !G.pa, fire: !!a.fire, fireP: !!a.fire && !G.pf, jump: !!a.jump, jumpP: !!a.jump && !G.pj, m: a.m || 0 }; G.pa = act; G.pf = !!a.fire; G.pj = !!a.jump; return c; }
+/** 도착한 뒤: 뒤에서 옆을 돌아 앞쪽으로 가서 차를 보여 줌. 넓은 화면에서는 결과 창이 오른쪽이라 차를 왼쪽에 둠 */
+const eye = new THREE.Vector3(), gaze = new THREE.Vector3(), turnTo = new THREE.Quaternion(), look = new THREE.Matrix4();
+function finale(t) {
+  const v = G.player.view, u = clamp((t - 0.35) / 2, 0, 1), k = u * u * (3 - 2 * u), a = lerp(Math.PI, 0.75, k) - 0.05 * Math.max(0, t - 2), r = innerWidth > 1100 ? 2.1 : 0; camera.updateMatrixWorld();
+  eye.crossVectors(v.fwd, v.up).multiplyScalar(-Math.sin(a) * 7.4).addScaledVector(v.fwd, Math.cos(a) * 7.4).addScaledVector(v.up, 2.1 - 0.5 * k).add(v.pos); gaze.subVectors(v.pos, eye).cross(v.up).normalize().multiplyScalar(r).add(v.pos).addScaledVector(v.up, 0.7);
+  turnTo.setFromRotationMatrix(look.lookAt(eye, gaze, v.up)); const on = clamp(k * 3, 0, 1); camera.position.lerp(eye, on); camera.quaternion.slerp(turnTo, on); camera.fov = lerp(camera.fov, 52, k); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+}
 let acc = 0;
 function frame(dt) {
   if (G.state === 'run') { acc += dt; while (acc >= H && G.state === 'run') { step(H); acc -= H; } }
   else if (G.state === 'grid') gridStep(dt);
-  else if (G.state === 'done') { G.t += dt; G.st.s = Math.min(G.track.length - 4, G.st.s + G.st.v * dt); G.st.v = Math.max(0, G.st.v - 60 * dt); G.st.th *= 0.95; G.st.nose *= 0.95; }
+  else if (G.state === 'done') { G.t += dt; park(G, G.slot, dt); }
   G.fleet?.update(G.state === 'run' ? dt : 0, G.st.s);
-  G.player.update(G.st, dt, G.t, camera, G.boost); if (G.state !== 'done') G.mode.draw(G, dt); G.rivals?.draw(dt); if (G.state === 'grid') G.cue(coarse ? '드리프트를 눌러 모으고, 불이 꺼지기 전에 놓기' : 'Shift로 모으고, 불이 꺼지기 전에 놓기'); G.sparks.update(dt); G.world.update?.(G, dt);
+  G.player.update(G.st, dt, G.t, camera, G.boost); if (G.state === 'done') finale(G.t - G.end); if (G.state !== 'done') G.mode.draw(G, dt); G.rivals?.draw(dt); if (G.state === 'grid') G.cue(coarse ? '드리프트를 눌러 모으고, 불이 꺼지기 전에 놓기' : 'Shift로 모으고, 불이 꺼지기 전에 놓기'); G.sparks.update(dt); G.world.update?.(G, dt);
   G.world.sky.position.copy(camera.position); G.world.lamp.position.copy(camera.position).addScaledVector(camera.up, 12); G.world.lamp.target.position.copy(G.player.view.pos);
-  const f = G.player.fx.state; G.post.setSpeedBlur(matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : f.blurK, f.fx, f.fy); G.post.render();
+  hud.classList.toggle('calm', !!panel.firstChild); const f = G.player.fx.state; G.post.setSpeedBlur(matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : f.blurK, f.fx, f.fy); G.post.render();
   sound.engine(G.st.v, G.state === 'run');
   $('#hSpd').textContent = Math.round(G.st.v * 3.6); $('.spd').className = 'spd ' + (G.boost > 0.3 ? 'up' : ''); $('#hTime').textContent = (G.end ?? G.t).toFixed(1); $('.bar i').style.width = clamp((G.track.map?.(G.st.s) ?? G.st.s) / (G.home.length - 60) * 100, 0, 100) + '%';
   $('#keys').style.opacity = G.state === 'run' && G.t > 12 ? 0 : 1;
@@ -150,11 +157,11 @@ function loop(now) {
   frame(dt);
 }
 function finish() {
-  G.state = 'done'; G.end = G.t; G.place = G.rivals?.place() || 1; sound.charge(0, 0); G.cue(''); held.clear(); sound.good(5); const m = G.mode, d = data[m.id] ||= {}, auto = G.auto; G.result = { time: +G.t.toFixed(2), avg: Math.round((G.dist ?? G.home.length) / G.t * 3.6), top: Math.round(G.top * 3.6), wins: G.wins, hits: G.hits };
+  G.state = 'done'; G.end = G.t; G.place = G.rivals?.place() || 1; G.slot = G.place - 1; G.burn = null; sound.charge(0, 0); G.cue(''); held.clear(); sound.good(5); const m = G.mode, d = data[m.id] ||= {}, auto = G.auto; G.result = { time: +G.t.toFixed(2), avg: Math.round((G.dist ?? G.home.length) / G.t * 3.6), top: Math.round(G.top * 3.6), wins: G.wins, hits: G.hits };
   const old = d.best; if (!auto) { d.plays = (d.plays || 0) + 1; if (!old || G.t < old) d.best = +G.t.toFixed(2); save(data); }
-  const g = G, i = MODES.indexOf(m), nx = MODES[(i + 1) % MODES.length];
+  const g = G, L = MODES.filter((q) => !!q.hero === !!m.hero), nx = L[(L.indexOf(m) + 1) % L.length];
   setTimeout(() => { if (G !== g) return; const r = G.result;
-    panel.innerHTML = `<div class="sheet"><div class="box"><h2>${auto ? '시범 끝' : old && r.time < old ? '최고 기록!' : '도착!'}</h2><p>${g.rivals ? `<b class="place">${g.place}등</b> / ${g.rivals.list.length + 1}대 · ` : ''}${m.name}${!auto && old ? ` · 내 최고 ${Math.min(old, r.time).toFixed(1)}초` : ''}</p>${g.rivals ? '<ol id="board"></ol>' : ''}<div class="nums"><div><b>${r.time.toFixed(1)}초</b><span>시간</span></div><div><b>${r.avg}</b><span>평균 km/h</span></div><div><b>${r.top}</b><span>최고 km/h</span></div><div><b>${r.wins}번</b><span>빨라진 횟수</span></div></div>${auto || m.hero ? '' : `<div class="rate"><span>재미있었나요?</span>${[1, 2, 3, 4, 5].map((n) => `<button data-star="${n}" class="${n <= (d.star || 0) ? 'on' : ''}" aria-label="${n}점">★</button>`).join('')}</div>`}<div class="btns"><button class="main" data-a="again">${auto ? '직접 달리기' : '한 번 더'}</button><button data-a="next" data-id="${nx.id}">다음: ${nx.name}</button><button data-a="menu">목록</button></div></div></div>`; }, 900);
+    panel.innerHTML = `<div class="sheet end"><div class="box"><h2>${auto ? '시범 끝' : old && r.time < old ? '최고 기록!' : '도착!'}</h2><p>${g.rivals ? `<b class="place">${g.place}등</b> / ${g.rivals.list.length + 1}대 · ` : ''}${m.name}${!auto && old ? ` · 내 최고 ${Math.min(old, r.time).toFixed(1)}초` : ''}</p>${g.rivals ? '<ol id="board"></ol>' : ''}<div class="nums"><div><b>${r.time.toFixed(1)}초</b><span>시간</span></div><div><b>${r.avg}</b><span>평균 km/h</span></div><div><b>${r.top}</b><span>최고 km/h</span></div><div><b>${r.wins}번</b><span>빨라진 횟수</span></div></div>${auto || m.hero ? '' : `<div class="rate"><span>재미있었나요?</span>${[1, 2, 3, 4, 5].map((n) => `<button data-star="${n}" class="${n <= (d.star || 0) ? 'on' : ''}" aria-label="${n}점">★</button>`).join('')}</div>`}<div class="btns"><button class="main" data-a="again">${auto ? '직접 달리기' : '한 번 더'}</button><button data-a="next" data-id="${nx.id}">다음: ${nx.name}</button><button data-a="menu">목록</button></div></div></div>`; }, 900);
 }
 /** 차 고르기: 메뉴에서는 차고 아래 줄, 설명 창에서는 작은 줄 */
 const picks = () => { const now = carOf(data.car).id; return `<div class="picks" role="radiogroup" aria-label="차 고르기">${CARS.map((c) => `<button class="pick" role="radio" aria-checked="${c.id === now}" data-car="${c.id}" style="--c:${c.color}"><b>${c.name}</b><span>${c.kind}</span></button>`).join('')}</div>`; };
