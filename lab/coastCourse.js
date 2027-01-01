@@ -32,6 +32,8 @@ export const ROUTES = [
   { id: 'reef', name: '바위섬 길', W: 11, from: 'main', ramp: { s: on('br1', 92), x: -9, ...LOW }, cut: [0.4, 0.6, 0.8], via: [['main', on('br1', 170), -13, 6], ['main', on('br1', 250), -14, 6], ['main', on('br2', 130), -170, -18, 0, 20, 70], ['main', on('mouth', 50), 0, 5.5, 0, 0, 70]] },
   { id: 'ledge', name: '동굴 선반 길', need: true, W: 9, from: 'main', ramp: { s: on('cave', 62), x: 9, ...HIGH }, via: [['main', on('cave', 158), 9, 8], ['main', on('cave', 236), 9, 10], ['main', on('exit', 60), 0, 5.5, 0, 0, 70]] },
   { id: 'boat', name: '돛단배 길', W: 9, from: 'main', ramp: { s: on('quay', 92), x: 9, ...LOW }, via: [['main', on('quay', 170), 9, 6], ['main', on('quay', 250), 9, 6], ['main', on('mole', 120), 0, 5.5, 0, 0, 70]] },
+  // 도약대 없이 Space 점프로만 올라타는 짧은 지름길: 못 올라가면 그 아래 큰길로 그대로 달림
+  { id: 'market', name: '시장 지붕 길', need: 'Space 길게 눌러 점프', W: 8, from: 'main', enter: on('mole', 236), via: [['main', on('mole', 236), -9, 6.4], ['main', on('mole', 286), -9, 6.6], ['main', on('beach', 4), 0, 5, 0, 0, 70]] },
   { id: 'pier', name: '관람차 잔교', need: true, W: 10, from: 'main', ramp: { s: on('beach', 92), x: 9, ...HIGH }, via: [['main', on('beach', 188), 9, 8], ['main', on('beach', 262), 9, 9], ['main', on('fin', 130), 0, 5.5, 0, 0, 70]] },
 ];
 const GAP = 26, DROP = 3;
@@ -41,8 +43,8 @@ export function buildNet() {
   const main = makeTrack(MAIN), roads = [main], by = { main }; Object.assign(main, { id: 'main', map: (s) => s, ramps: [] });
   const pose = ([id, s, x, dy, ahead = 0, deg = 0, R = 70, up = 1]) => { const t = by[id], f = t.frame(s), l = Math.hypot(f.t.x, f.t.z), tx = f.t.x / l, tz = f.t.z / l; return { p: new THREE.Vector3(f.p.x - tz * x + tx * ahead, t.height(s) + dy, f.p.z + tx * x + tz * ahead), a: Math.atan2(tx, tz) - deg * Math.PI / 180, R, up }; };
   for (const r of ROUTES) {
-    by[r.from].ramps.push({ ...r.ramp, route: r });
-    const pts = pathThrough(r.via.map(pose)), n = pts.length - 1, e = r.via.at(-1), s0 = by[r.from].map(r.ramp.s + r.ramp.len), s1 = by[e[0]].map(e[1]), cuts = r.cut || [], g = GAP / 4; r.to = e[0];
+    if (r.ramp) by[r.from].ramps.push({ ...r.ramp, route: r });
+    const pts = pathThrough(r.via.map(pose)), n = pts.length - 1, e = r.via.at(-1), s0 = by[r.from].map(r.enter ?? r.ramp.s + r.ramp.len), s1 = by[e[0]].map(e[1]), cuts = r.cut || [], g = GAP / 4; r.to = e[0];
     [0, ...cuts].forEach((c, i) => {
       const a = i ? Math.round(c * n + g) : 0, b = i < cuts.length ? Math.round(cuts[i] * n - g) : n, t = trackThrough(pts.slice(a, b + 1).map((p, j) => p.clone().setY(p.y + (i < cuts.length ? DROP * j / (b - a) : 0))), { W: r.W });
       Object.assign(t, { id: r.id + (i || ''), route: r, name: r.name, last: i === cuts.length, ramps: [], map: (s) => s0 + (s1 - s0) * (a + (b - a) * s / t.length) / n }); t.span = [t.map(0), t.map(t.length)]; roads.push(t); by[t.id] = t;
@@ -53,7 +55,7 @@ export function buildNet() {
   for (const t of roads) { t.rails = []; t.gates = []; }
   main.rails = [R('start', 70, 250, -6, 6), R('hill', 60, 240, -9, -3), R('vil', 210, 400, 7, -6), R('vis', 30, 210, -5, 6), R('low', 50, 270, 7, -7), R('br1', 190, 340, -7, 3), R('br1', 370, 540, 6, -6), R('br2', 40, 300, 7, -7), R('mouth', 40, 190, -6, 5), R('cave', 60, 260, -9, -3), R('exit', 30, 170, 5, -6), R('quay', 120, 360, -9, 4), R('mole', 40, 270, 7, -7), R('beach', 90, 280, -9, -3), R('fin', 30, 220, -6, 6)];
   main.gates = [P('start', 290), P('hill', 20, -5), P('vil', 60, 5), P('vis', 225, 5), P('low', 20, -6), P('br1', 350, 6), P('br2', 15, -5), P('mouth', 20, 6), P('in', 30), P('cave', 290), P('exit', 15, -4), P('quay', 110, -8), P('mole', 20, 6), P('beach', 300, 5), P('fin', 10, -6), P('fin', 240, 6)];
-  for (const [id, a, b, x] of [['mill', 0.12, 0.6, 4], ['roof', 0.3, 0.85, 5], ['arch', 0.1, 0.45, 3], ['boat', 0.1, 0.4, 4], ['pier', 0.1, 0.5, 5]]) { const t = by[id]; t.rails.push({ s0: t.length * a, s1: t.length * b, x0: -x, x1: x }); t.gates.push({ s: t.length * (b + 0.06), x: 0 }); }
+  for (const [id, a, b, x] of [['mill', 0.12, 0.6, 4], ['roof', 0.3, 0.85, 5], ['arch', 0.1, 0.45, 3], ['boat', 0.1, 0.4, 4], ['pier', 0.1, 0.5, 5], ['market', 0.2, 0.8, 4]]) { const t = by[id]; t.rails.push({ s0: t.length * a, s1: t.length * b, x0: -x, x1: x }); t.gates.push({ s: t.length * (b + 0.06), x: 0 }); }
   by.pier.gates.push({ s: by.pier.length * 0.8, x: 0 }); by.roof.gates.push({ s: by.roof.length * 0.15, x: 0 });
   return { main, roads, by };
 }

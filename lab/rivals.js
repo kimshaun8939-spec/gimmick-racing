@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Body, clamp, lerp, spot } from './core.js';
 import { CARS } from './cars.js';
 import * as FX from './energy.js';
-import { FLOW } from './gimmicks.js';
+import { FLOW, GLOW } from './gimmicks.js';
 
 const LEN = 5, NODES = 260, LIFE = 5, WAVE = 0.25, REACH = 190;
 const mute = Object.fromEntries(['tone', 'good', 'bad', 'tick', 'burst', 'leap', 'charge', 'sip'].map((k) => [k, () => {}]));
@@ -44,12 +44,12 @@ export class Rivals {
   }
   paint(scene) {
     const q = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), C = (n, k) => new THREE.InstancedBufferAttribute(new Float32Array(n * k), k).setUsage(THREE.DynamicDrawUsage); q.setAttribute('ic', this.nc = C(NODES, 3)); q.setAttribute('il', this.nl = C(NODES, 2)); this.time = { value: 0 };
-    const mat = (vs, fs) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -5, uniforms: { t: this.time }, vertexShader: `attribute vec3 ic;attribute vec2 il;varying vec3 c;varying vec2 l,u;varying vec3 p;void main(){c=ic;l=il;u=uv;p=position;${vs}}`, fragmentShader: `varying vec3 c;varying vec2 l,u;varying vec3 p;uniform float t;${fs}` });
+    const mat = (vs, fs) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, ...GLOW, polygonOffset: true, polygonOffsetFactor: -5, uniforms: { t: this.time }, vertexShader: `attribute vec3 ic;attribute vec2 il;varying vec3 c;varying vec2 l,u;varying vec3 p;void main(){c=ic;l=il;u=uv;p=position;${vs}}`, fragmentShader: `varying vec3 c;varying vec2 l,u;varying vec3 p;uniform float t;${fs}` });
     const AT = 'gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);';
-    this.floor = new THREE.InstancedMesh(q, mat(AT, `${FLOW}void main(){float x=u.x*2.-1.,y=l.y*${LEN}.+u.y*${LEN}.;vec2 q=flow(x,y,t*.55);gl_FragColor=vec4((c*q.x*1.1+mix(c,vec3(1.),.55)*q.y)*l.x,1.);}`), NODES);
+    this.floor = new THREE.InstancedMesh(q, mat(AT, `${FLOW}void main(){float x=u.x*2.-1.,y=l.y*${LEN}.+u.y*${LEN}.;vec2 q=flow(x,y,t*.55);gl_FragColor=vec4(c*q.x*1.1+mix(c,vec3(1.),.55)*q.y,min(.7,q.x*.8))*l.x;}`), NODES);
     const P = [], U = [], I = []; for (let i = 0; i <= 24; i++) { const a = (i / 24 - 0.5) * 2, x = a * 4.4, z = -a * a * 3.4; for (const h of [0, 1]) { P.push(x * (1 - h * 0.06), h * 1.7 * (1 - a * a * 0.75), z - h * 0.9); U.push(i / 24, h); } if (i < 24) { const b = i * 2; I.push(b, b + 1, b + 2, b + 2, b + 1, b + 3); } }
     const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); w.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); w.setIndex(I); w.setAttribute('ic', this.wc = C(8, 3)); w.setAttribute('il', this.wl = C(8, 2));
-    this.crest = new THREE.InstancedMesh(w, mat(AT, 'void main(){float e=1.-pow(abs(u.x*2.-1.),3.),b=pow(1.-u.y,1.6),r=smoothstep(.6,1.,sin(u.x*70.+u.y*9.-t*30.)*.5+.5)*.5*(1.-u.y);gl_FragColor=vec4((c*(b*1.2+r)+vec3(1.)*smoothstep(.16,.0,u.y)*.8)*e*l.x,1.);}'), 8);
+    this.crest = new THREE.InstancedMesh(w, mat(AT, 'void main(){float e=1.-pow(abs(u.x*2.-1.),3.),b=pow(1.-u.y,1.6),r=smoothstep(.6,1.,sin(u.x*70.+u.y*9.-t*30.)*.5+.5)*.5*(1.-u.y);gl_FragColor=vec4((c*(b*1.2+r)+vec3(1.)*smoothstep(.16,.0,u.y)*.8)*e*l.x,.35*b*e*l.x);}'), 8);
     for (const m of [this.floor, this.crest]) { m.frustumCulled = false; m.count = 0; m.renderOrder = 3; scene.add(m); }
   }
   /** 길에 에너지를 흘림 */

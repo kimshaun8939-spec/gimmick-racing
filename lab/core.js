@@ -382,7 +382,9 @@ export class Body {
 
 // ---------- 내 차 + 카메라 ----------
 export class Player extends Body {
-  constructor(scene, track, look, speedCfg, camCfg) { super(scene, track, look.create ? look.create() : createCarModel(look)); this.cam = camCfg; this.fx = createSpeedFx(scene, speedCfg); }
+  constructor(scene, track, look, speedCfg, camCfg) { super(scene, track, look.create ? look.create() : createCarModel(look)); this.cam = camCfg; this.fx = this.hear(() => createSpeedFx(scene, speedCfg)); }
+  /** speedFx가 창에 거는 듣기를 기억했다가 끝낼 때 지움 (안 지우면 다시 시작할 때마다 맵이 메모리에 남음) */
+  hear(make) { const old = EventTarget.prototype.addEventListener, off = this.off = []; EventTarget.prototype.addEventListener = function (...a) { off.push(() => (this || window).removeEventListener(...a)); return old.apply(this || window, a); }; try { return make(); } finally { EventTarget.prototype.addEventListener = old; } }
   update(st, dt, time, camera, pulse) {
     const v = this.view, o = this.o; this.pose(st, dt, time, pulse);
     // 카메라: 가는 방향과 길 방향의 사이
@@ -395,7 +397,7 @@ export class Player extends Body {
     this.fov = lerp(this.fov, 70 + 24 * fast + 9 * pulse, ease(6, dt)); camera.fov = this.fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     this.fx.update(v, camera, Math.max(dt, 1e-4)); this.first = false;
   }
-  dispose() { this.fx.hide(); this.fx.overlay.remove(); this.fx.setMuted(true); this.model.dispose?.(); }
+  dispose() { for (const f of this.off) f(); this.fx.hide(); this.fx.overlay.remove(); this.fx.setMuted(true); this.model.dispose?.(); }
 }
 
 // ---------- 소리 (모두 작게 합성) ----------
