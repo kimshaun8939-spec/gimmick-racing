@@ -9,6 +9,7 @@ import { FLOW, GLOW } from './gimmicks.js';
 
 const LEN = 5, NODES = 260, LIFE = 5, WAVE = 0.25, REACH = 190;
 const mute = Object.fromEntries(['tone', 'good', 'bad', 'tick', 'burst', 'leap', 'charge', 'sip'].map((k) => [k, () => {}]));
+const NAMES = ['제트', '노바', '카이'];
 const PAINT = [['#e8edf2', '#7fd8ff'], ['#f2b632', '#ffc24a'], ['#2f8f6b', '#7dffb0']];
 const prog = (g) => g.track.map?.(g.st.s) ?? g.st.s;
 const high = (g) => g.air ? (g.air.p ? g.air.p.y - g.track.height(g.st.s) : g.st.h) : 0;
@@ -32,7 +33,7 @@ export class Rivals {
     for (let i = 0; i < n; i++) {
       const car = CARS[(CARS.indexOf(G.car) + 1 + i) % CARS.length], [paint, color] = PAINT[i], body = new Body(G.scene, G.home, car.create({ lite: true, paint }));
       const R = {
-        mode: G.mode, car: { ...car, color }, home: G.home, track: G.home, net: G.net, scene: G.scene, gim: G.gim, sound: mute, player: body, st: { s: 24 + i * 11, x: [-5, 4.5, 0][i], th: 0, h: 0, v: 57, vx: 0, nose: 0, roll: 0, steer: 0 },
+        name: NAMES[i], mode: G.mode, car: { ...car, color }, home: G.home, track: G.home, net: G.net, scene: G.scene, gim: G.gim, sound: mute, player: body, st: { s: 24 + i * 11, x: [-5, 4.5, 0][i], th: 0, h: 0, v: 57, vx: 0, nose: 0, roll: 0, steer: 0 },
         t: 0, e: 0.15 + 0.1 * i, dir: 0, burn: null, load: 0, air: null, jet: 0, hold: 0, ramp: null, took: [], dist: 0, boost: 0, combo: 0, wins: 0, hits: 0, top: 0, lane: 0, dodge: 0, drink: 0, waveT: 8 + i * 4, skill: [0.62, 0.78, 0.9][i],
         plan: routes.filter(() => rand() < 0.45), say() {}, spark() {}, sparkAt() {}, cue() {}, info() {}, gain(a) { this.st.v += a; }, hit(k) { this.hits++; if (!this.mode.guard?.(this, k)) this.st.v *= 1 - k; },
       };
@@ -109,8 +110,13 @@ export class Rivals {
     for (const m of [this.floor, this.crest]) { m.instanceMatrix.needsUpdate = true; } for (const a of [this.nc, this.nl, this.wc, this.wl]) a.needsUpdate = true;
     const t = `${G.state === 'done' ? G.place : this.place()} / ${this.all.length}`; if (this.rank.textContent !== t) this.rank.textContent = t;
     this.list.forEach((R, i) => { this.dots[i].style.left = clamp(prog(R) / (G.home.length - 60) * 100, 0, 100) + '%'; });
-    if (G.state !== 'run') return; const s = G.st, foe = this.waves.some((w) => !w.hit.has(G) && w.track === G.track && w.s < s.s && (s.s - w.s) / Math.max(1, w.v - s.v) < 0.9 && Math.abs(w.x - s.x) < 5);
-    if (foe) G.cue('Space 뛰어서 피하기'); else if (this.used < 2 && G.e >= WAVE && !G.dir && this.list.some((R) => R.track === G.track && R.st.s - s.s > 10 && R.st.s - s.s < 90 && Math.abs(R.st.x - s.x) < 4)) G.cue('E 충격파');
+    if (G.state === 'done') this.board(); if (G.state !== 'run') return; const s = G.st, foe = this.waves.some((w) => !w.hit.has(G) && w.track === G.track && w.s < s.s && (s.s - w.s) / Math.max(1, w.v - s.v) < 0.9 && Math.abs(w.x - s.x) < 5);
+    if (foe) G.cue('Space 뛰어서 피하기'); else if (this.used < 2 && G.t > 3 && G.e >= WAVE && !G.dir && this.list.some((R) => R.track === G.track && R.st.s - s.s > 10 && R.st.s - s.s < 90 && Math.abs(R.st.x - s.x) < 4)) G.cue('E 충격파');
+  }
+  /** 결과 순위표: 아직 달리는 차는 들어오는 대로 시간이 적힘 */
+  board() {
+    const box = document.querySelector('#board'); if (!box) return; const G = this.G, all = this.all.slice().sort((a, b) => (a.end ?? 1e6 - prog(a)) - (b.end ?? 1e6 - prog(b))), best = all[0].end;
+    const html = all.map((g, i) => `<li${g.main ? ' class="me"' : ''} style="--c:${g.car.color}"><b>${i + 1}</b><span>${g.main ? '나' : g.name}<small>${g.car.name}</small></span><em>${g.end == null ? '달리는 중' : i ? '+' + (g.end - best).toFixed(2) : g.end.toFixed(2) + '초'}</em></li>`).join(''); if (html !== this.html || !box.firstChild) box.innerHTML = this.html = html;
   }
   dispose() { this.rank.remove(); for (const d of this.dots) d.remove(); }
 }

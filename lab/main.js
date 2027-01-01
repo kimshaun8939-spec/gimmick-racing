@@ -47,7 +47,7 @@ addEventListener('keydown', (e) => {
   if (G.state === 'ready' && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); return go(); }
   if (G.state === 'done' && e.code === 'Enter' && document.activeElement?.tagName !== 'BUTTON') return start(G.mode);
   if (e.key !== 'Shift' && !e.shiftKey) shiftUp(); // 뗀 신호를 놓쳤을 때 정리
-  const code = codeOf(e), k = KEYS[code] === 'jump' && !G.mode.jumpKey ? 'act' : KEYS[code]; if (k && G.state === 'run') { e.preventDefault(); if (!e.repeat) down(k, code); }
+  const code = codeOf(e), k = KEYS[code] === 'jump' && !G.mode.jumpKey ? 'act' : KEYS[code]; if (k && (G.state === 'run' || G.state === 'grid')) { e.preventDefault(); if (!e.repeat) down(k, code); }
 });
 addEventListener('keyup', (e) => { keys.delete(codeOf(e)); if (e.key === 'Shift' && !e.shiftKey) shiftUp(); });
 addEventListener('blur', () => held.clear());
@@ -103,8 +103,18 @@ function intro(mode) {
   const k = coarse ? mode.how.map(([a, t], i) => [['◀ ▶', mode.act || ACT[mode.id] || '오른쪽 버튼', mode.fire, mode.jumpKey, '충격파'][i], t.replace(/ \((?:(?:1 2 3|↑ )도 돼요|Space도)\)/, '')]) : mode.how;
   panel.innerHTML = `<div class="sheet"><div class="box"><h2>${mode.name}</h2><p>${mode.tip}</p><div class="how">${k.map(([a, t]) => `<div><span>${(coarse ? [a] : a.split(' ')).map((x) => `<kbd>${x}</kbd>`).join('')}</span><span>${t}</span></div>`).join('')}</div><p style="margin:-6px 0 18px">가속은 자동이고 브레이크는 없어요. ${mode.note || ''}</p>${mode.hero ? `<div class="spec small">${spec(G.car)}</div>${picks()}` : ''}<div class="btns"><button class="main" data-a="go">달리기</button><button data-a="demo">시범 보기</button><button data-a="menu">목록</button></div></div></div>`;
 }
-function go() { if (!G) return; panel.innerHTML = ''; held.clear(); pressed.clear(); G.state = 'run'; sound.tone(300, 600, 0.3, 0.12); if (G.auto) G.say('시범 운전'); }
-function stop() { cancelAnimationFrame(raf); if (!G) return; G.player.dispose(); G.rivals?.dispose(); G.scene.traverse((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } o.dispose?.(); }); G.post.dispose?.(); G = null; window.game = null; sound.engine(0, false); sound.charge(0, 0); }
+function go() { if (!G) return; panel.innerHTML = ''; held.clear(); pressed.clear(); if (G.mode.hero && !G.auto) return grid(); G.state = 'run'; sound.tone(300, 600, 0.3, 0.12); if (G.auto) G.say('시범 운전'); }
+/** 출발 신호: 세 개의 불이 켜졌다 꺼지면 출발. 기다리는 동안 드리프트 버튼으로 에너지를 모으고, 꺼지기 전에 놓아야 그대로 남음 */
+const LIGHT = 0.8, lights = document.createElement('div'); lights.id = 'lights'; lights.innerHTML = '<i></i><i></i><i></i>'; hud.append(lights);
+function grid() { G.state = 'grid'; G.wait = 0; G.st.v = 0; G.held = 0; for (const R of G.rivals?.list || []) { R.st.v = 0; R.grid = Math.random() < R.skill; } lights.className = 'on'; }
+function gridStep(dt) {
+  const on = held.has('act'), n = Math.floor(G.wait / LIGHT); G.wait += dt; const m = Math.floor(G.wait / LIGHT); if (m !== n && m < 3) sound.tone(330, 330, 0.16, 0.1, 'triangle');
+  for (const g of [G, ...(G.rivals?.list || [])]) { const go = g === G ? on : g.grid && G.wait < LIGHT * 3 - 0.2; g.dir = go ? 1 : 0; g.load = go ? 0.9 : 0; g.hold = go ? Math.min(1, (g.hold || 0) + dt * 0.5) : 0; if (go) g.e = Math.min(0.5, g.e + 0.15 * dt); }
+  [...lights.children].forEach((d, i) => { d.className = m >= i ? 'on' : ''; }); if (G.wait < LIGHT * 3) return;
+  lights.className = ''; G.cue(''); G.state = 'run'; G.dir = 0; G.hold = 0; pressed.clear(); sound.tone(300, 700, 0.35, 0.14); for (const R of G.rivals?.list || []) { R.dir = 0; R.hold = 0; }
+  if (on) { G.e *= 0.5; held.delete('act'); G.say('너무 오래 눌러 에너지가 흩어졌어요', 'bad'); } else G.say(G.e >= 0.4 ? '에너지 가득 출발!' : '출발!', G.e >= 0.4 ? 'good' : '');
+}
+function stop() { cancelAnimationFrame(raf); lights.className = ''; if (!G) return; G.player.dispose(); G.rivals?.dispose(); G.scene.traverse((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } o.dispose?.(); }); G.post.dispose?.(); G = null; window.game = null; sound.engine(0, false); sound.charge(0, 0); }
 const BASE = 62, H = 1 / 120;
 function step(dt) {
   const s = G.st, c = G.auto ? autoControls() : controls(dt);
@@ -116,15 +126,16 @@ function step(dt) {
 /** 저절로 붙는 속도: 잘하면 쌓이고 쉬면 천천히 식음 (상대 차도 같음) */
 function cruise(G, v0, dt) {
   const s = G.st, base = G.mode.hero ? G.car.tune.base : BASE; if (s.v > base) s.v -= (0.5 + (s.v - base) * 0.04) * dt; else if (!G.dir) s.v += 9 * dt;
-  s.v = clamp(s.v, 42, 140); G.boost = Math.max(0, G.boost - dt * 1.1); G.acc = lerp(G.acc || 0, (s.v - v0) / dt, 0.05);
+  s.v = clamp(s.v, Math.min(42, G.t * 90), 140); G.boost = Math.max(0, G.boost - dt * 1.1); G.acc = lerp(G.acc || 0, (s.v - v0) / dt, 0.05);
 }
 function autoControls() { const a = G.mode.auto(G), act = !!a.act, c = { steer: a.steer || 0, act, actP: act && !G.pa, fire: !!a.fire, fireP: !!a.fire && !G.pf, jump: !!a.jump, jumpP: !!a.jump && !G.pj, m: a.m || 0 }; G.pa = act; G.pf = !!a.fire; G.pj = !!a.jump; return c; }
 let acc = 0;
 function frame(dt) {
   if (G.state === 'run') { acc += dt; while (acc >= H && G.state === 'run') { step(H); acc -= H; } }
+  else if (G.state === 'grid') gridStep(dt);
   else if (G.state === 'done') { G.t += dt; G.st.s = Math.min(G.track.length - 4, G.st.s + G.st.v * dt); G.st.v = Math.max(0, G.st.v - 60 * dt); G.st.th *= 0.95; G.st.nose *= 0.95; }
   G.fleet?.update(G.state === 'run' ? dt : 0, G.st.s);
-  G.player.update(G.st, dt, G.t, camera, G.boost); if (G.state !== 'done') G.mode.draw(G, dt); G.rivals?.draw(dt); G.sparks.update(dt); G.world.update?.(G, dt);
+  G.player.update(G.st, dt, G.t, camera, G.boost); if (G.state !== 'done') G.mode.draw(G, dt); G.rivals?.draw(dt); if (G.state === 'grid') G.cue(coarse ? '드리프트를 눌러 모으고, 불이 꺼지기 전에 놓기' : 'Shift로 모으고, 불이 꺼지기 전에 놓기'); G.sparks.update(dt); G.world.update?.(G, dt);
   G.world.sky.position.copy(camera.position); G.world.lamp.position.copy(camera.position).addScaledVector(camera.up, 12); G.world.lamp.target.position.copy(G.player.view.pos);
   const f = G.player.fx.state; G.post.setSpeedBlur(matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : f.blurK, f.fx, f.fy); G.post.render();
   sound.engine(G.st.v, G.state === 'run');
@@ -143,7 +154,7 @@ function finish() {
   const old = d.best; if (!auto) { d.plays = (d.plays || 0) + 1; if (!old || G.t < old) d.best = +G.t.toFixed(2); save(data); }
   const g = G, i = MODES.indexOf(m), nx = MODES[(i + 1) % MODES.length];
   setTimeout(() => { if (G !== g) return; const r = G.result;
-    panel.innerHTML = `<div class="sheet"><div class="box"><h2>${auto ? '시범 끝' : old && r.time < old ? '최고 기록!' : '도착!'}</h2><p>${g.rivals ? `<b class="place">${g.place}등</b> / ${g.rivals.list.length + 1}대 · ` : ''}${m.name}${!auto && old ? ` · 내 최고 ${Math.min(old, r.time).toFixed(1)}초` : ''}</p><div class="nums"><div><b>${r.time.toFixed(1)}초</b><span>시간</span></div><div><b>${r.avg}</b><span>평균 km/h</span></div><div><b>${r.top}</b><span>최고 km/h</span></div><div><b>${r.wins}번</b><span>빨라진 횟수</span></div></div>${auto ? '' : `<div class="rate"><span>재미있었나요?</span>${[1, 2, 3, 4, 5].map((n) => `<button data-star="${n}" class="${n <= (d.star || 0) ? 'on' : ''}" aria-label="${n}점">★</button>`).join('')}</div>`}<div class="btns"><button class="main" data-a="again">${auto ? '직접 달리기' : '한 번 더'}</button><button data-a="next" data-id="${nx.id}">다음: ${nx.name}</button><button data-a="menu">목록</button></div></div></div>`; }, 900);
+    panel.innerHTML = `<div class="sheet"><div class="box"><h2>${auto ? '시범 끝' : old && r.time < old ? '최고 기록!' : '도착!'}</h2><p>${g.rivals ? `<b class="place">${g.place}등</b> / ${g.rivals.list.length + 1}대 · ` : ''}${m.name}${!auto && old ? ` · 내 최고 ${Math.min(old, r.time).toFixed(1)}초` : ''}</p>${g.rivals ? '<ol id="board"></ol>' : ''}<div class="nums"><div><b>${r.time.toFixed(1)}초</b><span>시간</span></div><div><b>${r.avg}</b><span>평균 km/h</span></div><div><b>${r.top}</b><span>최고 km/h</span></div><div><b>${r.wins}번</b><span>빨라진 횟수</span></div></div>${auto || m.hero ? '' : `<div class="rate"><span>재미있었나요?</span>${[1, 2, 3, 4, 5].map((n) => `<button data-star="${n}" class="${n <= (d.star || 0) ? 'on' : ''}" aria-label="${n}점">★</button>`).join('')}</div>`}<div class="btns"><button class="main" data-a="again">${auto ? '직접 달리기' : '한 번 더'}</button><button data-a="next" data-id="${nx.id}">다음: ${nx.name}</button><button data-a="menu">목록</button></div></div></div>`; }, 900);
 }
 /** 차 고르기: 메뉴에서는 차고 아래 줄, 설명 창에서는 작은 줄 */
 const picks = () => { const now = carOf(data.car).id; return `<div class="picks" role="radiogroup" aria-label="차 고르기">${CARS.map((c) => `<button class="pick" role="radio" aria-checked="${c.id === now}" data-car="${c.id}" style="--c:${c.color}"><b>${c.name}</b><span>${c.kind}</span></button>`).join('')}</div>`; };
