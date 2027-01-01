@@ -5,6 +5,7 @@ import { clamp, lerp, rng, ribbon, canvasTex } from './core.js';
 import { PortKit, multi, trims } from './portKit.js';
 import { atlas, road as roadArt, boards } from './portArt.js';
 import { MARKS, ORDER } from './portMarks.js';
+import { cornerSigns } from './guide.js';
 import { rampH } from './portCourse.js';
 
 export const SEA = 0;
@@ -187,6 +188,7 @@ export function buildPort(scene, main) {
     { const rm = t === main ? roadMat : LAMPED(t) ? sideMat : openMat; take(ribbon(t, 0, e, xs, 0, rm), rm, white.clone().lerp(c, t === main ? 0 : 0.3)); band(t, [-W - 0.3, -1.4], [W + 0.3, -1.4], 10, 0, e, belly, c, true); }
     for (let s = 0, on = -1; s <= e; s += 12) { const p = flat(t, Math.min(s, e), 0, 0), y = t.height(Math.min(s, e)), ok = s < e - 12 && !clash(p.x, p.z, W, y - 15, y - 0.5, t.id); if (ok && on < 0) on = s; if (!ok && on >= 0) { if (s - on > 24) for (const g of [-1, 1]) band(t, [g * W * 0.46, -3.3], [g * W * 0.5, -1.4], 6, on, s, wallMat, wc.clone().multiplyScalar(0.62)); on = -1; } } // 밑면 보
     for (const g of [-1, 1]) { band(t, [g * (W + 0.25), -1.4], [g * (W + 0.25), 0.8], 8, 0, e, wallMat, wc); band(t, [g * (W + 0.22), 0.8], [g * (W + 0.22), 1.08], 8, 0, e, edge, c); if (t !== main) band(t, [g * (W + 0.28), -1.4], [g * (W + 0.28), -1.1], 14, 0, e, edge, c); }
+    if (t !== main) for (let s = 70; s < e - 30; s += 22) if (!t.ramps.some((q) => s > q.s - 10 && s < q.s + q.len + 6)) for (const x of W > 9 ? [-W / 3, W / 3] : [0]) sheet(t, s, s + 7, x - 0.16, x + 0.16, 0.035, strip, c.clone().lerp(white, 0.35).multiplyScalar(0.5), 1); // 샛길 차선
     if (t !== main) { sheet(t, 0, Math.min(56, e / 2), -W * 0.5, W * 0.5, 0.05, arrow, c.clone().multiplyScalar(0.42)); for (const k of [-1, 1]) sheet(t, 0, e, k * W * 0.55 - 0.25, k * W * 0.55 + 0.25, -1.46, strip, c, Math.ceil(e / 10)); for (const s of [0, e]) sheet(t, s - (s ? 1.4 : 0), s + (s ? 0 : 1.4), -W, W, 0.07, strip, c, 2); for (const s of [0.2, e - 0.2]) { const g = new THREE.BufferGeometry(), a = [[-W, -0.5], [W, -0.5], [-W, 0], [W, 0]].map(([x, h]) => t.place(s, x, h, { pos: V(), up: V(), right: V(), fwd: V() }).pos); g.setFromPoints(a); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); g.setIndex([0, 1, 2, 2, 1, 3]); g.computeVertexNormals(); take({ geometry: g }, strip, c); } }
     for (const q of t.ramps) { const rc = C(TONE[q.route.id]), h = (u) => rampH(q, u) + 0.04; sheet(t, q.s, q.s + q.len, q.x - q.half, q.x + q.half, h, arrow, rc.clone().multiplyScalar(0.55), 16); for (const g of [-1, 1]) { const x = q.x + g * q.half; sheet(t, q.s, q.s + q.len, x, x, (u, k) => k ? h(u) - 0.05 : 0, flank, rc, 16); sheet(t, q.s, q.s + q.len, x, x, (u, k) => h(u) + (k ? 0.3 : -0.05), strip, rc, 16); } sheet(t, q.s + q.len, q.s + q.len + 0.01, q.x - q.half, q.x + q.half, (u) => u ? 0 : h(1), flank, rc, 1); }
   }
@@ -196,6 +198,7 @@ export function buildPort(scene, main) {
 
   // ---------- 코너 바깥쪽 화살표 판 ----------
   for (const t of roads) for (const q of t.turns || []) for (let s = q.s0 + 6; s < q.s1 - 12; s += 27) { const p = flat(t, s, -q.sign * (t.W + 1.5), 0), f = t.frame(s), y = t.height(s) - q.sign * (t.W + 1.5) * f.r.y; if (clash(p.x, p.z, 1.5, y - 6, y + 7, t.id)) continue; kit.at(p.x, y, p.z, yaw(t, s) + Math.PI - q.sign * 0.42, 1, 'big'); kit.glow(0.75, () => kit.quad([-1.7, 1.1, 0], [1.7, 1.1, 0], [1.7, 4.2, 0], [-1.7, 4.2, 0], q.sign > 0 ? 'arrowR' : 'arrowL')); kit.quad([1.7, 1.1, -0.1], [-1.7, 1.1, -0.1], [-1.7, 4.2, -0.1], [1.7, 4.2, -0.1], 'steel', '#8a86a4'); for (const x of [-1, 1]) kit.bar([x, -1.3, -0.15], [x, 1.3, -0.15], 0.12, 'white', '#77738f', 3); }
+  const guides = cornerSigns(kit, roads, { post: '#77738f', high: 9.5, blocked: (x, z, r) => !free(x, z, r) });
   // 모드가 세운 빛나는 화살표(장당 따로 그려짐)는 위의 판으로 바꿈: 첫 장을 준비할 때 한 번
   scene.onBeforeRender = () => { scene.onBeforeRender = () => {}; for (const m of [...scene.children]) if (m.isMesh && m.material.isMeshBasicMaterial && m.material.map && m.geometry.index?.count === 12 && m.geometry.attributes.position.count === 6) { scene.remove(m); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); } };
 
@@ -230,7 +233,7 @@ export function buildPort(scene, main) {
   tick('배');
 
   // ---------- 떠 있는 갑판: 아래에서 빛을 뿜음 ----------
-  { const A = [], J = []; for (const t of roads.filter((t) => t.route?.id === 'barge')) for (let s = 24; s < t.length - 10; s += 44) { const y = t.height(s) - 1.4, r = yaw(t, s); A.push({ p: flat(t, s, 0, y - 1.5), s: [t.W * 1.7, 3, 26], r }); for (const k of [-1, 1]) { A.push({ p: flat(t, s, k * t.W * 0.72, y - 4), s: [4.4, 3.4, 4.4], r }); J.push({ p: flat(t, s, k * t.W * 0.72, y - 15), s: 1 }); } } inst(box, new THREE.MeshLambertMaterial({ color: '#4c5a80' }), A); inst(new THREE.CylinderGeometry(1.9, 0.5, 19, 14, 1, true), shader('float a=pow(vUv.y,1.6)*(.7+.3*sin(vW.y*1.3+uT*22.));gl_FragColor=vec4(vec3(.25,.85,1.)*a*.7,1.);', { add: true }), J); }
+  { const A = [], J = []; for (const t of roads.filter((t) => t.route?.id === 'barge')) for (let s = 24; s < t.length - 10; s += 44) { const y = t.height(s) - 1.4, r = yaw(t, s), m = flat(t, s, 0, 0); if (clash(m.x, m.z, 9, y - 12, y - 0.5, t.id)) continue; { const q = flat(t, s, 0, y - 4), w = t.W * 1.6; kit.at(q.x, q.y, q.z, r); kit.box(0, 0, 0, w, 2.6, 22, 'panel', '#8a90b8', { m: 7, under: true }); for (const u of [-6.5, 0, 6.5]) { kit.box(0, -0.5, u, w * 0.96, 0.6, 1.1, 'steel', '#c8783c', { under: true }); kit.glow(1, () => kit.box(0, -0.7, u + 2, 2.4, 0.3, 0.8, 'lamp', '#ffffff', { under: true })); } for (const e of [-1, 1]) { kit.neon([e * w * 0.5, 0.3, -11], [e * w * 0.5, 0.3, 11], 0.16, '#6ff3ff', 0.7); kit.glow(0.5, () => kit.box(0, 0.5, e * 11.1, w, 1.4, 0.2, 'stripe')); } } for (const k of [-1, 1]) { A.push({ p: flat(t, s, k * t.W * 0.72, y - 4), s: [4.4, 3, 4.4], r }); J.push({ p: flat(t, s, k * t.W * 0.72, y - 15), s: 1 }); } } inst(box, new THREE.MeshLambertMaterial({ color: '#4c5a80' }), A); inst(new THREE.CylinderGeometry(1.9, 0.5, 19, 14, 1, true), shader('float a=pow(vUv.y,1.6)*(.7+.3*sin(vW.y*1.3+uT*22.));gl_FragColor=vec4(vec3(.25,.85,1.)*a*.7,1.);', { add: true }), J); }
 
   // ---------- 부두 크레인: 크레인 길을 안고 서 있고, 물가에도 줄지어 (모양 하나를 여러 번) ----------
   const part = (name, make) => { kit.at(0, 0, 0, 0, 1).only('@' + name); make(kit); const g = kit.geometry('@' + name); kit.cells.delete('@' + name); return g; }, later = [];
@@ -268,7 +271,7 @@ export function buildPort(scene, main) {
   tick('묶기');
 
   let pow = 0; const ONE = V(1, 1, 1);
-  const cp = new THREE.Vector3(); stats.tris = Math.round(tris); stats.marks = marks.join(' '); stats.n = [nb, cont.length, tall.length, ships.length, boats.length, spans.join('/'), rtg.length, cable.length, tall.length * 12, [...later.map(([g, A]) => g.index.count / 3 * A.length), bm.geometry.index.count / 3 * boats.length].join('+'), quay.length * 12].join(' ');
+  const cp = new THREE.Vector3(); stats.tris = Math.round(tris); stats.marks = marks.join(' '); stats.guides = guides; stats.n = [nb, cont.length, tall.length, ships.length, boats.length, spans.join('/'), rtg.length, cable.length, tall.length * 12, [...later.map(([g, A]) => g.index.count / 3 * A.length), bm.geometry.index.count / 3 * boats.length].join('+'), quay.length * 12].join(' ');
   return { root, sky, lamp, th, groundY: SEA, over, tall, stats, update(G, dt) {
     pow = lerp(pow, G.burn ? 0.4 + 0.6 * G.burn.e : 0, 1 - Math.exp(-(G.burn ? 9 : 2.2) * dt)); const t = U.uT.value = (U.uT.value + dt) % 1000; U.uS.value = G.st.s; U.uPow.value = pow; U.uE.value = G.e;
     cp.copy(sky.position); let nb = 0; boats.forEach((b, i) => { if (Math.hypot(b.x - cp.x, b.z - cp.z) > 800) return; const a = b.r + t * b.v; bm.setColorAt(nb, b.c); bm.setMatrixAt(nb++, M4.compose(S3.set(b.x + Math.cos(a) * b.R, -0.35 + 0.12 * Math.sin(t + i), b.z + Math.sin(a) * b.R), Qt.setFromAxisAngle(Y, Math.PI - a), ONE)); }); bm.count = nb; bm.instanceMatrix.needsUpdate = bm.instanceColor.needsUpdate = true;

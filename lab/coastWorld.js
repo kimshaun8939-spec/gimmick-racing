@@ -340,7 +340,7 @@ export function buildCoast(scene, main) {
   const world = { root, sky, lamp, th: {}, groundY: SEA, over, land, stats: { guides, marks, kit: tris, ms: world_t, by: kit.cnt }, update(G, dt) {
     pow = lerp(pow, G.burn ? 0.4 + 0.6 * G.burn.e : 0, 1 - Math.exp(-(G.burn ? 9 : 2.2) * dt)); const t = U.uT.value = (U.uT.value + dt) % 5000; U.uPow.value = pow; const cp = sky.position;
     seen.on = true; seen.p.copy(cp);
-    root.userData.near(G.player.view.pos, G.player.view.fwd); const at = G.track === main ? G.st.s : G.track.map(G.st.s); seen.far = at > ZONE.tun0 + 210 && at < ZONE.tun1 - 260 ? 60 : at > 1000 && at < 1400 ? 800 : 1150;
+    root.userData.near(G.player.view.pos, G.player.view.fwd); const at = G.track === main ? G.st.s : G.track.map(G.st.s); seen.far = at > ZONE.tun0 + 210 && at < ZONE.tun1 - 260 ? 60 : at > 1000 && at < 1400 ? 700 : 1150;
     cave.inner.visible = at > ZONE.tun0 - 620 && at < ZONE.tun1 + 420;
     halo.material.size = 5.5 + 2.5 * pow; cave.update?.(t, pow); beam.rotation.y = t * 0.45;
     const d = wheel.userData; d.disc.rotation.x = t * 0.09; for (let i = 0; i < d.N; i++) { const a = i / d.N * 6.2832 + t * 0.09; d.cab.setMatrixAt(i, M4.makeTranslation(0, Math.cos(a) * d.R, Math.sin(a) * d.R)); } d.cab.instanceMatrix.needsUpdate = true;
