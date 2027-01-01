@@ -2,7 +2,6 @@
 // 차 위치는 코스 기준 (s 앞으로 간 거리, x 옆 위치 +오른쪽, th 길과 이루는 각 +오른쪽, h 높이)
 import * as THREE from 'three';
 import { createCarModel } from '../src/carModel.js';
-import { createHero } from './heroCar.js';
 import { createSpeedFx } from '../src/speedFx.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
@@ -354,7 +353,7 @@ export class Sparks {
 export class Player {
   constructor(scene, track, look, speedCfg, camCfg) {
     this.track = track; this.cam = camCfg;
-    this.model = look.hero ? createHero() : createCarModel(look); scene.add(this.model.root);
+    this.model = look.create ? look.create() : createCarModel(look); scene.add(this.model.root);
     this.fx = createSpeedFx(scene, speedCfg);
     const v = this.view = { pos: V(), up: V().set(0, 1, 0), fwd: V().set(0, 0, 1), vel: V(), forwardSpeed: 0, grounded: true, flying: false, mode: 'normal', form: null, steerVisual: 0, latG: 0, lonG: 0, thr: 1, brk: 0, load: 0, yawRate: 0, surface: 'road', drs: 0, boostTime: 0, cfg: {}, rush: { active: false, k: 0 } };
     this.o = spot(); this.prev = null; this.F = V(); this.Up = V().set(0, 1, 0); this.fov = 70; this.first = true;
