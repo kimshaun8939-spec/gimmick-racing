@@ -198,7 +198,7 @@ export function buildPort(scene, main) {
 
   // ---------- 코너 바깥쪽 화살표 판 ----------
   for (const t of roads) for (const q of t.turns || []) for (let s = q.s0 + 6; s < q.s1 - 12; s += 27) { const p = flat(t, s, -q.sign * (t.W + 1.5), 0), f = t.frame(s), y = t.height(s) - q.sign * (t.W + 1.5) * f.r.y; if (clash(p.x, p.z, 1.5, y - 6, y + 7, t.id)) continue; kit.at(p.x, y, p.z, yaw(t, s) + Math.PI - q.sign * 0.42, 1, 'big'); kit.glow(0.75, () => kit.quad([-1.7, 1.1, 0], [1.7, 1.1, 0], [1.7, 4.2, 0], [-1.7, 4.2, 0], q.sign > 0 ? 'arrowR' : 'arrowL')); kit.quad([1.7, 1.1, -0.1], [-1.7, 1.1, -0.1], [-1.7, 4.2, -0.1], [1.7, 4.2, -0.1], 'steel', '#8a86a4'); for (const x of [-1, 1]) kit.bar([x, -1.3, -0.15], [x, 1.3, -0.15], 0.12, 'white', '#77738f', 3); }
-  const guides = cornerSigns(kit, roads, { post: '#77738f', high: 9.5, blocked: (x, z, r) => !free(x, z, r) });
+  const guides = cornerSigns(kit, roads, { post: '#77738f', high: 13.5, blocked: (x, z, r) => !free(x, z, r) });
   // 모드가 세운 빛나는 화살표(장당 따로 그려짐)는 위의 판으로 바꿈: 첫 장을 준비할 때 한 번
   scene.onBeforeRender = () => { scene.onBeforeRender = () => {}; for (const m of [...scene.children]) if (m.isMesh && m.material.isMeshBasicMaterial && m.material.map && m.geometry.index?.count === 12 && m.geometry.attributes.position.count === 6) { scene.remove(m); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); } };
 
