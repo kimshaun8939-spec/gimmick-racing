@@ -17,7 +17,7 @@ const shader = (frag, o = {}) => new THREE.ShaderMaterial({ uniforms: { ...U, ..
 const noise2 = (() => { const h = (x, y) => { let t = Math.imul(x, 374761393) ^ Math.imul(y, 668265263); t = Math.imul(t ^ (t >>> 13), 1274126177); return ((t ^ (t >>> 16)) >>> 0) / 4294967296; }; return (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return lerp(lerp(h(i, j), h(i + 1, j), a), lerp(h(i, j + 1), h(i + 1, j + 1), a), b); }; })();
 
 export function buildDam(scene, track) {
-  const root = new THREE.Group(), rand = rng(77), T = track.tags, W = track.W, L = track.length, [falls, gap2] = track.gaps;
+  const root = new THREE.Group(), rand = rng(77), T = track.tags, W = track.W, L = track.length, [, falls, gap2] = track.gaps;
   scene.add(root); scene.fog = new THREE.Fog(FOG, 160, 1500);
   const add = (m) => { root.add(m); return m; };
   const inTag = (s, k, m = 0) => T[k] && s > T[k].s0 - m && s < T[k].s1 + m, inGap = (s, m = 0) => track.gaps.some((g) => s > g.s0 - m && s < g.s1 + m);
@@ -48,6 +48,7 @@ export function buildDam(scene, track) {
   for (let s = 0; s < L; s += 8) {
     const y = track.height(s); let a = [8, W + 9], b = [8, W + 9], sl = 0.85;
     if (inTag(s, 'crest')) { a = [34, 600]; b = [104, 150]; }
+    else if (inTag(s, 'slope') && inGap(s, 40)) a = b = [18, W + 22];
     else if (inTag(s, 'river')) a = b = [16, 62];
     else if (s > falls.s0 && s < T.spiral.s0) a = b = [y - poolY + 7, 84];
     else if (inTag(s, 'spiral')) a = b = [y - yEnd + 15, 120];
@@ -128,7 +129,7 @@ export function buildDam(scene, track) {
   const sign = (text, w, h, col = '#8ff5e2') => new THREE.MeshBasicMaterial({ map: canvasTex(1024, Math.round(1024 * h / w), (g, W1, H1) => { g.fillStyle = '#121c2b'; g.fillRect(0, 0, W1, H1); g.fillStyle = col; g.font = `800 ${Math.round(H1 * 0.62)}px Pretendard,"Malgun Gothic",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, W1 / 2, H1 * 0.53); }) });
   const steel = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.3 }), yl = '#d9a63a', gr = '#49566a';
   const gantry = (s, text) => { const g = new THREE.Group(), x = W + 3.2; g.add(new THREE.Mesh(mergeBoxes([...[-1, 1].flatMap((k) => [[1.3, 17, 1.3, k * x, 7.5, -3, yl], [1.3, 17, 1.3, k * x, 7.5, 3, yl], [1, 1, 7, k * x, 15, 0, gr], [0.7, 0.7, 7, k * x, 6, 0, gr]]), [x * 2 + 5, 2, 1.4, 0, 16.8, -3, yl], [x * 2 + 5, 2, 1.4, 0, 16.8, 3, yl], [6, 3.6, 7.5, 7, 19.4, 0, gr], [1, 1, 6, -6, 17.9, 0, gr]]), steel)); const b = new THREE.Mesh(new THREE.PlaneGeometry(20, 3), sign(text, 20, 3)); b.position.set(-3, 13.9, -3.1); b.rotation.y = Math.PI; g.add(b); g.position.copy(flat(s, 0, track.height(s))); g.rotation.y = yaw(s); add(g); };
-  gantry(cr.s0 + 20, '오로라 댐'); gantry(cm + 40, '수문 3'); gantry(T.slope.s1 - 70, '물길 계곡');
+  gantry(cr.s0 + 20, '오로라 댐'); gantry(cm + 40, '수문 3'); gantry(T.slope.s0 + 70, '물길 계곡');
   // 물 위 취수탑
   const winT = canvasTex(64, 128, (g, w, h) => { g.fillStyle = '#39465c'; g.fillRect(0, 0, w, h); const r = rng(9); for (let y = 8; y < h; y += 16) for (let x = 7; x < w; x += 14) { g.fillStyle = r() < 0.6 ? '#ffdf9c' : '#4e5d78'; g.fillRect(x, y, 8, 7); } }), winM = new THREE.MeshLambertMaterial({ map: winT, emissiveMap: winT, emissive: '#fff', emissiveIntensity: 0.7 });
   { const A = [], B = []; for (const [s, x, h] of [[cm - 120, -58, 26], [cm + 30, -64, 32], [cm + 150, -52, 24]]) { const p = flat(s, x, crestY - 7 + h / 2 - 4); A.push({ p, s: [13, h, 13], r: yaw(s) }); B.push({ p: p.clone().setY(p.y + h / 2 + 1), s: [16, 2, 16], r: yaw(s) }); } inst(new THREE.BoxGeometry(1, 1, 1), winM, A); inst(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: '#c3ccd8' }), B); }
@@ -180,7 +181,7 @@ export function buildDam(scene, track) {
     const s = rand() * L, x = (rand() < 0.5 ? -1 : 1) * (W + 16 + rand() ** 1.6 * 260), p = flat(s, x, 0), d = at(D, p.x, p.z), y = gy(p.x, p.z), sl = Math.hypot(gy(p.x + 8, p.z) - y, gy(p.x, p.z + 8) - y) / 8;
     if (d < W + 13 || y < LAKE + 2 || y > 170) continue; if (inTag(s, 'crest', 60) && (x < 0 ? y < crestY - 5 : y < crestY - 95)) continue; if (inTag(s, 'river', 30) && y < riverY(s) + 2) continue; if (s > falls.s0 && s < sp.s0 + 20 && y < poolY + 2) continue; if (Math.hypot(p.x - cen.x, p.z - cen.z) < RT + 12) continue;
     if (sl > 0.95) { if (rocks.length < 420 && rand() < 0.3) rocks.push({ p: p.setY(y), s: [3 + rand() * 6, 3 + rand() * 7, 3 + rand() * 6], r: rand() * 6, c: C('#566680').multiplyScalar(0.6 + rand() * 0.6) }); continue; }
-    const k = 0.7 + rand() * 0.9, top = track.height(s); if (d < 60 && y + 22 * k > top + 30) continue; const c = C('#2f6560').lerp(C('#b9d3e0'), clamp((y - 90) / 120, 0, 0.6)).multiplyScalar(0.65 + rand() * 0.6);
+    const k = 0.7 + rand() * 0.9, top = track.height(s); if (d < 75 && y + 19 * k > top + Math.max(5, (d - W) * 0.7)) continue; const c = C('#2f6560').lerp(C('#b9d3e0'), clamp((y - 90) / 120, 0, 0.6)).multiplyScalar(0.65 + rand() * 0.6);
     t1.push({ p: V(p.x, y + 6 * k, p.z), s: [4.6 * k, 12 * k, 4.6 * k], r: rand() * 6, c }); t2.push({ p: V(p.x, y + 13 * k, p.z), s: [3.2 * k, 11 * k, 3.2 * k], r: rand() * 6, c: c.clone().multiplyScalar(1.15) });
   }
   const cone = new THREE.ConeGeometry(1, 1, 7), leaf = new THREE.MeshLambertMaterial({ color: '#fff', flatShading: true }); inst(cone, leaf, t1); inst(cone, leaf, t2); inst(new THREE.DodecahedronGeometry(1, 0), leaf, rocks);

@@ -31,7 +31,7 @@ function patch(m) {
         float front=mix(-3.1,3.3,uE), fill=smoothstep(front+.35,front-.35,vEn.z)*smoothstep(0.,.06,uE);
         float rim=pow(1.-clamp(abs(dot(normalize(normal),normalize(vViewPosition))),0.,1.),2.2);
         float line=exp(-pow((vEn.z-front)*3.,2.))*smoothstep(0.,.05,uE)*(1.-smoothstep(.97,1.,uE));
-        outgoingLight+=ecol(max(uE,uBurn),vEn)*(1.-.55*smoothstep(.55,1.,uE))*(fill*(rim*(.18+.5*uE*uE)+vein(vEn*1.5)*(.75+.7*uE)+.012)+line*.9);
+        outgoingLight+=ecol(max(uE,uBurn),vEn)*(1.-.55*smoothstep(.55,1.,uE))*(fill*(rim*(.15+.3*uE*uE)+vein(vEn*1.5)*(.5+.35*uE)+.012)+line*.9);
         outgoingLight+=ecol(1.,vEn)*(uFlash*.9+uBurn*rim*.7);
       }
       #include <opaque_fragment>`);
@@ -73,7 +73,7 @@ function skin(root, gap) {
 }
 
 /** 뒤로 남는 빛 띠 */
-class Trail {
+export class Trail {
   constructor(scene, n, life) {
     this.n = n; this.life = life; this.q = Array.from({ length: n }, () => ({ a: V(), b: V(), t: 0, k: 0, c: new THREE.Color() })); this.head = 0; this.last = V(1e9);
     const g = this.g = new THREE.BufferGeometry(); this.pos = new Float32Array(n * 6); this.col = new Float32Array(n * 6); const I = [];
@@ -102,7 +102,7 @@ export class Energy {
         float f=pow(1.-clamp(abs(dot(normalize(vN),normalize(vW))),0.,1.),2.4);
         float flow=pow(en(vec3(vP.xy*2.3,vP.z*.9-uFlow*5.)),3.);float edge=exp(-pow((vP.z+(n-.5)*.9-front)*2.2,2.))*(1.-smoothstep(.96,1.,uOn));
         float v=vein(vP*.9);float a=cover*(f*1.05+flow*.13+v*.28)+edge*.5;a*=.55+.45*uOn+uFlash*.8;
-        gl_FragColor=vec4(ecol(max(uE,uBurn),vP)*a*1.25,1.);}`,
+        gl_FragColor=vec4(ecol(max(uE,uBurn),vP)*a*.8,1.);}`,
     }));
     this.shell.renderOrder = 6; this.root.add(this.shell);
     // 쓸 때 차에서 벗겨져 뒤로 날아가는 막들
@@ -132,7 +132,8 @@ export class Energy {
   update(e, drift, burn, dt, t) {
     this.e += (e - this.e) * (1 - Math.exp(-(burn > 0 ? 12 : 9) * dt)); this.burn += (burn - this.burn) * (1 - Math.exp(-10 * dt)); this.flash = Math.max(0, this.flash - dt * 3.2);
     const E = this.e, on = THREE.MathUtils.clamp((E - 0.38) / 0.57, 0, 1), beat = E > 0.97 ? 0.85 + 0.15 * Math.sin(t * 13) : 1;
-    U.uE.value = E; U.uBurn.value = this.burn; U.uFlash.value = this.flash; this.flow = (this.flow || 0) + dt * (burn > 0 ? -3.2 : 1); U.uFlow.value = this.flow % 1000; U.uT.value = t % 1000; // 쓸 때는 빛이 앞에서 뒤로 빠져나감 U.uCarInv.value.copy(this.root.matrixWorld).invert();
+    U.uE.value = E; U.uBurn.value = this.burn; U.uFlash.value = this.flash; this.flow = (this.flow || 0) + dt * (burn > 0 ? -3.2 : 1); U.uFlow.value = this.flow % 1000; U.uT.value = t % 1000; // 쓸 때는 빛이 앞에서 뒤로 빠져나감
+    this.root.updateMatrixWorld(); U.uCarInv.value.copy(this.root.matrixWorld).invert();
     this.pop += (1 + this.flash * 0.22 - this.pop) * Math.min(1, dt * 16); const su = this.shell.material.uniforms; su.uOn.value = on; su.uPop.value = this.pop; this.shell.visible = on > 0.01;
     this.col.copy(this.tint(Math.max(E, this.burn), t * 0.6));
     this.light.color.copy(this.col); this.light.intensity = (E * 34 * beat + this.burn * 30 + this.flash * 160);

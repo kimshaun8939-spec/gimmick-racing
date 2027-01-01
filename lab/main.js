@@ -59,7 +59,7 @@ function bar(e, left, min) { enBar.style.setProperty('--e', e.toFixed(3)); enBar
 let steer = 0;
 function controls(dt) {
   const want = (held.has('r') ? 1 : 0) - (held.has('l') ? 1 : 0); steer += (want - steer) * ease(want ? 14 : 18, dt);
-  const c = { steer, act: held.has('act'), actP: pressed.has('act'), fireP: pressed.has('fire'), m: pressed.has('m1') ? 1 : pressed.has('m2') ? 2 : pressed.has('m3') ? 3 : 0 }; pressed.clear(); return c;
+  const c = { steer, act: held.has('act'), actP: pressed.has('act'), fire: held.has('fire'), fireP: pressed.has('fire'), m: pressed.has('m1') ? 1 : pressed.has('m2') ? 2 : pressed.has('m3') ? 3 : 0 }; pressed.clear(); return c;
 }
 
 // ---------- 달리기 ----------
@@ -70,7 +70,7 @@ async function start(mode, { auto = false } = {}) {
   const scene = new THREE.Scene(); scene.environment = ENV ||= envMap(renderer);
   const track = makeTrack(mode.track), sections = mode.sections?.(track.length);
   const world = mode.world ? mode.world(scene, track) : buildWorld(scene, track, mode.theme, mode.id.length * 97 + mode.id.charCodeAt(0), { sections, avoid: mode.track.arc && track.turns.map((t) => { const f = track.frame((t.s0 + t.s1) / 2), k = t.sign * t.R / Math.hypot(f.r.x, f.r.z); return { x: f.p.x + f.r.x * k, z: f.p.z + f.r.z * k, r: t.R }; }) });
-  const look = cfg[0].cars.find((c) => c.id === mode.car).look;
+  const look = mode.hero ? { hero: true } : cfg[0].cars.find((c) => c.id === mode.car).look;
   const player = new Player(scene, track, look, cfg[1].speedFx, cfg[1].camera); player.fx.setMuted(muted);
   G = {
     mode, scene, track, world, sections, player, sound, auto, state: 'ready', t: 0, boost: 0, combo: 0, wins: 0, hits: 0, top: 0, frames: [],
@@ -107,7 +107,7 @@ function step(dt) {
   s.v = clamp(s.v, 42, 140); G.top = Math.max(G.top, s.v); G.boost = Math.max(0, G.boost - dt * 1.1); G.acc = lerp(G.acc || 0, (s.v - v0) / dt, 0.05);
   if (s.s > G.track.length - 60) finish();
 }
-function autoControls() { const a = G.mode.auto(G), act = !!a.act, c = { steer: a.steer || 0, act, actP: act && !G.pa, fireP: !!a.fire, m: a.m || 0 }; G.pa = act; return c; }
+function autoControls() { const a = G.mode.auto(G), act = !!a.act, c = { steer: a.steer || 0, act, actP: act && !G.pa, fire: !!a.fire, fireP: !!a.fire && !G.pf, m: a.m || 0 }; G.pa = act; G.pf = !!a.fire; return c; }
 let acc = 0;
 function frame(dt) {
   if (G.state === 'run') { acc += dt; while (acc >= H && G.state === 'run') { step(H); acc -= H; } }

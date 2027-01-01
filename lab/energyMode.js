@@ -3,12 +3,12 @@ import { clamp, lerp, ease, ribbon } from './core.js';
 import { free, arrowTex, unlit } from './modes.js';
 import { Energy } from './energy.js';
 
-const MIN = 0.2; // 이만큼은 모여야 쓸 수 있음 (바의 흰 선)
+export const MIN = 0.2; // 이만큼은 모여야 쓸 수 있음 (바의 흰 선)
 /** 미끄러지지 않을 때 도는 빠르기: 길을 저절로 따라가거나 방향을 되돌리는 보정은 없음 */
 const turnRate = (v) => Math.min(1, 66 / v);
 
 export const energy = {
-  id: 'energy', name: '에너지 드리프트 · 밤 도시', line: '건물 사이를 미끄러져 달리는 연습하기 좋은 코스', car: 'midnight', theme: 'dusk',
+  id: 'energy', name: '에너지 드리프트 · 밤 도시', line: '건물 사이를 미끄러져 달리는 연습하기 좋은 코스', hero: true, theme: 'dusk',
   how: [['A D', '조향'], ['Shift', '누른 채 꺾으면 에너지가 참 (Space도)'], ['W', '모은 에너지 터뜨리기 (↑ 도 돼요)']],
   tip: '에너지가 아래 바의 흰 선을 넘으면 쓸 수 있어요. 많이 모을수록 더 세게, 더 오래 튀어 나가요.',
   note: '막이 있을 때 벽에 부딪히면 막이 대신 깨져요.', fire: '터뜨리기', act: '미끄럼', post: 'neon',

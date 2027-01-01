@@ -5,7 +5,9 @@ export const COURSE = {
   pieces: [
     [170],
     [440, 135, 0, { f: 0.08, tag: 'crest' }],
-    [330, 0, -26, { tag: 'slope' }],
+    [170, 0, -12, { tag: 'slope' }],
+    [46, 0, -8, { tag: 'slope', jump: 2.6 }],
+    [210, 0, -6, { tag: 'slope' }],
     [190, -92, -4, { tag: 'river' }],
     [190, 96, -4, { tag: 'river' }],
     [190, -88, -2, { tag: 'river' }],

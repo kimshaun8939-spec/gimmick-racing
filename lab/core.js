@@ -2,6 +2,7 @@
 // 차 위치는 코스 기준 (s 앞으로 간 거리, x 옆 위치 +오른쪽, th 길과 이루는 각 +오른쪽, h 높이)
 import * as THREE from 'three';
 import { createCarModel } from '../src/carModel.js';
+import { createHero } from './heroCar.js';
 import { createSpeedFx } from '../src/speedFx.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
@@ -84,6 +85,13 @@ export function makeTrack({ pieces, arc = false, hill, shape = 'flat', W = 12, f
   const across = (x) => shape === 'flat' ? x : shape === 'tube' ? 0 : Math.sign(x) * (Math.min(flat, Math.abs(x)) + rho * Math.sin(Math.max(0, Math.abs(x) - flat) / rho));
   const edge = shape === 'flat' ? W : shape === 'u' ? flat + rho * 1.4 : Math.PI * rho;
   return { length, N, P, T, R, U, turns, tags, gaps, frame, curv, slope, height, place, across, shape, W: edge, rho, flat };
+}
+/** 공중의 한 점: 길 폭 밖으로 나가도 길의 기울기를 따라 올라가거나 꺼지지 않음. 높이 오를수록 똑바로 섬 */
+const YU = V().set(0, 1, 0);
+export function airPoint(t, s, x, h, o) {
+  const c = clamp(x, -t.W, t.W), l = (t.place(s, c, 0, o), Math.hypot(o.right.x, o.right.z));
+  o.pos.x += o.right.x / l * (x - c); o.pos.z += o.right.z / l * (x - c); o.pos.y += h;
+  const k = clamp(h / 9, 0, 1); o.up.lerp(YU, k).normalize(); o.right.y *= 1 - k; o.right.normalize(); return o;
 }
 export const spot = () => ({ pos: V(), up: V(), right: V(), fwd: V() });
 
@@ -313,7 +321,7 @@ export class Sparks {
 export class Player {
   constructor(scene, track, look, speedCfg, camCfg) {
     this.track = track; this.cam = camCfg;
-    this.model = createCarModel(look); scene.add(this.model.root);
+    this.model = look.hero ? createHero() : createCarModel(look); scene.add(this.model.root);
     this.fx = createSpeedFx(scene, speedCfg);
     const v = this.view = { pos: V(), up: V().set(0, 1, 0), fwd: V().set(0, 0, 1), vel: V(), forwardSpeed: 0, grounded: true, flying: false, mode: 'normal', form: null, steerVisual: 0, latG: 0, lonG: 0, thr: 1, brk: 0, load: 0, yawRate: 0, surface: 'road', drs: 0, boostTime: 0, cfg: {}, rush: { active: false, k: 0 } };
     this.o = spot(); this.prev = null; this.F = V(); this.Up = V().set(0, 1, 0); this.fov = 70; this.first = true;
@@ -324,7 +332,7 @@ export class Player {
   /** st: 주행 상태, pulse: 0~1 방금 빨라진 느낌 */
   update(st, dt, time, camera, pulse) {
     const t = this.track, v = this.view, o = this.o;
-    if (st.over) { t.place(st.s, st.x, 0, o); st.over(o); } else if (st.air) { t.place(st.s, st.x, 0, o); o.pos.y += st.h; } else t.place(st.s, st.x, st.h, o);
+    if (st.over) { t.place(st.s, st.x, 0, o); st.over(o); } else if (st.air) airPoint(t, st.s, st.x, st.h, o); else t.place(st.s, st.x, st.h, o);
     v.pos.copy(o.pos); v.up.copy(o.up);
     const dir = this._x.copy(o.fwd).multiplyScalar(Math.cos(st.th)).addScaledVector(o.right, Math.sin(st.th));
     v.vel.copy(dir).multiplyScalar(st.v).addScaledVector(o.up, st.vh || 0);
@@ -342,7 +350,7 @@ export class Player {
     // 카메라: 가는 방향과 길 방향의 사이
     const want = o.fwd.clone().multiplyScalar(Math.cos(st.th * 0.6)).addScaledVector(o.right, Math.sin(st.th * 0.6)).normalize();
     if (this.first) { this.F.copy(want); this.Up.copy(o.up); } else { this.F.lerp(want, ease(9, dt)).normalize(); this.Up.lerp(o.up, ease(st.camUp || 6, dt)).normalize(); }
-    const fast = clamp((st.v - 45) / 75, 0, 1), dist = 7.4 - 1.0 * fast + 1.2 * pulse, hi = 2.75 - 0.55 * fast;
+    const fast = clamp((st.v - 45) / 75, 0, 1), dist = 7.4 - 1.0 * fast + 1.2 * pulse + (this.far = lerp(this.far || 0, st.camFar || 0, ease(3, dt))), hi = 2.75 - 0.55 * fast + 0.16 * this.far;
     camera.position.copy(v.pos).addScaledVector(this.F, -dist).addScaledVector(this.Up, hi);
     camera.up.copy(this.Up);
     camera.lookAt(this._x.copy(v.pos).addScaledVector(this.F, 16).addScaledVector(this.Up, 1.1));
