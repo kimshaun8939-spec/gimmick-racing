@@ -22,9 +22,14 @@ const size = () => { renderer.setPixelRatio(pr); renderer.setSize(innerWidth, in
 addEventListener('resize', size); size();
 
 // ---------- 입력 ----------
-const held = new Set(); let pressed = new Set();
+// 눌린 키를 하나씩 기억: 같은 행동의 키 두 개(양쪽 Shift·Space) 중 하나만 떼도 안 풀림. 터치 버튼은 행동 이름 그대로 넣음
+const keys = new Map(); let pressed = new Set();
+const held = { has: (k) => [...keys.values()].includes(k), delete: (k) => keys.delete(k), clear: () => keys.clear() };
+// Shift는 한글 입력기에 따라 e.code가 비어 오기도 해서 e.key로도 알아봄
+const codeOf = (e) => (e.key === 'Shift' && !/^Shift(Left|Right)$/.test(e.code) ? (e.location === 2 ? 'ShiftRight' : 'ShiftLeft') : e.code);
+const shiftUp = () => { keys.delete('ShiftLeft'); keys.delete('ShiftRight'); };
 const KEYS = { KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', Space: 'act', ShiftLeft: 'act', ShiftRight: 'act', Digit1: 'm1', Digit2: 'm2', Digit3: 'm3', KeyW: 'fire', ArrowUp: 'fire', KeyE: 'fire', KeyJ: 'm1', KeyK: 'm2', KeyL: 'm3' };
-const down = (k) => { if (!held.has(k)) pressed.add(k); held.add(k); };
+const down = (k, code = k) => { if (!held.has(k)) pressed.add(k); keys.set(code, k); };
 addEventListener('keydown', (e) => {
   sound.start();
   if (e.code === 'KeyN') { muted = !muted; sound.mute(muted); G?.player.fx.setMuted(muted); }
@@ -33,9 +38,10 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyR' && !e.repeat) return start(G.mode, { auto: G.auto });
   if (G.state === 'ready' && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); return go(); }
   if (G.state === 'done' && e.code === 'Enter' && document.activeElement?.tagName !== 'BUTTON') return start(G.mode);
-  const k = KEYS[e.code]; if (k && G.state === 'run') { e.preventDefault(); if (!e.repeat) down(k); }
+  if (e.key !== 'Shift' && !e.shiftKey) shiftUp(); // 뗀 신호를 놓쳤을 때 정리
+  const code = codeOf(e), k = KEYS[code]; if (k && G.state === 'run') { e.preventDefault(); if (!e.repeat) down(k, code); }
 });
-addEventListener('keyup', (e) => { const k = KEYS[e.code]; if (k) held.delete(k); });
+addEventListener('keyup', (e) => { keys.delete(codeOf(e)); if (e.key === 'Shift' && !e.shiftKey) shiftUp(); });
 addEventListener('blur', () => held.clear());
 addEventListener('pointerdown', () => sound.start());
 const ACT = { energy: '미끄럼', hook: '줄', wall: '뛰기', drift: '미끄럼', near: '순간 이동', tube: '뒤집기', wave: '무겁게', smash: '돌진' };
@@ -68,7 +74,7 @@ async function start(mode, { auto = false } = {}) {
     gain(a, text) { this.st.v += a; this.boost = Math.min(1, this.boost + 0.35 + a * 0.06); this.wins++; sound.good(this.combo); if (text) this.say(text, 'good'); },
     hit(k, text) { this.hits++; if (mode.guard?.(this, k)) return; this.st.v *= 1 - k; this.boost = 0; sound.bad(); this.say(text, 'bad'); this.sparkAt(player.view.pos, '#ffb27a', 16); },
     say(text, cls = '') { const p = $('#pill'); p.textContent = text; p.className = 'on ' + cls; this.sayT = this.t + 0.9; },
-    cue(t) { if (coarse) t = t.replace('Space', ACT[mode.id]).replace('W ', '').replace(/ \([JKL]\)/, ''); const c = $('#cue'); if (c.textContent !== t) c.textContent = t; }, info(t) { const c = $('#hInfo'); if (c.textContent !== t) c.textContent = t; },
+    cue(t) { if (coarse) t = t.replace(/Space|Shift/, ACT[mode.id]).replace('W ', '').replace(/ \([JKL]\)/, ''); const c = $('#cue'); if (c.textContent !== t) c.textContent = t; }, info(t) { const c = $('#hInfo'); if (c.textContent !== t) c.textContent = t; },
     sparkAt(p, col, n) { this.sparks.emit(p, player.view.vel.clone().multiplyScalar(0.7), col, n); },
     spark(col, n, side = 0) { const v = player.view, p = v.pos.clone().addScaledVector(v.up, 0.2).addScaledVector(v.fwd, -1.8); if (side) p.addScaledVector(new THREE.Vector3().crossVectors(v.fwd, v.up), side * 0.9); this.sparks.emit(p, v.vel.clone().multiplyScalar(0.75), col, n, 3); },
   };
@@ -82,7 +88,7 @@ async function start(mode, { auto = false } = {}) {
   if (auto || data[mode.id]?.best) go(); else intro(mode);
 }
 function intro(mode) {
-  const k = coarse ? mode.how.map(([a, t], i) => [i ? (i > 1 ? mode.fire : ACT[mode.id] || '오른쪽 버튼') : '◀ ▶', t.replace(/ \((1 2 3|↑ )도 돼요\)/, '')]) : mode.how;
+  const k = coarse ? mode.how.map(([a, t], i) => [i ? (i > 1 ? mode.fire : ACT[mode.id] || '오른쪽 버튼') : '◀ ▶', t.replace(/ \((?:(?:1 2 3|↑ )도 돼요|양쪽 Shift, Space)\)/, '')]) : mode.how;
   panel.innerHTML = `<div class="sheet"><div class="box"><h2>${mode.name}</h2><p>${mode.tip}</p><div class="how">${k.map(([a, t]) => `<div><span>${(coarse ? [a] : a.split(' ')).map((x) => `<kbd>${x}</kbd>`).join('')}</span><span>${t}</span></div>`).join('')}</div><p style="margin:-6px 0 18px">가속은 자동이고 브레이크는 없어요. ${mode.note || ''}</p><div class="btns"><button class="main" data-a="go">달리기</button><button data-a="demo">시범 보기</button><button data-a="menu">목록</button></div></div></div>`;
 }
 function go() { if (!G) return; panel.innerHTML = ''; held.clear(); pressed.clear(); G.state = 'run'; sound.tone(300, 600, 0.3, 0.12); if (G.auto) G.say('시범 운전'); }

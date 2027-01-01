@@ -5,7 +5,7 @@ import { Energy } from './energy.js';
 
 export const energy = {
   id: 'energy', name: '에너지 드리프트', line: '미끄러져 차에 에너지를 모으고, 한 번에 터뜨려 튀어 나가기', car: 'midnight', theme: 'dusk',
-  how: [['A D', '조향'], ['Space', '누른 채 꺾으면 미끄러지며 에너지가 참'], ['W', '모은 에너지 터뜨리기 (↑ 도 돼요)']],
+  how: [['A D', '조향'], ['Shift', '누른 채 꺾으면 미끄러지며 에너지가 참 (양쪽 Shift, Space)'], ['W', '모은 에너지 터뜨리기 (↑ 도 돼요)']],
   tip: '빛이 앞코까지 차오르고 막이 차를 다 감싸면 가득 찬 거예요. 덜 찼을 때 써도 되지만, 많이 모을수록 세게 튀어 나가요.',
   note: '막이 있을 때 벽에 부딪히면 막이 대신 깨져요.', fire: '터뜨리기',
   track: { W: 15, bankK: 10, pieces: [[230], [210, 105], [60], [210, -110, 6], [170, 75], [170, -80], [270, 160, -6], [150], [190, -95], [180, 90], [270, -170, 8], [130], [190, 90], [170, -75], [230, 125, -8], [290]] },
@@ -40,7 +40,7 @@ export const energy = {
     const b = G.burn, left = b ? 1 - b.t / b.T : 0, level = Math.max(G.e, b ? b.e * left : 0);
     G.fx.update(level, G.dir && !b ? G.load : 0, b ? (0.45 + 0.55 * b.e) * Math.min(1, 0.35 + left) : 0, dt, G.t); G.sound.charge(level, b ? 0.8 * left : G.dir ? G.load : 0);
     const t = G.track.turns.find((t) => t.s0 > G.st.s - 5 && t.s0 - G.st.s < 75);
-    G.cue(G.t > 25 ? '' : G.e > 0.9 && !G.burn && !G.dir ? 'W 터뜨리기!' : t && !G.dir ? `Space + ${t.sign > 0 ? 'D ▶' : '◀ A'}` : '');
+    G.cue(G.t > 25 ? '' : G.e > 0.9 && !G.burn && !G.dir ? 'W 터뜨리기!' : t && !G.dir ? `Shift + ${t.sign > 0 ? 'D ▶' : '◀ A'}` : '');
   },
   auto(G) {
     const s = G.st, t = G.track, ka = t.curv(s.s + s.v * (G.dir ? 0.45 : 0.3)), k = t.curv(s.s), act = Math.abs(ka) > 0.0045 && (!G.dir || Math.sign(ka) === G.dir), d = Math.sign(ka) || 1;
