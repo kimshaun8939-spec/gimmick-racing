@@ -45,7 +45,7 @@ export function makeTrack({ pieces, arc = false, hill, shape = 'flat', W = 12, f
 }
 /** 자세 두 개를 반지름 R 원호와 직선으로 잇는 가장 짧은 길. 자세 = {p, a 방향각}. 2 m마다 [x, z] */
 function link(A, B, R) {
-  const TAU = 2 * Math.PI, mod = (v) => ((v % TAU) + TAU) % TAU, cen = (q, sg) => [q.p.x - sg * R * Math.cos(q.a), q.p.z + sg * R * Math.sin(q.a)]; let best = null; // sg +1 오른쪽
+  const TAU = 2 * Math.PI, mod = (v) => { const m = ((v % TAU) + TAU) % TAU; return m > TAU - 1e-3 ? 0 : m; }, cen = (q, sg) => [q.p.x - sg * R * Math.cos(q.a), q.p.z + sg * R * Math.sin(q.a)]; let best = null; // sg +1 오른쪽
   for (const s0 of [1, -1]) for (const s1 of [1, -1]) {
     const [ax, az] = cen(A, s0), [bx, bz] = cen(B, s1), dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz), base = Math.atan2(dx, dz); let h = base, L = d;
     if (s0 !== s1) { if (d < 2 * R) continue; L = Math.sqrt(d * d - 4 * R * R); h = base - s0 * Math.atan2(2 * R, L); }

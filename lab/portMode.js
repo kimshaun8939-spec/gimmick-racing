@@ -31,12 +31,12 @@ export const port = {
       if (G.ramp === q) { if (u >= 1 || side > 0.5) { G.ramp = null; return this.launch(G, side > 0.5 ? 0 : q.rise * 1.5 / q.len, rampH(q, Math.min(1, u)), q.cap); } s.h = rampH(q, u); slope = q.rise * 1.5 * Math.sqrt(u) / q.len; }
       else if (u > 0 && u < 1 && side < 0) { if (u < 0.3) G.ramp = q; else { s.x = q.x + Math.sign(s.x - q.x || 1) * (q.half + 0.4); s.th *= 0.9; } }
     }
-    s.pitch = lerp(s.pitch || 0, slope, ease(14, dt)); if (t !== G.home && s.s > t.length - 2) this.launch(G, 0.06, 0);
+    s.pitch = lerp(s.pitch || 0, slope, ease(14, dt)); if (t !== G.home && s.s > t.length - 2) this.launch(G, 0.06, 0, 5, true);
   },
-  launch(G, slope, h, cap = 12) {
+  launch(G, slope, h, cap = 12, end = false) {
     const s = G.st, t = G.track, o = t.place(s.s, s.x, h, { pos: new THREE.Vector3(), up: new THREE.Vector3(), right: new THREE.Vector3(), fwd: new THREE.Vector3() });
     const v = o.fwd.clone().multiplyScalar(Math.cos(s.th)).addScaledVector(o.right, Math.sin(s.th)), vy = Math.min(cap, (v.y + slope) * s.v); v.y = 0; v.normalize();
-    G.air = { p: o.pos, d: v, vy, t: 0, from: t, s: t.map(s.s) }; for (const r of G.net.roads) r.h0 = locate(r, o.pos).h; s.th = 0; G.dir = 0; if (slope) G.sound.tone(260, 620, 0.5, 0.07, 'triangle');
+    G.air = { p: o.pos, d: v, vy, t: 0, from: t, end, s: t.map(s.s) }; for (const r of G.net.roads) r.h0 = locate(r, o.pos).h; s.th = 0; G.dir = 0; if (slope) G.sound.tone(260, 620, 0.5, 0.07, 'triangle');
     const up = new THREE.Vector3(0, 1, 0); s.over = (q) => { q.pos.copy(G.air.p); q.fwd.copy(G.air.d); q.right.crossVectors(q.fwd, up); q.up.copy(up); };
   },
   fly(G, dt, c) {
@@ -45,6 +45,7 @@ export const port = {
     s.nose = lerp(s.nose, c.steer * 0.1, ease(5, dt)); s.roll = lerp(s.roll, c.steer * 0.14, ease(5, dt)); s.pitch = lerp(s.pitch || 0, clamp(a.vy / s.v, -0.35, 0.35) * 0.75, ease(6, dt));
     a.under = null; let gap = 1e9, out = 1e9, ex = 0, back = 0, side = null;
     for (const r of G.net.roads) {
+      if (a.end && r === a.from) continue; // 길 끝에서 뛴 차가 그 길에 다시 붙지 않게
       const q = locate(r, a.p), in_ = Math.abs(q.x) < r.W + 1.2 && q.s > 0 && q.s < r.length - 1, lip = r !== a.from && q.s < 9 && q.h > -2.2 && a.vy < 8; // 길 앞 끝에 살짝 모자라면 올려 줌
       if (in_ && q.h <= 0 && (r.h0 > 0 || lip)) return this.land(G, r, q); r.h0 = q.h; if (q.s > -70 && q.s < r.length && q.h > -3 && q.h < 45) { const e = Math.abs(q.x) - r.W + 1.5, k = Math.max(0, e) + Math.max(0, -q.s) * 0.04; if (k < out) { out = k; ex = e; back = -Math.sign(q.x); side = r.frame(Math.max(0, q.s)).r; } } if (in_ && q.h > 0 && q.h < gap) { gap = q.h; a.under = r; a.us = q.s; a.ux = q.x; }
     }

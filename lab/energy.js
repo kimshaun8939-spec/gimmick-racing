@@ -3,20 +3,20 @@
 import * as THREE from 'three';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const U = { uE: { value: 0 }, uBurn: { value: 0 }, uFlash: { value: 0 }, uT: { value: 0 }, uFlow: { value: 0 }, uCarInv: { value: new THREE.Matrix4() } };
-const PAL = ['#1560ff', '#12e4ff', '#8a2cff', '#ff2c95', '#ffb21f'].map((c) => new THREE.Color(c));
+/** 에너지 단계: 0 아직 못 씀, 1 파랑, 2 보라, 3 금빛 */
+export const stage = (e) => e >= 0.8 ? 3 : e >= 0.5 ? 2 : e >= 0.2 ? 1 : 0;
+const U = { uLv: { value: 0 }, uE: { value: 0 }, uBurn: { value: 0 }, uFlash: { value: 0 }, uT: { value: 0 }, uFlow: { value: 0 }, uCarInv: { value: new THREE.Matrix4() } };
+const PAL = [['#1560ff', '#12e4ff'], ['#1560ff', '#12e4ff'], ['#8a2cff', '#ff2c95', '#b04bff'], ['#ffb21f', '#ff6a1a', '#ffd45a']].map((l) => l.map((c) => new THREE.Color(c)));
 const NOISE = `
-uniform float uE,uBurn,uFlash,uT,uFlow;
+uniform float uLv,uE,uBurn,uFlash,uT,uFlow;
 float eh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float en(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(eh(i),eh(i+vec3(1,0,0)),f.x),mix(eh(i+vec3(0,1,0)),eh(i+vec3(1,1,0)),f.x),f.y),mix(mix(eh(i+vec3(0,0,1)),eh(i+vec3(1,0,1)),f.x),mix(eh(i+vec3(0,1,1)),eh(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float vein(vec3 p){float a=en(p+vec3(0.,0.,-uFlow*2.2));float b=en(p*2.1+vec3(4.,uT*.9,-uFlow*3.));return pow(1.-abs(a*1.3+b*.7-1.),11.);}
-// 파랑·하늘에서 시작해, 찰수록 보라 → 분홍 → 금빛이 섞여 들어와 얼룩덜룩 흐름
+// 단계마다 색이 확 바뀜: 1 파랑·하늘 → 2 보라·분홍 → 3 금빛·주황 (uLv 0~3, 사이는 아주 짧게만 섞임)
 vec3 ecol(float k,vec3 p){
-  float a=en(p*1.25+vec3(uT*.35,0.,-uFlow*.9)),b=en(p*1.6+vec3(7.,uT*.5,-uFlow*1.3));
-  vec3 c=mix(vec3(.02,.28,1.),vec3(.03,.95,1.),smoothstep(.3,.65,a));
-  c=mix(c,vec3(.5,.1,1.),smoothstep(.42,.6,b)*smoothstep(.12,.4,k));
-  c=mix(c,vec3(1.,.1,.55),smoothstep(.5,.66,a)*smoothstep(.35,.65,k));
-  c=mix(c,vec3(1.,.66,.08),smoothstep(.56,.7,1.-b)*smoothstep(.6,.9,k));
+  float a=smoothstep(.34,.64,en(p*1.25+vec3(uT*.35,0.,-uFlow*.9))),b=smoothstep(.55,.7,en(p*1.6+vec3(7.,uT*.5,-uFlow*1.3)));
+  vec3 c1=mix(vec3(.02,.24,1.),vec3(.03,.9,1.),a),c2=mix(mix(vec3(.46,.06,1.),vec3(1.,.08,.62),a),vec3(.15,.45,1.),b*.7),c3=mix(mix(vec3(1.,.28,.03),vec3(1.,.72,.1),a),vec3(1.,.12,.4),b*.6);
+  vec3 c=mix(mix(c1,c2,smoothstep(1.,2.,uLv)),c3,smoothstep(2.,3.,uLv));
   return c;}
 `;
 function patch(m) {
@@ -99,13 +99,13 @@ function flames(g, n) {
   }
   const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(B, 3)); q.setAttribute('aN', new THREE.Float32BufferAttribute(M, 3)); q.setAttribute('aS', new THREE.Float32BufferAttribute(S, 3)); q.setAttribute('aU', new THREE.Float32BufferAttribute(W, 2)); q.setIndex(I);
   const m = new THREE.Mesh(q, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { ...U, uOn: { value: 0 } },
-    vertexShader: `attribute vec3 aN,aS;attribute vec2 aU;varying vec2 vU;varying float vK,vL;varying vec3 vP;uniform float uT,uBurn,uOn,uFlash;
-      vec3 path(float u,float len){vec3 p=position+aN*(.03+(.25+.6*aS.y)*u*(1.3-.55*u));p.z-=len*u;p.y+=.42*u*u*(.4+.6*aS.x);p.x+=sin(u*6.+aS.x*40.-uT*(9.+6.*aS.z))*.1*u;p.y+=sin(u*5.+aS.z*40.-uT*(8.+7.*aS.x))*.09*u;return p;}
-      void main(){float life=fract(uT*(1.1+1.3*aS.x)+aS.y*7.);float on=step(aS.z,uOn*.7+uBurn*.8);vL=sin(life*3.14159)*on;
-        float len=(.45+1.05*aS.x)*(.6+.5*uOn)*(.5+.7*life)+uBurn*(1.6+2.4*aS.y)*life;
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: U,
+    vertexShader: `attribute vec3 aN,aS;attribute vec2 aU;varying vec2 vU;varying float vK,vL;varying vec3 vP;uniform float uT,uBurn,uLv,uFlash;
+      vec3 path(float u,float len){vec3 p=position+aN*(.03+(.15+.25*max(0.,uLv-1.)*.5+(.3+.55*max(0.,uLv-1.)*.5)*aS.y)*u*(1.3-.55*u));p.z-=len*u;p.y+=.42*u*u*(.4+.6*aS.x);p.x+=sin(u*6.+aS.x*40.-uT*(9.+6.*aS.z))*.1*u;p.y+=sin(u*5.+aS.z*40.-uT*(8.+7.*aS.x))*.09*u;return p;}
+      void main(){float life=fract(uT*(1.1+1.3*aS.x)+aS.y*7.);float big=max(0.,uLv-1.)*.5,on=step(aS.z,big*.85+uBurn*.5);vL=sin(life*3.14159)*on;
+        float len=(.45+1.05*aS.x)*(.25+1.35*big)*(.5+.7*life)+uBurn*(1.6+2.4*aS.y)*life;
         vec4 a=modelViewMatrix*vec4(path(aU.x,len),1.),b=modelViewMatrix*vec4(path(aU.x+.04,len),1.);vec3 d=normalize(b.xyz-a.xyz),s=normalize(cross(d,a.xyz));
-        float w=(.05+.075*aS.y)*(1.+uBurn*.5)*pow(1.-aU.x,.7)*smoothstep(-.05,.18,aU.x);a.xyz+=s*w*aU.y;vU=aU;vK=aS.x;vP=position;gl_Position=projectionMatrix*a;}`,
+        float w=(.05+.075*aS.y)*(.7+.6*big+uBurn*.4)*pow(1.-aU.x,.7)*smoothstep(-.05,.18,aU.x);a.xyz+=s*w*aU.y;vU=aU;vK=aS.x;vP=position;gl_Position=projectionMatrix*a;}`,
     fragmentShader: `varying vec2 vU;varying float vK,vL;varying vec3 vP;${NOISE}
       void main(){float n=en(vec3(vU.y*1.6+vK*30.,vU.x*4.5-uT*8.,vK*9.));float r=abs(vU.y)+ (n-.5)*.9*vU.x;float b=smoothstep(1.,.1,r)*smoothstep(1.,.35,vU.x+n*.35);
       float c=smoothstep(.42,0.,r)*smoothstep(.75,0.,vU.x);vec3 col=ecol(max(uE,uBurn),vP+vec3(0.,vK*3.,-vU.x*1.2));gl_FragColor=vec4((col*b*.8+vec3(1.,.96,.9)*c*.3)*vL*(.75+uFlash*.6),1.);}`,
@@ -140,7 +140,7 @@ class Arcs {
 
 export class Energy {
   constructor(scene, player) {
-    this.p = player; this.root = player.model.root; this.flash = 0; this.burn = 0; this.e = 0;
+    this.p = player; this.root = player.model.root; this.flash = 0; this.burn = 0; this.e = 0; this.lv = 0; this.lvs = 0; this.up = null;
     this.root.traverse((o) => { for (const m of [].concat(o.material || [])) patch(m); });
     // 차 겉면을 재서 그 위에 불꽃 줄기와 번개를 붙임
     player.model.sync(player.view, 1, 0); const g = skin(this.root, 0.05);
@@ -162,20 +162,22 @@ export class Energy {
     this.skid = [new Trail(scene, 70, 1.3), new Trail(scene, 70, 1.3)]; this.tail = [new Trail(scene, 46, 0.42), new Trail(scene, 46, 0.42)];
     this.col = new THREE.Color(); this.tc = new THREE.Color(); this.side = V(); this.tmp = V();
   }
-  /** 섞인 색 하나 고르기: 많이 찰수록 고를 수 있는 색이 늘어남 */
-  tint(k, x) { const P = PAL, n = k > 0.8 ? 5 : k > 0.5 ? 4 : k > 0.25 ? 3 : 2, q = ((x % n) + n) % n, i = Math.floor(q); return this.tc.copy(P[i]).lerp(P[(i + 1) % n], q - i); }
+  /** 지금 단계의 색 가운데 하나 */
+  tint(k, x) { const P = PAL[this.lv], n = P.length, q = ((x % n) + n) % n, i = Math.floor(q); return this.tc.copy(P[i]).lerp(P[(i + 1) % n], q - i); }
   /** 터뜨리는 순간 */
-  fire(e) { const v = this.p.view, R = this.ring; this.flash = 0.25 + 0.3 * e; R.t = 0; R.k0 = 0.5 + 0.8 * e; R.position.copy(v.pos).addScaledVector(v.up, 0.7).addScaledVector(v.fwd, -1); R.quaternion.copy(this.root.quaternion); R.v.copy(v.vel).multiplyScalar(0.94); }
+  fire(e) { this.fired = stage(e); this.flash = 0.25 + 0.3 * e; this.wave(0.5 + 0.8 * e); }
+  /** 둥글게 퍼지는 빛 */
+  wave(k) { const v = this.p.view, R = this.ring; R.t = 0; R.k0 = k; R.position.copy(v.pos).addScaledVector(v.up, 0.7).addScaledVector(v.fwd, -1); R.quaternion.copy(this.root.quaternion); R.v.copy(v.vel).multiplyScalar(0.94); }
   /** e 모인 양 0~1, drift 모으는 세기 0~1, burn 쓰는 중 0~1 */
   update(e, drift, burn, dt, t) {
     this.e += (e - this.e) * (1 - Math.exp(-(burn > 0 ? 12 : 9) * dt)); this.burn += (burn - this.burn) * (1 - Math.exp(-10 * dt)); this.flash = Math.max(0, this.flash - dt * 3.2);
-    const E = this.e, on = THREE.MathUtils.clamp((E - 0.16) / 0.8, 0, 1), beat = E > 0.97 ? 0.85 + 0.15 * Math.sin(t * 13) : 1;
+    const E = this.e, lv = burn > 0 ? this.fired || 1 : stage(e); if (burn <= 0 && lv > this.lv && lv > 1 && !this.wasBurn) { this.flash = Math.max(this.flash, 0.4); this.lv = lv; this.wave(0.35 + 0.15 * lv); this.up?.(lv); } this.wasBurn = burn > 0; this.lv = lv; this.lvs += (lv - this.lvs) * (1 - Math.exp(-14 * dt)); U.uLv.value = this.lvs; const pw = [0.1, 0.3, 0.62, 1][lv], beat = E > 0.97 ? 0.85 + 0.15 * Math.sin(t * 13) : 1;
     U.uE.value = E; U.uBurn.value = this.burn; U.uFlash.value = this.flash; this.flow = (this.flow || 0) + dt * (burn > 0 ? -3.2 : 1); U.uFlow.value = this.flow % 1000; U.uT.value = t % 1000; // 쓸 때는 빛이 앞에서 뒤로 빠져나감
     this.root.updateMatrixWorld(); U.uCarInv.value.copy(this.root.matrixWorld).invert();
-    this.flame.material.uniforms.uOn.value = on; this.flame.visible = on + this.burn > 0.01; this.arcs.update(Math.min(1, Math.max(E * 0.9, this.burn) + this.flash * 0.8), drift, dt, (i) => this.tint(Math.max(E, this.burn), i * 0.7 + t * 2));
+    this.flame.visible = this.lvs > 1.02 || this.burn > 0.01; this.arcs.update(E < 0.03 && burn <= 0 ? 0 : Math.min(1, pw + this.flash * 0.6), drift, dt, (i) => this.tint(Math.max(E, this.burn), i * 0.7 + t * 2));
     this.col.copy(this.tint(Math.max(E, this.burn), t * 0.6));
-    this.light.color.copy(this.col); this.light.intensity = (E * 15 * beat + this.burn * 16 + this.flash * 90);
-    this.pool.material.color.copy(this.col).multiplyScalar((E * 0.15 * beat + drift * 0.06 + this.burn * 0.14 + this.flash * 0.3));
+    this.light.color.copy(this.col); this.light.intensity = ((E > 0.03 ? pw : 0) * 20 * beat + this.burn * 8 + this.flash * 80);
+    this.pool.material.color.copy(this.col).multiplyScalar(((E > 0.03 ? pw * pw : 0) * 0.3 * beat + drift * 0.05 + this.burn * 0.08 + this.flash * 0.25));
     // 쓰는 동안: 분사 + 처음에 고리
     this.jet.visible = this.burn > 0.03; if (this.jet.visible) { this.jet.material.uniforms.k.value = this.burn * 0.8; this.jet.scale.set(1.15, 0.75, 2.6 + 3.4 * this.burn + 0.35 * Math.sin(t * 31)); }
     const R = this.ring; R.t += dt; R.visible = R.t < 0.45; if (R.visible) { const q = R.t / 0.45; R.position.addScaledVector(R.v, dt); R.scale.setScalar(1.2 + 6.5 * (1 - (1 - q) ** 2)); R.material.uniforms.k.value = R.k0 * (1 - q) ** 1.5; }
@@ -189,7 +191,7 @@ export class Energy {
     // 바퀴 자국과 쓸 때 남는 꼬리
     const v = this.p.view; this.side.crossVectors(v.fwd, v.up).normalize();
     [-1, 1].forEach((s, i) => {
-      if (drift > 0.02) this.skid[i].push(this.tmp.copy(v.pos).addScaledVector(v.up, 0.06).addScaledVector(v.fwd, -1.6).addScaledVector(this.side, s * 0.9), this.side, 0.1, 0.2 + 0.35 * E, this.tint(E, i * 0.37 + t * 1.7));
+      if (drift > 0.02) this.skid[i].push(this.tmp.copy(v.pos).addScaledVector(v.up, 0.06).addScaledVector(v.fwd, -1.6).addScaledVector(this.side, s * 0.9), this.side, 0.07 + 0.05 * lv, 0.2 + 0.3 * pw, this.tint(E, i * 0.37 + t * 1.7));
       if (this.burn > 0.05) this.tail[i].push(this.tmp.copy(v.pos).addScaledVector(v.up, 0.55).addScaledVector(v.fwd, -2.3).addScaledVector(this.side, s * 0.75), s > 0 ? v.up : this.side, 0.2, this.burn * 0.42, this.tint(1, i * 0.5 + t * 2.3));
       this.skid[i].update(dt); this.tail[i].update(dt);
     });
