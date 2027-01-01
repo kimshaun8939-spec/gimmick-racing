@@ -29,7 +29,8 @@ export const port = {
     const s = G.st; G.dist += s.v * dt; if (G.air) return this.fly(G, dt, c);
     energy.step.call(this, G, dt, c); if (G.air) return; const t = G.track; let slope = 0;
     for (const q of t.ramps) {
-      const u = (s.s - q.s) / q.len, side = Math.abs(s.x - q.x) - q.half - 0.4;
+      const u = (s.s - q.s) / q.len, outer = (s.x - q.x) * Math.sign(q.x) > 0 && Math.abs(q.x) + q.half > t.W - 2.5, side = Math.abs(s.x - q.x) - q.half - (outer ? 2.5 : 0.4); // 벽과 도약대 사이 좁은 틈으로 가면 도약대로 올라감
+      if (G.ramp === q && outer) s.x = lerp(s.x, clamp(s.x, q.x - q.half + 0.6, q.x + q.half - 0.6), ease(9, dt));
       if (G.ramp === q) { if (u >= 1 || side > 0.5) { G.ramp = null; return this.launch(G, side > 0.5 ? 0 : q.rise * 1.5 / q.len, rampH(q, Math.min(1, u)), q.cap); } s.h = rampH(q, u); slope = q.rise * 1.5 * Math.sqrt(u) / q.len; }
       else if (u > 0 && u < 1 && side < 0) { if (u < 0.3) G.ramp = q; else { s.x = q.x + Math.sign(s.x - q.x || 1) * (q.half + 0.4); s.th *= 0.9; } }
     }
