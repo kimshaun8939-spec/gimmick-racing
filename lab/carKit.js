@@ -70,7 +70,10 @@ export function shell({ Z, K, wheels, sweep = () => 0, low = 0.14 }) {
     cap(z, y0, d = 0) { return grid(40, 6, (i, j) => { const u = Math.abs(i * 2 - 1), p = top(z, u); return [p[0] * Math.sign(i * 2 - 1) * lerp(1, 0.97, j), lerp(p[1], y0, j), p[2] + d * Math.sin(j * Math.PI) ** 0.6]; }); },
     /** 바퀴집 안쪽과 테두리 */
     wells: () => wheels.flatMap((w) => both(grid(28, 1, (i, j) => { const a = i * Math.PI, z = w.z + Math.cos(a) * w.a, y = w.y + Math.sin(a) * w.a; const xi = w.x - w.t / 2 - 0.035; return [lerp(sideX(z, y) - 0.012, xi, j), lerp(y, Math.min(y, topY(z, xi) - 0.02), j), z + sweep(1, z)]; }))),
+    /** 바퀴집 안쪽 벽 (점프 때 반대편이 비치지 않게) */
+    liner: () => wheels.flatMap((w) => both(grid(16, 1, (i, j) => { const a = i * Math.PI, x = w.x - w.t / 2 - 0.035, z = w.z + Math.cos(a) * w.a; return [x, lerp(Math.min(w.y + Math.sin(a) * w.a, topY(z, x) - 0.02), low, j), z + sweep(1, z)]; }))),
     lips: (r = 0.016, out = 0) => wheels.flatMap((w) => both(tube(Array.from({ length: 19 }, (_, i) => { const a = lerp(0.02, 0.98, i / 18) * Math.PI, z = w.z + Math.cos(a) * w.a, y = Math.max(low, w.y + Math.sin(a) * w.a); return V(sideX(z, y) + out, y, z + sweep(1, z)); }), r, 40, 6))),
+    flares: (wide, out) => wheels.flatMap((w) => both(grid(26, 4, (i, j) => { const k = Math.round(j * 4), r = w.a + [0.0, 0.004, 0.03, wide * 0.8, wide][k], a = lerp(0.0, 1, i) * Math.PI, z = w.z + Math.cos(a) * r, y = Math.min(F.s(z) + 0.01, Math.max(low, w.y + Math.sin(a) * r)); return [sideX(z, y) + [-0.03, out, out, out * 0.55, -0.004][k], y, z + sweep(1, z)]; }))),
     /** 겉면을 따라가는 선 [[z,u]…] */
     topLine: (pts, r, up = 0.004, n = 30) => both(tube(pts.map(([z, u]) => V(...top(z, u, up))), r, n, 5)),
     sideLine: (pts, r, out = 0.002, n = 24) => both(tube(pts.map(([z, u]) => V(...side(z, u, out))), r, n, 5)),
@@ -81,9 +84,15 @@ export function shell({ Z, K, wheels, sweep = () => 0, low = 0.14 }) {
 export function trimMat() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.4, roughness: 0.46, envMapIntensity: 1, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => { sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW=position;'); sh.fragmentShader = 'varying vec3 vW;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-    {vec3 q=vW*46.;vec2 a=vec2(q.x+q.y*.7,q.z+q.y*.7);float fw=fwidth(a.x)+fwidth(a.y);vec2 c=floor(a);float tw=step(.5,fract((c.x+c.y)*.25));diffuseColor.rgb*=1.+(tw-.5)*.75*smoothstep(1.1,.35,fw)*step(.0045,diffuseColor.b)*step(diffuseColor.r,.05);}`); };
+    {vec3 q=vW*46.;vec2 a=vec2(q.x+q.y*.7,q.z+q.y*.7);float fw=fwidth(a.x)+fwidth(a.y);vec2 c=floor(a);float tw=step(.5,fract((c.x+c.y)*.25));diffuseColor.rgb*=1.+(tw-.5)*.75*smoothstep(1.1,.35,fw)*step(.0045,diffuseColor.b)*step(diffuseColor.r,.05);}`)
+      .replace('#include <roughnessmap_fragment>', `float vb=max(vColor.r,max(vColor.g,vColor.b)),mt=smoothstep(.05,.16,vb)*smoothstep(.75,.45,(vb-min(vColor.r,min(vColor.g,vColor.b)))/max(vb,.001)),cb=smoothstep(.0068,.011,vb);float roughnessFactor=mix(mix(.82,.42,cb),.26,mt);`).replace('#include <metalnessmap_fragment>', 'float metalnessFactor=mix(mix(.05,.35,cb),.95,mt);'); };
   m.customProgramCacheKey = () => 'labtrim'; return m;
 }
+/** 꺾인 선을 따라가는 처마 (램프·구멍 둘레의 입체): pts [[x,y,z]…], dy 선에서 떨어진 높이, out 밖으로, inn 안으로, t 두께 */
+export const eave = (pts, dy, out, inn, t) => { const n = pts.length - 1; return grid(n, 3, (i, j) => { const p = pts[Math.round(i * n)], k = Math.round(j * 3); return [p[0], p[1] + dy + (k > 1 ? t : 0), p[2] + (k === 0 || k === 3 ? inn : -out)]; }); };
+const ABC = { V: [[0, 1, 0.5, 0], [0.5, 0, 1, 1]], O: [[0, 0, 0, 1], [0, 1, 1, 1], [1, 1, 1, 0], [1, 0, 0, 0]], L: [[0, 1, 0, 0], [0, 0, 1, 0]], T: [[0, 1, 1, 1], [0.5, 1, 0.5, 0]], E: [[0, 0, 0, 1], [0, 1, 1, 1], [0, 0.5, 0.8, 0.5], [0, 0, 1, 0]], M: [[0, 0, 0, 1], [0, 1, 0.5, 0.45], [0.5, 0.45, 1, 1], [1, 1, 1, 0]], B: [[0, 0, 0, 1], [0, 1, 0.9, 1], [0, 0.5, 1, 0.5], [0, 0, 1, 0], [0.95, 1, 0.95, 0]], R: [[0, 0, 0, 1], [0, 1, 1, 1], [1, 1, 1, 0.5], [1, 0.5, 0, 0.5], [0.4, 0.5, 1, 0]] };
+/** 뒤에서 읽히는 글자판 (+x가 왼쪽). z(x) 면의 위치 */
+export const badge = (text, y, h, gap, z, r = 0.006) => [...text].flatMap((ch, n) => { const w = h * 0.72, x0 = ((text.length - 1) / 2 - n) * gap + w / 2; return ABC[ch].flatMap(([a, b, c, d]) => { const p = (u, v) => { const x = x0 - u * w; return [x, y + v * h, z(x)]; }; return wire([p(a, b), p(c, d)], r, 4); }); });
 export const CARBON = '#141820', DARK = '#040507', GUN = '#5c6472';
 export const glow = (c) => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
 /** 추진 불길: 원뿔. sharp = 마디가 또렷한 플라스마, 아니면 일렁이는 불 */
@@ -100,9 +109,12 @@ export function makeWheels(parent, WH, o) {
   return WH.flatMap((w) => [-1, 1].map((s) => {
     const hub = new THREE.Group(), spin = new THREE.Group(); hub.position.set(s * w.x, w.y, w.z); hub.add(spin); parent.add(hub); const R = w.r, h = w.t / 2, Rr = R * 0.76, L = (pts, n = 44) => new THREE.LatheGeometry(pts.map(([r, x]) => new THREE.Vector2(r, x)), few(n, 8)).rotateZ(-Math.PI / 2 * s);
     const add = (g, m, to) => { const q = new THREE.Mesh(g, m); to.add(q); return q; };
+    // 옆면 색 띠, 볼트, 공기 덮개
+    const arc = (a0, a1, r0, r1, x, n = 8) => grid(n, 1, (i, j) => { const a = lerp(a0, a1, i), q = lerp(r0, r1, j); return [x, Math.sin(a) * q, Math.cos(a) * q]; });
+    const deco = Q === 1 ? [dye(o.mark, [0, 1, 2].map((i) => arc(i * 2.094, i * 2.094 + 0.8, R * 0.835, R * 0.868, s * h * 1.045))), dye('#9aa2b0', Array.from({ length: 10 }, (_, i) => new THREE.CylinderGeometry(0.0085, 0.0085, 0.014, 5).rotateZ(Math.PI / 2).translate(s * h * 1.04, Math.sin(i * 0.6283) * Rr * 0.985, Math.cos(i * 0.6283) * Rr * 0.985))), dye('#3a4260', o.aero ? Array.from({ length: o.n }, (_, i) => { const a = (i + o.aero) / o.n * 6.2832; return arc(a - 0.36, a + 0.36, Rr * 0.66, Rr * 0.9, s * (h * 0.82 - o.dish * 0.12), 6); }) : [])] : [];
     // 고무: 둥근 어깨와 물길 두 줄, 안쪽 어두운 통, 브레이크 원판
     const tread = [[Rr, h * 0.98], [R * 0.8, h * 1.03], [R * 0.93, h * 1.0], [R * 0.985, h * 0.88]]; if (Q === 1) for (const g of [0.36, -0.36]) tread.push([R, h * (g + 0.07)], [R * 0.975, h * (g + 0.06)], [R * 0.975, h * (g - 0.06)], [R, h * (g - 0.07)]); tread.push([R * 0.985, -h * 0.88], [R * 0.93, -h], [Rr, -h]);
-    add(merge([dye('#0c0d10', L(tread)), dye('#050608', L([[Rr, -h], [0.02, -h * 0.5]], 24)), dye('#8a909a', L([[R * 0.3, h * 0.1], [R * 0.6, h * 0.1], [R * 0.6, h * 0.0], [R * 0.3, h * 0.0]], 36)), dye('#23262c', Array.from({ length: Q === 1 ? 12 : 0 }, (_, i) => box(0.006, R * 0.2, 0.014, s * h * 0.12, 0, 0, 0.5).translate(0, R * 0.45, 0).applyMatrix4(new THREE.Matrix4().makeRotationX(i / 12 * 6.2832))))]), trim, spin);
+    add(merge([deco, dye('#0c0d10', L(tread)), dye('#050608', L([[Rr, -h], [0.02, -h * 0.5]], 24)), dye('#8a909a', L([[R * 0.3, h * 0.1], [R * 0.6, h * 0.1], [R * 0.6, h * 0.0], [R * 0.3, h * 0.0]], 36)), dye('#23262c', Array.from({ length: Q === 1 ? 12 : 0 }, (_, i) => box(0.006, R * 0.2, 0.014, s * h * 0.12, 0, 0, 0.5).translate(0, R * 0.45, 0).applyMatrix4(new THREE.Matrix4().makeRotationX(i / 12 * 6.2832))))]), trim, spin);
     // 휠: 살은 바깥 면 모양을 눌러 오목하게
     const sp = []; for (let i = 0; i < o.n; i++) for (const d of o.twin ? [-o.twin, o.twin] : [0]) {
       const out = o.spoke, pts = [...out.map(([r, q]) => [q * R, r * Rr]), ...[...out].reverse().map(([r, q]) => [-q * R, r * Rr])], g = ext(pts.map(([z, y]) => [z + (o.lean || 0) * (y - 0.3 * Rr), y]), 0.02, 0.006, 1, new THREE.Matrix4().makeBasis(V(0, 0, 1), V(0, 1, 0), V(s, 0, 0)));
