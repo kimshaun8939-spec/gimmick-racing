@@ -144,7 +144,7 @@ function frame(dt) {
   if (G.sayT && G.t > G.sayT) { $('#pill').className = $('#pill').className.replace('on', ''); G.sayT = 0; }
 }
 function loop(now) {
-  raf = requestAnimationFrame(loop); if (!G) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; if (document.hidden) return;
+  raf = requestAnimationFrame(loop); if (!G) return; const dt = clamp((now - last) / 1000, 0, 0.05); last = now; if (document.hidden) return;
   // 느린 컴퓨터면 해상도를 조금 낮춤
   if (G.state === 'run') { G.frames.push(dt); if (G.frames.length > 90) { const m = [...G.frames].sort((a, b) => a - b)[45]; G.frames = []; if (m > 0.021 && pr > 0.8) { pr = Math.max(0.8, pr * 0.85); size(); } } }
   frame(dt);
