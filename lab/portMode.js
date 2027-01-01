@@ -71,8 +71,8 @@ export const port = {
     const s = G.st, t = G.track, a = G.air;
     if (a) { const r = G.net.roads.filter((r) => r !== a.from).map((r) => { const q = locate(r, a.p); return { x: q.x, d: q.s > -60 && q.s < r.length - 20 && q.h > -6 ? Math.abs(q.x) + Math.max(0, -q.s) * 0.1 - (r.route && G.plan.includes(r.route.id) ? 12 : 0) : 1e9, r, s: q.s }; }).sort((a, b) => a.d - b.d)[0]; const jump = this.orbJump(G); if (!r || r.d > 60) return { steer: 0, jump }; const f = r.r.frame(r.s + 10), th = Math.atan2(a.d.dot(f.r), a.d.dot(f.t)); return { jump, steer: clamp((-r.x * 0.04 - th) * 3, -1, 1) }; }
     const q = t.ramps.filter((q) => s.s < q.s + q.len && q.s - s.s < 420), mine = q.find((q) => G.plan.includes(q.route.id));
-    const hold = t.ramps.some((r) => r.s > s.s && r.s - s.s < 800 && G.plan.includes(r.route.id) && r.route.need), ride = () => { const o = energy.auto(G); if (hold) o.fire = false; return o; }; if (!q.length) return ride();
-    const far = q[0].s - s.s, o = far > 190 ? ride() : {}; if (mine?.route.need) o.fire = far < 120 && G.e >= MIN && !G.burn;
-    if (!o.act) { const x = mine ? mine.x : 0; o.steer = clamp((t.curv(s.s + s.v * 0.1) * s.v + (clamp((x - s.x) * 0.05, -0.25, 0.25) - s.th) * 3.5) / Math.min(1, 66 / s.v), -1, 1); } return o;
+    const hold = t.ramps.some((r) => r.s > s.s && r.s - s.s < 800 && G.plan.includes(r.route.id) && r.route.need), ride = () => { const o = energy.auto(G); if (hold) o.fire = false; return o; }; if (!mine) return ride();
+    const far = mine.s - s.s, o = far > 190 ? ride() : {}; if (mine.route.need) o.fire = far < 120 && G.e >= MIN && !G.burn;
+    if (!o.act) o.steer = clamp((t.curv(s.s + s.v * 0.1) * s.v + (clamp((mine.x - s.x) * 0.05, -0.25, 0.25) - s.th) * 3.5) / Math.min(1, 66 / s.v), -1, 1); return o;
   },
 };
