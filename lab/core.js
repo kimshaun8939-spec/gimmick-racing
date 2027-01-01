@@ -343,7 +343,7 @@ export class Sparks {
       const o = i * 6; if (q.t <= 0) { this.col.fill(0, o, o + 6); return; }
       q.t -= dt; q.v.y -= 20 * dt; q.x.addScaledVector(q.v, dt); q.x.toArray(this.pos, o);
       for (let j = 0; j < 3; j++) this.pos[o + 3 + j] = this.pos[o + j] - q.v.getComponent(j) * 0.01;
-      const k = Math.min(1, q.t * 4); for (let j = 0; j < 2; j++) { this.col[o + j * 3] = q.c.r * k; this.col[o + 1 + j * 3] = q.c.g * k; this.col[o + 2 + j * 3] = q.c.b * k; }
+      for (let j = 0; j < 2; j++) { const k = j ? 0 : Math.min(1, q.t * 4); this.col[o + j * 3] = q.c.r * k; this.col[o + 1 + j * 3] = q.c.g * k; this.col[o + 2 + j * 3] = q.c.b * k; }
     });
     this.g.attributes.position.needsUpdate = this.g.attributes.color.needsUpdate = true;
   }

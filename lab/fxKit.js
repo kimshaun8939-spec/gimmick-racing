@@ -26,7 +26,7 @@ export function patch(m, U, st) {
       { float mx=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)),dm=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)),pn=smoothstep(.04,.2,dm),hi=smoothstep(.15,.5,mx)*pn; /* 도장: 하늘·해가 비쳐도 제 색으로 밝아지고, 아주 센 반짝임만 조금 하얗게 */
         float mz=mx<.22?mx:.22+.3*(1.-exp(-(mx-.22)*1.3));outgoingLight=mix(min(outgoingLight,vec3(1.2)),diffuseColor.rgb/max(dm,.01)*mz+vec3(.03)*smoothstep(1.6,5.,mx),hi*.96);
         float dk=(1.-pn)*(1.-smoothstep(.15,.5,dot(totalEmissiveRadiance,vec3(1.))));outgoingLight*=mix(1.,(.1+.1*(1.-exp(-max(mx-.1,0.)*2.)))/max(mx,.1),dk); /* 검은 부품·창은 반사가 세도 어둡게 */ }
-      if(uE+uBurn+uFlash>.005){ float front=mix(-3.1,3.3,uE),fill=smoothstep(front+.4,front-.4,vEn.z)*smoothstep(0.,.06,uE)*(1.-smoothstep(0.,.25,uBurn)),rim=pow(1.-clamp(abs(dot(normalize(normal),normalize(vViewPosition))),0.,1.),2.4); vec3 e=vec3(0.);
+      if(uE+uBurn+uFlash>.005){ float front=mix(-3.1,3.3,uE),fill=smoothstep(front+.4,front-.4,vEn.z)*smoothstep(0.,.06,uE)*(1.-smoothstep(0.,.6,uBurn)),rim=pow(1.-clamp(abs(dot(normalize(normal),normalize(vViewPosition))),0.,1.),2.4); vec3 e=vec3(0.);
         ${st.body} float ht=0.,wb=(en(vEn*5.+uT)-.5)*.2;for(int i=0;i<6;i++){float w=uHit[i].w;if(w<.02)continue;float d=length(vEn-uHit[i].xyz)+wb,g=-log(w)*.2;ht+=w*exp(-d*d*12.)+sqrt(w)*.75*exp(-pow((d-g*2.1)/.085,2.));} e+=ecol(uLv,vEn)*min(ht,1.5)*.9*(1.-uBurn); outgoingLight+=e; }
       #include <opaque_fragment>`);
   };

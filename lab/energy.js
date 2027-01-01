@@ -34,7 +34,7 @@ export class Energy {
     }
     this.light = new THREE.PointLight('#fff', 0, 26, 1.6); this.light.position.set(0, 1.6, -0.4); this.root.add(this.light);
     // 바닥 불빛: 볼트는 갈라진 번개 무늬, 엠버는 둥글게 일렁이는 빛
-    this.pool = new THREE.Mesh(new THREE.PlaneGeometry(7, 10).rotateX(-Math.PI / 2), mat(carId === 'ember' || K.smooth ? 'vec2 q=vP.xz/vec2(3.3,4.8);float n=en(vec3(vP.xz*1.1,uT*1.6)),r=length(q)*1.12+(n-.5)*.5+.18*(en(vec3(vP.xz*2.6,uT*2.3))-.5),v=pow(smoothstep(1.,.1,r),1.6)*(.6+.6*n);gl_FragColor=vec4(ecol(uLv,vec3(vP.x,0.,vP.z))*v*k,v*.18*min(1.,k));'
+    this.pool = new THREE.Mesh(new THREE.PlaneGeometry(7, 10).rotateX(-Math.PI / 2), mat(carId === 'ember' || K.smooth ? 'vec2 q=vP.xz/vec2(3.3,4.8);float n=en(vec3(vP.xz*1.1,uT*1.6)),r=length(q)*1.12+(n-.5)*.5+.18*(en(vec3(vP.xz*2.6,uT*2.3))-.5),v=pow(smoothstep(1.,.1,r),1.6)*(.6+.6*n);gl_FragColor=vec4(ecol(uLv,vec3(vP.x,0.,vP.z))*v*k,v*.5*min(1.,k));'
       : 'vec2 q=vP.xz/vec2(3.3,4.8);float r=length(q),a=atan(q.y,q.x),tk=floor(uT*13.),s=0.;for(int i=0;i<7;i++){float fi=float(i),b=6.2832*eh(vec3(fi,tk,1.))-3.1416,w=(en(vec3(r*9.,fi*7.,tk))-.5)*.55,d=abs(mod(a-b-w+3.1416,6.2832)-3.1416)*r;s+=smoothstep(.035,.004,d)*step(.25,eh(vec3(fi,tk,5.)));}float g=pow(max(0.,1.-r),2.);gl_FragColor=vec4((ecol(uLv,vec3(vP.x,0.,vP.z))*(g*.6+s*pow(max(0.,1.-r),.8)*1.5))*k,(g*.15+s*.3*max(0.,1.-r))*min(1.,k));')); this.pool.position.y = 0.07; this.pool.renderOrder = 2; this.pool.frustumCulled = false; this.root.add(this.pool);
     this.S = { root: this.root, view: player.view, side: this.side, tint: (x) => this.tint(x) };
   }
@@ -50,8 +50,8 @@ export class Energy {
   /** e 모인 양 0~1, drift 모으는 세기 0~1, burn 쓰는 세기 0~1, left 쓰고 남은 비율 1→0. 밖에서 넣는 값: hold(0~1) 길게 미끄러질수록 세짐, sip(0~1) 전류선을 타는 세기, lift(0~1) 점프 추진을 누르는 중. 내보내는 값: got 이번 프레임에 차가 빨아들인 알갱이 수 */
   update(e, drift, burn, dt, t, left = 1) {
     const U = this.U, S = this.S, v = this.p.view, warm = this.n++ < 2;
-    this.e += (e - this.e) * ease(burn > 0 ? 12 : 9, dt); this.burn += (burn - this.burn) * ease(burn > 0 ? 14 : 6, dt); this.flash = Math.max(0, this.flash - dt * 3.2); this.hs = (this.hs || 0) + (Math.min(1, this.hold || 0) * (drift > 0.02 ? 1 : 0) - (this.hs || 0)) * ease(5, dt);
-    const E = this.e, lv = burn > 0 ? this.fired || 1 : stage(e); if (burn <= 0 && lv > this.lv && lv > 1 && !this.wasBurn) { this.flash = Math.max(this.flash, 0.4); this.lv = lv; this.wave(0.35 + 0.15 * lv); this.up?.(lv); } this.wasBurn = burn > 0; this.lv = lv; this.lvs += (lv - this.lvs) * ease(14, dt);
+    this.e += (e - this.e) * ease(burn > 0 ? 12 : 9, dt); this.burn += (burn - this.burn) * ease(burn > 0 ? 11 : 6, dt); this.flash = Math.max(0, this.flash - dt * 3.2); this.hs = (this.hs || 0) + (Math.min(1, this.hold || 0) * (drift > 0.02 ? 1 : 0) - (this.hs || 0)) * ease(5, dt);
+    const E = this.e, lv = burn > 0 || (this.K.smooth && this.wasBurn && this.burn > 0.12) ? this.fired || 1 : stage(e); if (burn <= 0 && lv > this.lv && lv > 1 && !this.wasBurn) { this.flash = Math.max(this.flash, 0.4); this.lv = lv; this.wave(0.35 + 0.15 * lv); this.up?.(lv); } this.wasBurn = burn > 0 || (this.wasBurn && this.burn > 0.12); this.lv = lv; this.lvs += (lv - this.lvs) * ease(14, dt);
     this.full += ((e >= 0.97 && burn <= 0 ? 1 : 0) - this.full) * ease(7, dt); const pw = [0.1, 0.32, 0.62, 1][lv] * (1 + 0.35 * this.hs), beat = this.K.smooth ? 0.92 + 0.08 * Math.sin(t * 6) : this.id === 'ember' ? 0.85 + 0.15 * Math.sin(t * 9) * Math.sin(t * 5.3) : 0.8 + 0.2 * (Math.sin(Math.floor(t * 17) * 12.9) > 0 ? 1 : 0);
     if (dt > 0) this.side.crossVectors(v.up, v.fwd).normalize();
     this.flow = (this.flow || 0) + dt * (burn > 0 ? -3.2 : 1); U.uLv.value = this.lvs; U.uE.value = E; U.uBurn.value = this.burn; U.uLeft.value = burn > 0 ? left : 0; U.uFull.value = this.full; U.uHold.value = this.hs; U.uFlash.value = this.flash; U.uFlow.value = this.flow % 1000; U.uT.value = t % 1000;
@@ -63,8 +63,8 @@ export class Energy {
     }
     Object.assign(S, { E, lv, drift: burn > 0 ? 0 : drift, dir: drift, burn, b: this.burn, hold: this.hs, full: this.full, t, warm }); this.fx.update(S, dt); this.draw.update(S, dt, burn > 0 ? 0 : Math.min(1, this.sip || 0)); this.got = this.draw.got; this.jp.update(S, dt, Math.min(1, this.lift || 0));
     this.col.copy(this.tint(t * 0.6)); this.light.color.copy(this.K.smooth ? this.tc.copy(this.pal[Math.min(2, this.lv)][1]) : this.col); this.p.model.fire?.(this.tint(0.3)); const on = E > 0.03 && burn <= 0;
-    this.light.position.z = burn > 0 ? -3.4 : -0.4; this.light.intensity = (on ? pw : 0) * (this.K.smooth ? 8 : 16) * beat + (this.K.smooth ? this.burn * 4 + this.flash * 12 : this.burn * 6 + this.flash * 50);
-    this.pool.material.uniforms.k.value = (on ? pw * 0.85 : 0) * beat + this.burn * 0.3 + this.flash * 0.5; this.pool.visible = warm || this.pool.material.uniforms.k.value > 0.01;
+    this.lk = (this.lk || 0) + ((on ? pw : 0) - (this.lk || 0)) * (this.K.smooth ? ease(9, dt) : 1); this.light.position.z = -0.4 - 3 * Math.min(1, this.burn * 1.3); this.light.intensity = this.lk * (this.K.smooth ? 8 : 16) * beat + (this.K.smooth ? this.burn * 4 + this.flash * 12 : this.burn * 6 + this.flash * 50);
+    this.pool.material.uniforms.k.value = this.lk * 0.85 * beat + this.burn * 0.3 + this.flash * 0.5; this.pool.visible = warm || this.pool.material.uniforms.k.value > 0.01;
     if (this.K.smooth) return; this.jet.visible = warm || this.burn > 0.03; this.jet.material.uniforms.k.value = this.burn * 0.8; this.jet.scale.set(1.1, 0.6, 2.6 + 3.2 * this.burn);
     const R = this.ring, T = this.K.ring ? 0.4 : 0.6; R.t += dt; R.visible = warm || R.t < T; if (R.t < T) { const q = R.t / T; R.position.addScaledVector(R.v, dt); R.scale.setScalar(1.2 + (this.K.ring ? 4.2 : 4.6) * (1 - (1 - q) ** 2)); R.material.uniforms.k.value = R.k0 * (1 - q) ** 1.4; } else R.material.uniforms.k.value = 0;
   }

@@ -72,7 +72,7 @@ export const energy = {
   burst(G, dt, c) {
     const s = G.st;
     if (c.fireP) {
-      if (G.e >= MIN) { const e = G.e; G.burn = { t: 0, T: (0.7 + 2.3 * e) * G.car.tune.last, e }; G.e = 0; G.fx.fire(e); G.boost = 1; G.wins++; s.v += 5 + 17 * e * G.car.tune.top; G.sound.burst(e); G.sparkAt(G.player.view.pos, G.car.color, Math.round(20 + 60 * e)); }
+      if (G.e >= MIN) { const e = G.e; G.burn = { t: 0, T: (0.7 + 2.3 * e) * G.car.tune.last, e }; G.e = 0; G.fx.fire(e); G.boost = 1; G.wins++; s.v += 5 + 17 * e * G.car.tune.top; G.sound.burst(e); G.sparkAt(G.player.view.pos, G.car.color, Math.round(6 + 14 * e)); }
       else if (!G.burn) G.say('흰 선까지 더 모아야 해요', '');
     }
     if (G.burn) { const b = G.burn; b.t += dt; const top = 74 + 46 * b.e * G.car.tune.top; if (s.v < top) s.v += (top - s.v) * 2.6 * dt; s.v += 2 * dt; G.boost = Math.max(G.boost, 0.35 + 0.5 * b.e * (1 - b.t / b.T)); if (b.t > b.T) G.burn = null; }

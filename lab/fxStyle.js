@@ -1,8 +1,8 @@
 // 차마다의 빛깔: 볼트 = 푸른 계열, 엠버 = 붉은 주황 계열. 어떤 이펙트 모양을 쓰든 색은 여기서
 import * as THREE from 'three';
 export const COLORS = {
-  volt: { pal: [['#0c36d8', '#1a78ff'], ['#0f3fe6', '#1a78ff'], ['#1673ff', '#2fd2ff', '#3a8bff'], ['#55d4ff', '#dff8ff', '#7cc4ff']], hot: 'vec3(.82,.95,1.)',
-    c: ['vec3(.004,.07,.85)', 'vec3(.04,.42,1.)', 'vec3(.01,.22,1.)', 'vec3(.04,.7,1.)', 'vec3(.06,.42,1.)', 'vec3(.38,.86,1.)'] },
+  volt: { pal: [['#0c36d8', '#1a78ff'], ['#0f3fe6', '#1a78ff'], ['#1673ff', '#2fd2ff', '#3a8bff'], ['#4f9dff', '#dbe6ff', '#8a84ff']], hot: 'vec3(.82,.95,1.)',
+    c: ['vec3(.07,.03,.85)', 'vec3(.03,.3,1.)', 'vec3(.09,.1,1.)', 'vec3(.03,.48,1.)', 'vec3(.17,.2,1.)', 'vec3(.2,.66,1.)'] },
   ember: { pal: [['#6e0806', '#c81c0a'], ['#7c0a06', '#d8220c'], ['#d4200a', '#ff4a10', '#f0340c'], ['#ff4c0c', '#ff9440', '#ff6a18']], hot: 'vec3(1.,.78,.5)',
     c: ['vec3(.34,.006,.004)', 'vec3(.85,.05,.01)', 'vec3(.8,.04,.006)', 'vec3(1.,.17,.015)', 'vec3(1.,.11,.008)', 'vec3(1.,.4,.06)'] },
 };
@@ -18,5 +18,5 @@ export function skinTex(g) {
 }
 /** 공통으로 쓰는 길 자국. 좁은 것(바퀴) = 서로 감기는 실 가닥 둘과 옅은 번짐, 넓은 것(쓰고 지나간 길, vQ.y+2) = 가장자리 없이 일렁이는 잔광 */
 export const SKID = (car) => `${colorGLSL(car)}void main(){float wd=step(1.5,vQ.y),u=vQ.y-2.*wd,x=vQ.x,z=vQ.z,n=en(vec3(z*.55,uT*1.1,3.)),m=en(vec3(z*1.7+x*2.,x*3.+uT*1.3,8.)),br=smoothstep(1.,.9,u)*u*u,ed=1.-x*x;
-  if(wd>.5){float y=x+1.1*(n-.5)+.35*(m-.5),k=en(vec3(y*4.5,z*.3+uT*.8,1.)),v=exp(-y*y*5.)*ed*ed*(.25+.9*k*m*1.6);gl_FragColor=vec4(vC*v*br,v*.22*br);return;}
+  if(wd>.5){float y=x+1.1*(n-.5)+.35*(m-.5),k=en(vec3(y*4.5,z*.3+uT*.8,1.)),v=exp(-y*y*5.)*ed*ed*(.25+.9*k*m*1.6);v/=1.+1.3*v;gl_FragColor=vec4(vC*v*br,v*.6*br);return;}
   float er=smoothstep(1.-u*1.3,1.3-u*1.3,m*.6+n*.4),a=.34*sin(z*.9+uT*2.)+.5*(n-.5),fw=fwidth(x),w1=max(.13,fw),w2=max(.1,fw),c=.13/w1*exp(-pow((x-a)/w1,2.))+.075/w2*exp(-pow((x+a*.9-.2*(m-.5))/w2,2.)),h=exp(-x*x*4.)*ed*(.25+.5*m);gl_FragColor=vec4((vC*(h*.8+c*.9)+HOT*c*c*.1*length(vC)*u)*br*er*ed,(h*.3+c*.2)*br*er);}`;
