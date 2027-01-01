@@ -90,7 +90,7 @@ export const glow = (c) => new THREE.MeshBasicMaterial({ color: c, toneMapped: f
 export function jetMat(c, sharp) {
   return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { k: { value: 0 }, t: { value: 0 }, c: { value: new THREE.Color(c) } },
     vertexShader: 'varying float z;varying vec3 p;void main(){z=-position.z;p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying float z;varying vec3 p;uniform float k,t;uniform vec3 c;void main(){float s=${sharp ? '.55+.45*pow(abs(sin(z*15.-t*3.)),3.)' : '.75+.25*sin(z*11.-t*38.+sin(atan(p.y,p.x)*3.+t*9.)*1.6)'};vec3 q=mix(vec3(1.,.97,.95),c*1.3,smoothstep(0.,${sharp ? '.5' : '.3'},z));gl_FragColor=vec4(q*pow(max(0.,1.-z),1.5)*s*k*1.5,1.);}` });
+    fragmentShader: `varying float z;varying vec3 p;uniform float k,t;uniform vec3 c;void main(){float s=${sharp ? '.55+.45*pow(abs(sin(z*15.-t*3.)),3.)' : '.75+.25*sin(z*11.-t*38.+sin(atan(p.y,p.x)*3.+t*9.)*1.6)'};vec3 q=mix(mix(c,vec3(1.,.97,.95),${sharp ? '.3' : '.6'}),c*1.2,smoothstep(0.,${sharp ? '.25' : '.3'},z));gl_FragColor=vec4(q*pow(max(0.,1.-z),1.5)*s*k*1.5,1.);}` });
 }
 export const jetGeo = (r, sides) => new THREE.CylinderGeometry(r, 0.001, 1, sides, 8, true).rotateX(Math.PI / 2).translate(0, 0, -0.5);
 

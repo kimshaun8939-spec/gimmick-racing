@@ -20,7 +20,7 @@ const sweep = (q, z) => { const a = Math.abs(q); return -0.2 * a ** 2.2 * smooth
 export const createEmber = ({ paint, lite } = {}) => lite ? lighten(() => build(paint, true)) : build(paint, false);
 function build(paint, lite) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const P = new THREE.MeshPhysicalMaterial({ color: '#ffffff', vertexColors: true, metalness: 0.5, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.05, emissive: '#5a0206', emissiveIntensity: 0.45, envMapIntensity: 1.05, side: THREE.DoubleSide });
+  const P = new THREE.MeshPhysicalMaterial({ color: '#ffffff', vertexColors: true, metalness: 0.5, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.05, emissive: '#5a0206', emissiveIntensity: 0.45, envMapIntensity: 0.8, side: THREE.DoubleSide });
   const trim = trimMat(), glass = new THREE.MeshPhysicalMaterial({ color: '#120a08', metalness: 0.3, roughness: 0.05, clearcoat: 1, envMapIntensity: 1.4, transparent: true, opacity: 0.68, depthWrite: false, side: THREE.DoubleSide });
   const head = glow('#fff1d6'), tail = glow('#ff2a12'), line = glow('#ff9a2e'), hot = glow('#ff6a14');
   const add = (g, m, to = body) => { const o = new THREE.Mesh(Array.isArray(g) ? merge(g) : g, m); to.add(o); return o; };
@@ -97,13 +97,13 @@ function build(paint, lite) {
   for (const s of [-1, 1]) { const o = add(jetGeo(0.04, 10), jm); o.position.set(s * 1.1, 0.215, -0.74); o.rotation.y = -s * 0.5 + Math.PI * 0; jets.push(o); }
 
   const wheels = makeWheels(body, WH, { trim, line, n: 6, lean: 0, dish: 0.1, spoke: [[0.1, 0.1], [0.42, 0.055], [0.7, 0.07], [0.98, 0.15]], rim: '#d8952c', rimDark: '#1c1512', caliper: '#e01a1a' });
-  const C0 = P.color.clone(), C1 = new THREE.Color('#5a2a26'), H0 = new THREE.Color('#3a0c04'), c = new THREE.Color();
+  const C0 = P.color.clone(), C1 = new THREE.Color('#d8a49a'), H0 = new THREE.Color('#3a0c04'), c = new THREE.Color();
   return rig({
     paint: P, root, body, wheels, line, jet: jm, jets, jetLen: 0.85, rise: 7, fall: 4,
     pose(o, k, v, dt, t) {
       body.position.y = -0.02 * o; body.rotation.x = -0.012 * o;
       for (const m of [...feathers, open]) m.morphTargetInfluences[0] = o; petalG.scale.z = 0.55 + 0.55 * o;
-      hot.color.copy(H0).lerp(jm.uniforms.c.value, k).multiplyScalar(1 + (0.5 + 0.15 * Math.sin(t * 23)) * k); P.color.lerpColors(C0, C1, k); P.emissiveIntensity = 0.45 * (1 - k);
+      hot.color.copy(H0).lerp(jm.uniforms.c.value, k).multiplyScalar(1 + (0.5 + 0.15 * Math.sin(t * 23)) * k); P.color.lerpColors(C0, C1, k); P.emissiveIntensity = 0.45 * (1 - 0.4 * k);
       line.color.copy(c.setHSL(0.065 + 0.015 * Math.sin(t * 2.1), 1, 0.55)).lerp(jm.uniforms.c.value, k).multiplyScalar(0.95 + 0.8 * k);
     },
   });

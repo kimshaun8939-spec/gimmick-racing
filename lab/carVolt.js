@@ -20,7 +20,7 @@ const sweep = (q, z) => { const a = Math.abs(q); return -0.34 * a ** 1.35 * smoo
 export const createVolt = ({ paint, lite } = {}) => lite ? lighten(() => build(paint, true)) : build(paint, false);
 function build(paint, lite) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const P = new THREE.MeshPhysicalMaterial({ color: '#ffffff', vertexColors: true, metalness: 0.62, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06, iridescence: 0.7, iridescenceIOR: 1.6, iridescenceThicknessRange: [240, 420], emissive: '#1a0c6e', emissiveIntensity: 0.5, envMapIntensity: 1.05, side: THREE.DoubleSide });
+  const P = new THREE.MeshPhysicalMaterial({ color: '#ffffff', vertexColors: true, metalness: 0.62, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06, iridescence: 0.35, iridescenceIOR: 1.6, iridescenceThicknessRange: [240, 420], emissive: '#1a0c6e', emissiveIntensity: 0.5, envMapIntensity: 0.8, side: THREE.DoubleSide });
   const trim = trimMat(), glass = new THREE.MeshPhysicalMaterial({ color: '#070b18', metalness: 0.3, roughness: 0.04, clearcoat: 1, envMapIntensity: 1.5, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
   const head = glow('#e6f6ff'), tail = glow('#ff2450'), line = glow('#3ad8ff');
   const add = (g, m, to = body) => { const o = new THREE.Mesh(Array.isArray(g) ? merge(g) : g, m); to.add(o); return o; };
@@ -67,7 +67,7 @@ function build(paint, lite) {
     dye('#8d97aa', both([new THREE.TorusGeometry(0.1, 0.02, 6, 6).translate(0.17, 0.49, -2.5), new THREE.CylinderGeometry(0.1, 0.06, 0.18, 6, 1, true).rotateX(HP).rotateZ(HP / 3).translate(0.17, 0.49, -2.41)])),
   ], trim);
   // 어깨의 은빛 번개 무늬
-  add([...both(S.decal(-1.02, -1.3, (i) => 0.5 + 0.12 * i, (i) => 0.8 + 0.12 * i, 0.004, 10, 12)), ...both(S.decal(-1.36, -1.44, (i) => 0.5 + 0.04 * i, (i) => 0.84 + 0.04 * i, 0.004, 4, 12))], new THREE.MeshStandardMaterial({ color: '#dfe8ff', metalness: 0.7, roughness: 0.25, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }));
+  add([...both(S.decal(-1.02, -1.3, (i) => 0.5 + 0.12 * i, (i) => 0.8 + 0.12 * i, 0.004, 10, 12)), ...both(S.decal(-1.36, -1.44, (i) => 0.5 + 0.04 * i, (i) => 0.84 + 0.04 * i, 0.004, 4, 12))], new THREE.MeshStandardMaterial({ color: '#6f8cff', metalness: 0.7, roughness: 0.25, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }));
 
   // ---------- 등지느러미 (쓸 때 둘로 갈라짐), 뒷날개 ----------
   const finG = [-1, 1].map((s) => { const g = new THREE.Group(); g.position.set(0, 0.84, 0); body.add(g); const sh = [[-0.72, 0.1], [-1.5, 0.24], [-2.12, 0.27], [-2.2, 0.02], [-2.0, -0.14], [-1.2, -0.02]]; add([...dye(CARBON, slab(sh, s * 0.007, 0.008, 0.003))], trim, g); add([tube([[0, 0.112, -0.72], [0, 0.252, -1.5], [0, 0.283, -2.12]], 0.007, 18, 5)], line, g); return g; });
@@ -93,14 +93,14 @@ function build(paint, lite) {
   for (const s of [-1, 1]) { const o = add(jetGeo(0.07, 4), jm, ext); o.position.set(s * 0.58, 0.5, -2.56); jets.push(o); }
 
   const wheels = makeWheels(body, WH, { trim, line, ring: true, n: 5, twin: 0.2, lean: 0.35, dish: 0.07, spoke: [[0.1, 0.045], [0.5, 0.032], [0.98, 0.05]], rim: '#aeb9d6', rimDark: '#1a1e2c', caliper: '#2fd0ff' });
-  const C0 = P.color.clone(), C1 = new THREE.Color('#2c2658'), hue = new THREE.Color();
+  const C0 = P.color.clone(), C1 = new THREE.Color('#b4b0ee'), hue = new THREE.Color();
   return rig({
     paint: P, root, body, wheels, line, jet: jm, jets, jetLen: 1.25, hidden: [...blades, ext],
     pose(o, k, v, dt, t) {
       body.position.y = -0.04 * o; ext.position.z = -0.34 * o + 0.3 * (1 - k); finG.forEach((g, i) => { g.rotation.z = (i ? -1 : 1) * 0.62 * o; g.position.x = (i ? 1 : -1) * 0.05 * o; });
       wing.rotation.x = 0.1 * o; wing.position.set(0, 1.0 - 0.05 * o, -2.24 - 0.3 * o); // 낮고 납작하게 뒤로
       for (const b of blades) b.morphTargetInfluences[0] = o;
-      P.color.lerpColors(C0, C1, k); P.emissiveIntensity = 0.5 * (1 - k); hue.setHSL((0.55 + 0.09 * Math.sin(t * 0.8)) % 1, 1, 0.62); line.color.copy(hue).lerp(jm.uniforms.c.value, k).multiplyScalar(0.95 + 1.1 * k);
+      P.color.lerpColors(C0, C1, k); P.emissiveIntensity = 0.5 * (1 - 0.4 * k); hue.setHSL((0.55 + 0.09 * Math.sin(t * 0.8)) % 1, 1, 0.62); line.color.copy(hue).lerp(jm.uniforms.c.value, k).multiplyScalar(0.95 + 1.1 * k);
     },
   });
 }

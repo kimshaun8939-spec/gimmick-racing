@@ -20,9 +20,9 @@ export function patch(m, U, st) {
     prev.call(this, sh, r); Object.assign(sh.uniforms, U);
     sh.vertexShader = 'varying vec3 vEn;uniform mat4 uCarInv;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vEn=(uCarInv*modelMatrix*vec4(transformed,1.)).xyz;');
     sh.fragmentShader = 'varying vec3 vEn;uniform vec4 uHit[6];\n' + NOISE + st.ecol + (st.fns || '') + '\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
-      { float mx=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)),dm=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)),hi=smoothstep(.45,1.3,mx)*smoothstep(.04,.2,dm); /* 해를 마주 봐도 도장이 하얗게 뜨지 않고 제 색으로 밝아지게 */
-        outgoingLight=mix(outgoingLight,diffuseColor.rgb/max(dm,.01)*mx,hi*.85)*mix(1.,(.6+.4*(1.-exp(-max(mx-.6,0.))))/max(mx,.6),hi*.8);
-        float dk=(1.-smoothstep(.04,.2,dm))*(1.-smoothstep(.15,.5,dot(totalEmissiveRadiance,vec3(1.))));outgoingLight*=mix(1.,(.16+.14*(1.-exp(-max(mx-.16,0.)*2.)))/max(mx,.16),dk); /* 검은 부품·창은 반사가 세도 어둡게 */ }
+      { float mx=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b)),dm=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)),pn=smoothstep(.04,.2,dm),hi=smoothstep(.15,.5,mx)*pn; /* 도장: 하늘·해가 비쳐도 제 색으로 밝아지고, 아주 센 반짝임만 조금 하얗게 */
+        float mz=mx<.22?mx:.22+.3*(1.-exp(-(mx-.22)*1.3));outgoingLight=mix(min(outgoingLight,vec3(1.2)),diffuseColor.rgb/max(dm,.01)*mz+vec3(.03)*smoothstep(1.6,5.,mx),hi*.96);
+        float dk=(1.-pn)*(1.-smoothstep(.15,.5,dot(totalEmissiveRadiance,vec3(1.))));outgoingLight*=mix(1.,(.1+.1*(1.-exp(-max(mx-.1,0.)*2.)))/max(mx,.1),dk); /* 검은 부품·창은 반사가 세도 어둡게 */ }
       if(uE+uBurn+uFlash>.005){ float front=mix(-3.1,3.3,uE),fill=smoothstep(front+.4,front-.4,vEn.z)*smoothstep(0.,.06,uE)*(1.-smoothstep(0.,.25,uBurn)),rim=pow(1.-clamp(abs(dot(normalize(normal),normalize(vViewPosition))),0.,1.),2.4); vec3 e=vec3(0.);
         ${st.body} float ht=0.,wb=(en(vEn*5.+uT)-.5)*.2;for(int i=0;i<6;i++){float w=uHit[i].w;if(w<.02)continue;float d=length(vEn-uHit[i].xyz)+wb,g=-log(w)*.2;ht+=w*exp(-d*d*12.)+sqrt(w)*.75*exp(-pow((d-g*2.1)/.085,2.));} e+=ecol(uLv,vEn)*min(ht,1.5)*.9*(1.-uBurn); outgoingLight+=e; }
       #include <opaque_fragment>`);
@@ -81,7 +81,7 @@ export class Trails {
     L.cut = false; L.d += Math.min(d, 8); L.last.copy(c); L.q.unshift(L.q.pop()); } const q = L.q[0]; q.a.copy(c).addScaledVector(side, -w); q.b.copy(c).addScaledVector(side, w); q.t = this.life; q.k = k; q.s = L.d; if (fresh) q.c.copy(color); }
   cut() { for (const L of this.L) L.cut = true; }
   update(dt) {
-    let any = false; this.L.forEach((L, l) => L.q.forEach((q, i) => { q.t -= dt; const o = (l * this.n + i) * 2, u = q.t > 0 ? q.t / this.life : 0; if (u > 0) any = true; for (let j = 0; j < 2; j++) { const e = o + j, p = j ? q.b : q.a; this.pos[e * 3] = p.x; this.pos[e * 3 + 1] = p.y; this.pos[e * 3 + 2] = p.z; this.col[e * 3] = q.c.r * q.k; this.col[e * 3 + 1] = q.c.g * q.k; this.col[e * 3 + 2] = q.c.b * q.k; this.aq[e * 3] = j * 2 - 1; this.aq[e * 3 + 1] = u; this.aq[e * 3 + 2] = (q.s + l * 37) % 1000; } }));
+    let any = false; this.L.forEach((L, l) => L.q.forEach((q, i) => { q.t -= dt; const o = (l * this.n + i) * 2, u = q.t > 0 ? q.t / this.life : 0; if (u > 0) any = true; for (let j = 0; j < 2; j++) { const e = o + j, p = j ? q.b : q.a; this.pos[e * 3] = p.x; this.pos[e * 3 + 1] = p.y; this.pos[e * 3 + 2] = p.z; this.col[e * 3] = q.c.r * q.k; this.col[e * 3 + 1] = q.c.g * q.k; this.col[e * 3 + 2] = q.c.b * q.k; this.aq[e * 3] = j * 2 - 1; this.aq[e * 3 + 1] = u + (L.wide ? 2 : 0); this.aq[e * 3 + 2] = (q.s + l * 37) % 1000; } }));
     this.m.visible = any; if (any) for (const k of ['position', 'color', 'aQ']) this.g.attributes[k].needsUpdate = true;
   }
 }

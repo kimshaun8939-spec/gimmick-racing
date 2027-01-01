@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { NOISE, BLEND, Trails, V } from './fxKit.js';
 import { COLORS, colorGLSL, skinTex, SKID } from './fxStyle.js';
 
-const flow = (car) => car === 'ember' ? 'const float WIG=1.,SPD=.8,WID=1.3,CUR=1.,FRQ=1.;' : 'const float WIG=.42,SPD=1.7,WID=.78,CUR=.3,FRQ=1.5;';
+const flow = (car) => car === 'ember' ? 'const float WIG=1.,SPD=.8,WID=1.3,CUR=1.,FRQ=1.,WAV=1.;' : 'const float WIG=.42,SPD=1.7,WID=.78,CUR=.3,FRQ=1.5,WAV=1.5;';
 /** 본류 i가 겉면을 지나는 둘레각 (어깨 → 창 둘레 → 옆구리), 단계마다 2·4·6줄 */
 const TRUNK = `
 float tr(float i,float s){float b=i<.5?.62:i<1.5?2.52:i<2.5?1.2:i<3.5?1.94:i<4.5?.1:3.04;return b+WIG*(.17*sin(s*1.15*FRQ-uRun*1.2*SPD+i*2.1)+.08*sin(s*2.7*FRQ-uRun*2.1*SPD+i*4.3));}
@@ -21,9 +21,9 @@ export const plasma = {
       float cut=mix(-2.9,2.9,uLeft),amt=fill+uBurn*step(vEn.z,cut)*.8,pls=pow(.5+.5*sin(ps*1.6-uRun*3.*SPD),5.);
       float dk=mix(.22,1.,smoothstep(.015,.16,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))))*mix(.35,1.,smoothstep(-2.42,-2.1,vEn.z)); // 검은 부품과 뒷면은 어둡게 남겨 차 모양이 보이게
       e+=amt*dk*(col*(film*(.045+.014*uLv)+vein*(.24+.1*uLv)+tk*n2*(.3+.0*uLv)+rim*(.05+.05*uLv))+HOT*(vein*vein*.05*uLv+tc*n2*(.02+.03*uLv)+tc*pls*.06*uLv));
-      float sw=exp(-pow((ps-uFire*15.)/.55,2.));e+=(col*(.55+.9*rim)*(.4+n2)+HOT*.06)*dk*sw*step(uFire,.7)+col*uFlash*rim*.5+uBurn*col*exp(-abs(vEn.z-cut)*5.)*.35;`,
-    draw: { grain: 0, grow: 0.9, more: 16, base: 24, tail: '.85', w: (g, R) => R() < 0.22 ? 0.13 + 0.06 * R() : 0.025 + 0.045 * R(),
-      wob: 'float an=u*3.+r*40.;p+=vec3(sin(an),cos(an*.8)*.6,0.)*f*(1.-.6*u)*.22;',
+      float sw=exp(-pow((ps-uFire*15.)/.55,2.));e+=(col*(.55+.9*rim)*(.4+n2)+HOT*.06)*dk*sw*step(uFire,.7)+col*uFlash*rim*.5+uBurn*col*exp(-abs(vEn.z-cut)*5.)*.35;e/=1.+1.1*max(e.r,max(e.g,e.b));`,
+    draw: { grain: 0, grow: 0.9, more: 16, base: 24, tail: '.6', w: (g, R) => R() < 0.22 ? 0.13 + 0.06 * R() : 0.034 + 0.045 * R(),
+      wob: 'float sd=aC.x<0.?-1.:1.,A=f*(.14+.26*r)*sd,ca=cos(A),sa=sin(A),an=u*(6.+3.*r)+r*40.;p.xy=mat2(ca,sa,-sa,ca)*(p.xy-vec2(0.,.35))+vec2(0.,.35);p+=vec3(cos(an),sin(an)*.55,sin(an))*f*(1.-.7*u)*(.2+.18*r);',
       frag: 'float tp=sin(3.14159*pow(vU.x,.45)),y=vU.y/max(.06,tp),n=en(vec3(y*2.2+vS.x*40.,vU.x*5.+uT*3.,vS.x*9.)),q=y+.5*(n-.5),b=pow(max(0.,1.-abs(y)),1.4)*(.45+.9*n),c=smoothstep(.34,.0,abs(q));gl_FragColor=vec4((col*b*1.3+HOT*c*c*(.1+.5*vP))*tp*vL,b*tp*.5*vL);',
       to: (p, s, R) => p.set(s * (0.8 + 0.12 * R()), 0.4 + 0.45 * R(), -2.1 + 2.6 * R()) },
     mark: 'float a=atan(q.y,q.x),l=length(q)+(en(vec3(q*1.2,seed))-.5)*1.3,R=.5+3.4*K,n=en(vec3(q*1.6+vec2(cos(l*2.),sin(l*2.)),seed+uT*1.5)),arm=.5+.5*sin(a*3.+l*2.6-uT*7.+n*4.);v=(exp(-pow((l-R)/.5,2.))*(.2+1.2*arm*n)+.5*exp(-pow((l-R*.55)/.4,2.))*n*n)*1.5;' }),
@@ -50,26 +50,27 @@ export const plasma = {
           float sc=min(s,L-.2),far=max(0.,s-sc),hk=K<2.5?w*(K<.5?.6:.45):w;vS=s;vF=far/max(.1,len);
           vec3 c=on(sc,a,up),e=on(sc,a+y*w*1.5,up+hk*(1.-y*y))-c; // 가운데가 도톰하게 솟음
           // 차를 벗어난 부분: 볼트는 곧게, 엠버는 말리며. 끝으로 갈수록 가늘어짐
-          float o=K>2.5?0.:max(0.,s-L+.9),k=min(1.,o*.3),tw=k*(CUR*(1.3*sin(o*.4-uT*1.5+r2*6.28)+.2*o*(r1-.5))+.5*sin(o*.3-uT*2.+r2*6.));e.xy=mat2(cos(tw),sin(tw),-sin(tw),cos(tw))*e.xy*(1.+(.2+.14*CUR)*o)*(1.-.75*vF*vF);
-          ${lite ? 'e.y*=1.-.7*k;' : ''}c.z-=far;c.x+=(sin(o*.42-uT*2.6+r1*6.28)*(.08+.18*CUR)+c.x*(.02+.02*CUR)*o)*k-uPath.x*far+uPath.y*far*far*.5;c.y+=(sin(o*.4-uT*2.4+r2*6.28)*(.05+.13*CUR)-.12)*k;vec3 p=c+e;p.y=max(p.y,.09+.02*r1);
+          float o=K>2.5?0.:max(0.,s-L+.9);if(K>1.5&&K<2.5)al*=1.-smoothstep(.3,3.4,o);float k=min(1.,o*.3),tw=k*(CUR*(1.3*sin(o*.4-uT*1.5+r2*6.28)+.2*o*(r1-.5))+.5*sin(o*.3-uT*2.+r2*6.));e.xy=mat2(cos(tw),sin(tw),-sin(tw),cos(tw))*e.xy*(1.+(K>1.5?.12:.3+.06*CUR)*min(o,5.))*(1.-.75*vF*vF);
+          ${lite ? 'e.y*=1.-.7*k;' : ''}c.z-=far;c.x+=(sin(o*.42-uT*2.6+r1*6.28)*(.08+.18*CUR)+c.x*(.02+.02*CUR)*o)*k-uPath.x*far+uPath.y*far*far*.5;c.y+=(sin(o*.4-uT*2.4+r2*6.28)*(.05+.13*CUR)-.12)*k;
+          if(K<2.5){float sd=c.x+uPath.x*far<0.?-1.:1.,q=mod(floor(i*.5),3.)*2.094+K*1.3,ph=o*.95*WAV-uT*6.*WAV+q,R=k*(.17+.055*o)*(K<.5?1.:1.25);c.x+=sd*R*cos(ph)+sd*k*.1*o+.12*k*sin(o*1.6*WAV-uT*9.*WAV);c.y+=R*.75*sin(ph)+.03*o*k;}vec3 p=c+e;{float fl=.07+.02*r1;p.y=fl+log(1.+exp(min(30.,(p.y-fl)*7.)))/7.;}
           vec4 m=modelViewMatrix*vec4(p,1.);if(${lite ? 'true' : 'false'}){float g=smoothstep(12.,45.,-m.z);vec4 mc=modelViewMatrix*vec4(c,1.);m.xyz+=(m.xyz-mc.xyz)*g*1.6*(1.-k);}
           vA=al*smoothstep(.03,.12,uE+uBurn)*mix(1.,smoothstep(1.2,3.8,-m.z),step(.01,far));if(K<2.5){vec3 nv=normalize(normalMatrix*normalize(vec3(c.x,(c.y-.45)*1.15,0.)+1e-4));vA*=mix(smoothstep(.04,.34,abs(dot(nv,normalize(m.xyz)))),1.,min(1.,o*.8));}m.z+=.012;gl_Position=projectionMatrix*m;if(al<.004)gl_Position=vec4(2.,2.,2.,1.);}`,
         fragmentShader: `varying vec2 vU;varying float vS,vI,vA,vK,vF;${NOISE}${st.flow}${st.ecol}void main(){if(vA<.01)discard;float y=vU.y,a=abs(y),sp=uRun*2.1*SPD,sd=vI*31.;
           // 결: 흐름에 밀려 감기는 무늬
           float n1=en(vec3(y*1.6+sd,vS*1.1-sp,sd)),n2=en(vec3(y*(3.+2.*CUR)+n1*3.2*(.35+CUR)+sd,vS*(1.9-.8*CUR)-sp*1.5-n1*1.5,sd+5.)),th=pow(1.-abs(2.*n2-1.),3.);
-          vec3 col=ecol(uLv,vec3(vI*7.,y*.8,vS*.5));float soft=pow(max(0.,1.-a),vK>1.5&&vK<2.5?1.:.8)*smoothstep(1.,.7,a+.5*(n1-.5)),er=smoothstep(vF*1.25-.3,vF*1.25+.05,n2*.75+n1*.25),tail=pow(max(0.,1.-vF),.7);
+          vec3 col=ecol(uLv,vec3(vI*7.,y*.8,vS*.5));float soft=pow(max(0.,1.-a),vK>1.5&&vK<2.5?2.2:.8)*smoothstep(1.,.7,a+.5*(n1-.5)),er=smoothstep(vF*1.25-.3,vF*1.25+.05,n2*.75+n1*.25),tail=pow(max(0.,1.-vF),.7);
           float pl=pow(.5+.5*sin(vS*1.5-uRun*3.*SPD+vI*6.),6.),sw=exp(-pow((vS-uFire*15.)/1.2,2.))*step(uFire,1.2),c=smoothstep(.42,.0,abs(y+.55*(n1-.5)));
           vec3 o;float al;if(vK>1.5&&vK<2.5){o=col*(.15+.75*n2*n1*1.6+.5*th)*soft;al=.3*soft*n2;}
           else if(vK>2.5){o=col*soft*1.5+HOT*c*c*.7;al=.5*soft;}
-          else{o=col*soft*(.28+.75*n2+.55*th)*(1.5-.17*uLv)+HOT*(c*c*(.24+.06*uLv+.1*uFull+pl*.16*uLv+.14*uBurn*tail)+th*c*.25);al=soft*(.3+.1*uLv)*(.6+.6*n2);}
-          o+=(col+HOT*.5)*soft*sw*.9;float f=vA*er*tail;gl_FragColor=vec4(o*f,al*f);}` }));
+          else{o=col*soft*(.28+.75*n2+.55*th)*(1.5-.17*uLv)+mix(HOT,col*1.5+.06,uBurn*.8)*(c*c*(.24+.06*uLv+.1*uFull+pl*.16*uLv+.14*uBurn*tail)+th*c*.25);al=soft*(.3+.1*uLv)*(.6+.6*n2);}
+          o+=(col+HOT*.12)*soft*sw*.7;float f=vA*er*tail;gl_FragColor=vec4(o*f,al*f);}` }));
       this.m.material.addEventListener('dispose', () => map.dispose()); this.m.frustumCulled = false; this.m.renderOrder = 5; root.add(this.m);
-      if (!lite) this.skid = new Trails(scene, 3, 60, 1.2, U, SKID(car)); this.p = V();
+      if (!lite) { this.skid = new Trails(scene, 3, 60, 1.2, U, SKID(car)); this.skid.L[2].wide = true; } this.p = V();
     }
     update(S, dt) {
       this.m.visible = S.warm || S.E > 0.02 || S.b > 0.02; if (!this.skid) return;
       // 리본이 지나간 길에 잠깐 남는 잔광
-      if (S.burn > 0 && S.view.grounded !== false) this.skid.push(2, this.p.copy(S.view.pos).addScaledVector(S.view.up, 0.05).addScaledVector(S.view.fwd, -2), S.side, 1.25, 0.16 + 0.1 * S.b, S.tint(S.t), 0.8); else this.skid.L[2].cut = true;
+      if (S.burn > 0 && S.view.grounded !== false) this.skid.push(2, this.p.copy(S.view.pos).addScaledVector(S.view.up, 0.05).addScaledVector(S.view.fwd, -2), S.side, 2.3, 0.3 + 0.2 * S.b, S.tint(S.t), 0.8); else this.skid.L[2].cut = true;
       skids(this, S, dt);
     }
   },
@@ -77,6 +78,6 @@ export const plasma = {
 /** 미끄러질 때 바퀴 자국 (후보들이 같이 씀) */
 export function skids(f, S, dt, w = 1) {
   const v = S.view; if (S.dir <= 0.02) f.skid.L[0].cut = f.skid.L[1].cut = true;
-  for (const s of [-1, 1]) if (S.drift > 0.02 && v.grounded !== false) f.skid.push(s > 0 ? 1 : 0, f.p.copy(v.pos).addScaledVector(v.up, 0.06).addScaledVector(v.fwd, -1.48).addScaledVector(S.side, s * 0.95), S.side, (0.1 + 0.07 * S.lv + 0.08 * S.hold) * w, 0.45 + 0.15 * S.lv, S.tint(S.t + s * 0.5));
+  for (const s of [-1, 1]) if (S.drift > 0.02 && v.grounded !== false) f.skid.push(s > 0 ? 1 : 0, f.p.copy(v.pos).addScaledVector(v.up, 0.06).addScaledVector(v.fwd, -1.48).addScaledVector(S.side, s * 0.95), S.side, (0.12 + 0.035 * S.lv + 0.05 * S.hold) * w, 0.4 + 0.12 * S.lv, S.tint(S.t + s * 0.5));
   f.skid.update(dt);
 }

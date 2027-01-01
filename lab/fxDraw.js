@@ -24,7 +24,7 @@ export class Draw {
     if (sip) { a.set(sd * 0.5 * R(), 0.05, 1.2 + 2.6 * R()); b.set(sd * (1.5 + 0.9 * R()), 0.15 + 0.5 * R(), a.z - 2.6 - 1.5 * R()); q.d = 0.34 + 0.16 * R(); } // 전류선: 바로 밑의 선에서 옆구리를 타고 올라옴
     else if (this.v > 3 && R() < 0.5) { const k = 1 + (2.2 + 1.6 * hold) * R(); a.set(sd * (0.95 + 0.25 * R()), 0.04, -1.3).addScaledVector(w, -k); b.copy(a).addScaledVector(w, k * 0.35); b.x += sd * (0.5 + (0.6 + 0.9 * hold) * R()); b.y = 0.7 + 0.8 * R(); q.d = (0.5 + 0.22 * R()) * (1 - 0.3 * hold); } // 바퀴가 긁은 자국에서 벗겨져 올라와 쫓아옴
     else {
-      const far = 1.5 + (1.5 + 3.6 * hold) * R() ** 0.8; a.set(sd * far, R() < 0.6 ? 0.05 : 0.2 + (0.5 + 1.1 * hold) * R(), 1.2 - 3.6 * R());
+      const far = 1.5 + (1.3 + 2.2 * hold) * R() ** 0.8; a.set(sd * far, R() < 0.6 ? 0.05 : 0.2 + (0.5 + 1.1 * hold) * R(), 1.2 - 3.6 * R());
       if (this.v > 3) b.copy(a).addScaledVector(w, -(1.6 + 1.9 * R())); else { const c = 0.9 + 0.5 * R(); b.set(a.x * Math.cos(c) + a.z * Math.sin(c), a.y, a.z * Math.cos(c) - a.x * Math.sin(c)); } // 길은 뒤로 흘러가고, 차고에서는 둘레를 돎
       b.y += 0.25 + 0.55 * R(); q.d = (0.62 + 0.3 * R()) * (1 - 0.32 * hold);
     }

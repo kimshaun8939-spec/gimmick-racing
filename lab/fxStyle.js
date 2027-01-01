@@ -16,5 +16,7 @@ export function skinTex(g) {
   const { NA, NZ } = g, P = g.attributes.position, d = new Uint16Array(NA * NZ * 4), H = THREE.DataUtils.toHalfFloat; for (let i = 0; i < NA * NZ; i++) { d[i * 4] = H(P.getX(i)); d[i * 4 + 1] = H(P.getY(i)); d[i * 4 + 2] = H(P.getZ(i)); d[i * 4 + 3] = H(1); }
   const t = new THREE.DataTexture(d, NA, NZ, THREE.RGBAFormat, THREE.HalfFloatType); t.wrapS = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
-/** 공통으로 쓰는 길 자국: 매끈한 빛의 띠 */
-export const SKID = (car) => `${colorGLSL(car)}void main(){float u=vQ.y,r=abs(vQ.x),w=.75+.25*en(vec3(vQ.z*.5,uT*1.5,0.)),k=en(vec3(vQ.z*1.1,vQ.x*2.4+uT*.8,4.)),er=smoothstep(.95-u*1.3,1.25-u*1.3,k),b=smoothstep(w,w*.35,r)*er*(.55+.75*k),c=smoothstep(.26,.02,abs(vQ.x+.5*(k-.5)))*er;gl_FragColor=vec4((vC*b*1.1+HOT*c*.5*length(vC)*u)*u*u,b*.4*u*min(1.,length(vC)*2.));}`;
+/** 공통으로 쓰는 길 자국. 좁은 것(바퀴) = 서로 감기는 실 가닥 둘과 옅은 번짐, 넓은 것(쓰고 지나간 길, vQ.y+2) = 가장자리 없이 일렁이는 잔광 */
+export const SKID = (car) => `${colorGLSL(car)}void main(){float wd=step(1.5,vQ.y),u=vQ.y-2.*wd,x=vQ.x,z=vQ.z,n=en(vec3(z*.55,uT*1.1,3.)),m=en(vec3(z*1.7+x*2.,x*3.+uT*1.3,8.)),br=smoothstep(1.,.9,u)*u*u,ed=1.-x*x;
+  if(wd>.5){float y=x+1.1*(n-.5)+.35*(m-.5),k=en(vec3(y*4.5,z*.3+uT*.8,1.)),v=exp(-y*y*5.)*ed*ed*(.25+.9*k*m*1.6);gl_FragColor=vec4(vC*v*br,v*.22*br);return;}
+  float er=smoothstep(1.-u*1.3,1.3-u*1.3,m*.6+n*.4),a=.34*sin(z*.9+uT*2.)+.5*(n-.5),c=exp(-pow((x-a)/.13,2.))+.75*exp(-pow((x+a*.9-.2*(m-.5))/.1,2.)),h=exp(-x*x*4.)*ed*(.25+.5*m);gl_FragColor=vec4((vC*(h*.8+c*.9)+HOT*c*c*.1*length(vC)*u)*br*er*ed,(h*.3+c*.2)*br*er);}`;
