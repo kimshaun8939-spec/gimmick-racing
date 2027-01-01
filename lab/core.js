@@ -141,6 +141,7 @@ export function envMap(renderer) { const g = new THREE.PMREMGenerator(renderer),
 // ---------- 풍경 ----------
 export const THEMES = {
   city: { top: '#1b2f55', mid: '#e08a62', fog: '#8a6a78', ground: '#2b3040', road: '#2a2e38', line: '#ffcf5a', prop: 'tower', sun: '#ffc79a', light: 1.5, sky: '#8fa2d8' },
+  dusk: { top: '#10173a', mid: '#a5503f', fog: '#3d2a44', ground: '#1b2036', road: '#232733', line: '#f2e4cf', prop: 'tower', sun: '#ffb08a', light: 0.9, sky: '#6f7fb8' },
   desert: { top: '#3d86c4', mid: '#f6dcb0', fog: '#e9cfa6', ground: '#d3a268', road: '#51433b', line: '#fff0c8', prop: 'rock', rock: '#b9683f', sun: '#fff0d0', light: 2.4, sky: '#cfe3f5' },
   forest: { top: '#3f8fd6', mid: '#dff0f2', fog: '#c6dfe2', ground: '#6a9a4e', road: '#3c424a', line: '#ffffff', prop: 'tree', sun: '#fff6e0', light: 2.4, sky: '#d8ecff' },
   ice: { top: '#3a6fae', mid: '#e6f2fa', fog: '#d3e5f1', ground: '#eaf3f8', road: '#3a4a5e', line: '#8fe3ff', prop: 'ice', sun: '#ffffff', light: 2.2, sky: '#dcecff' },
@@ -358,6 +359,9 @@ export const sound = {
   },
   engine(v, run) { if (!this.ctx) return; const t = this.ctx.currentTime; for (const o of this.osc) o.frequency.setTargetAtTime((48 + v * 1.15) * o.k, t, 0.06); this.lp.frequency.setTargetAtTime(350 + v * 9, t, 0.1); this.eng.gain.setTargetAtTime(run ? 0.1 : 0, t, 0.1); },
   tone(f, f2, len, vol = 0.12, type = 'sine') { if (!this.ctx) return; const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f2, t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.001, t + len); o.connect(g); g.connect(this.out); o.start(); o.stop(t + len + 0.02); },
+  /** 에너지가 차는 소리: 찰수록 높아지는 낮은 웅웅거림 */
+  charge(e, load) { if (!this.ctx) return; if (!this.ch) { const c = this.ctx, g = this.chG = c.createGain(); g.gain.value = 0; g.connect(this.out); this.ch = [1, 1.498, 2.005].map((k) => { const o = c.createOscillator(); o.type = 'sine'; o.k = k; o.connect(g); o.start(); return o; }); } const t = this.ctx.currentTime; for (const o of this.ch) o.frequency.setTargetAtTime((110 + 250 * e) * o.k, t, 0.05); this.chG.gain.setTargetAtTime(load > 0.02 ? 0.03 + 0.035 * e : e * 0.012, t, 0.08); },
+  burst(e) { if (!this.ctx) return; const c = this.ctx, t = c.currentTime, L = 0.5 + e * 0.9, b = c.createBuffer(1, c.sampleRate * L, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = b; f.type = 'bandpass'; f.Q.value = 0.9; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.16); f.frequency.exponentialRampToValueAtTime(500, t + L); g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(0.16 + 0.16 * e, t + 0.05); g.gain.exponentialRampToValueAtTime(0.001, t + L); s.connect(f); f.connect(g); g.connect(this.out); s.start(); this.tone(70 + 50 * e, 38, 0.4, 0.3); this.tone(300, 1100 + 500 * e, 0.3, 0.08); },
   good(n = 0) { const f = 440 * 2 ** (Math.min(n, 9) * 2 / 12); this.tone(f, f * 1.5, 0.22, 0.13, 'triangle'); },
   bad() { this.tone(150, 55, 0.28, 0.25, 'triangle'); },
   tick() { this.tone(300, 520, 0.09, 0.09); },

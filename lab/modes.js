@@ -19,7 +19,7 @@ function rail(G, dt, steer, thMax = 0.24, push = 0) {
   if (Math.abs(s.x) > lim) { s.x = Math.sign(s.x) * lim; if (s.th * s.x > 0) s.th = 0; if (!G.auto) s.v -= 5 * dt; }
 }
 /** 길이 굽어도 차는 곧게 감. omega = 차가 도는 빠르기 (오른쪽 +) */
-function free(G, dt, omega, soft = 0) { // soft: 살짝만 느려지는 쪽 벽 (-1 왼쪽, 1 오른쪽)
+export function free(G, dt, omega, soft = 0) { // soft: 살짝만 느려지는 쪽 벽 (-1 왼쪽, 1 오른쪽)
   const s = G.st, t = G.track, k = t.curv(s.s), sd = s.v * Math.cos(s.th) / (1 - k * s.x);
   s.s += sd * dt; s.th = clamp(s.th + (omega - k * sd) * dt, -1.4, 1.4); s.x += s.v * Math.sin(s.th) * dt;
   s.latG = clamp(omega * s.v, -30, 30);
@@ -37,13 +37,13 @@ function pads(G, list, color = '#ffd24a', bonus = 3) {
   for (const p of list) { p.m = ribbon(G.track, p.s, p.s + 14, [p.x - 2.3, p.x, p.x + 2.3], 0.06, mat, 4.7); p.m.geometry.attributes.uv.needsUpdate = true; G.scene.add(p.m); }
   return () => { for (const p of list) if (!p.used && G.st.s > p.s && G.st.s < p.s + 16 && near(G.st.x, p.x, 2.9) && G.st.h < 1) { p.used = true; p.m.visible = false; G.gain(p.v || bonus, ''); } };
 }
-let AT; function arrowTex() {
+let AT; export function arrowTex() {
   if (AT) return AT; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
   g.strokeStyle = '#fff'; g.lineWidth = 24; g.lineJoin = 'miter'; g.beginPath(); g.moveTo(10, 96); g.lineTo(64, 36); g.lineTo(118, 96); g.stroke();
   AT = new THREE.CanvasTexture(c); AT.wrapT = THREE.RepeatWrapping; return AT;
 }
-const follow = (G, x, gain = 0.28) => clamp((x - G.st.x) * gain, -1, 1);
-const unlit = (color, o = {}) => new THREE.MeshBasicMaterial({ color, ...o });
+export const follow = (G, x, gain = 0.28) => clamp((x - G.st.x) * gain, -1, 1);
+export const unlit = (color, o = {}) => new THREE.MeshBasicMaterial({ color, ...o });
 
 // ---------- 1. 자석 훅 ----------
 const hook = {

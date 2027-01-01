@@ -31,3 +31,5 @@ button:focus-visible{outline:3px solid #ffd24a;outline-offset:2px}
 .load{position:fixed;inset:0;display:grid;place-items:center;background:#17202b;font-size:18px}
 @media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:560px){.grid{grid-template-columns:1fr}.menu h1{font-size:25px}.nums{grid-template-columns:repeat(2,1fr)}#pill{font-size:18px}}
 @media(max-height:480px){.box{padding:16px 20px}.how{margin:10px 0;gap:5px;font-size:15px}.box h2{font-size:21px}.nums{margin:8px 0}.rate{margin-bottom:8px}#pill{top:30%}}
+
+.card.lead{grid-column:1/-1;flex-direction:row;align-items:center}.card.lead img{width:56%;aspect-ratio:16/7}.card.lead div{padding:24px 30px}.card.lead b{font-size:28px}.card.lead p{font-size:18px}@media(max-width:700px){.card.lead{flex-direction:column;align-items:stretch}.card.lead img{width:100%}.card.lead div{padding:14px 18px 18px}.card.lead b{font-size:22px}}

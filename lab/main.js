@@ -1,9 +1,11 @@
 // 주행 방식 체험판: 목록 → 설명 → 달리기 → 결과. 주소 #hook 처럼 열면 바로 그 방식, ?auto=1 이면 시범 운전
 import * as THREE from 'three';
 import { makeTrack, buildWorld, Player, Sparks, sound, envMap, clamp, lerp, ease } from './core.js';
-import { MODES } from './modes.js';
+import { MODES as MORE } from './modes.js';
+import { energy } from './energyMode.js';
 import { createPostFx } from '../src/postFx.js';
 
+const MODES = [energy, ...MORE];
 const $ = (q) => document.querySelector(q), hud = $('#hud'), panel = $('#panel'), Q = new URLSearchParams(location.search);
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (v) => { try { localStorage.setItem('gimmick.lab', JSON.stringify(v)); } catch {} };
@@ -21,7 +23,7 @@ addEventListener('resize', size); size();
 
 // ---------- 입력 ----------
 const held = new Set(); let pressed = new Set();
-const KEYS = { KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', Space: 'act', ShiftLeft: 'act', ShiftRight: 'act', Digit1: 'm1', Digit2: 'm2', Digit3: 'm3', KeyJ: 'm1', KeyK: 'm2', KeyL: 'm3' };
+const KEYS = { KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', Space: 'act', ShiftLeft: 'act', ShiftRight: 'act', Digit1: 'm1', Digit2: 'm2', Digit3: 'm3', KeyW: 'fire', ArrowUp: 'fire', KeyE: 'fire', KeyJ: 'm1', KeyK: 'm2', KeyL: 'm3' };
 const down = (k) => { if (!held.has(k)) pressed.add(k); held.add(k); };
 addEventListener('keydown', (e) => {
   sound.start();
@@ -36,17 +38,18 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { const k = KEYS[e.code]; if (k) held.delete(k); });
 addEventListener('blur', () => held.clear());
 addEventListener('pointerdown', () => sound.start());
-const ACT = { hook: '줄', wall: '뛰기', drift: '미끄럼', near: '순간 이동', tube: '뒤집기', wave: '무겁게', smash: '돌진' };
+const ACT = { energy: '미끄럼', hook: '줄', wall: '뛰기', drift: '미끄럼', near: '순간 이동', tube: '뒤집기', wave: '무겁게', smash: '돌진' };
 function touchButtons(mode) {
   const T = $('#touch'); T.innerHTML = '';
   const add = (cls, label, k, right) => { const b = document.createElement('button'); b.className = cls; b.textContent = label; if (right != null) b.style.right = right + 'px'; const off = () => { held.delete(k); b.classList.remove('on'); }; b.onpointerdown = (e) => { e.preventDefault(); down(k); b.classList.add('on'); }; b.onpointerup = b.onpointercancel = b.onpointerleave = off; T.append(b); };
   add('l', '◀', 'l'); add('r', '▶', 'r');
   if (mode.buttons) mode.buttons.forEach((t, i) => add('m', t, 'm' + (i + 1), 20 + (2 - i) * 76)); else if (mode.how[1]) add('a', ACT[mode.id], 'act');
+  if (mode.fire) { T.lastChild.style.right = '150px'; add('a', mode.fire, 'fire'); }
 }
 let steer = 0;
 function controls(dt) {
   const want = (held.has('r') ? 1 : 0) - (held.has('l') ? 1 : 0); steer += (want - steer) * ease(want ? 14 : 18, dt);
-  const c = { steer, act: held.has('act'), actP: pressed.has('act'), m: pressed.has('m1') ? 1 : pressed.has('m2') ? 2 : pressed.has('m3') ? 3 : 0 }; pressed.clear(); return c;
+  const c = { steer, act: held.has('act'), actP: pressed.has('act'), fireP: pressed.has('fire'), m: pressed.has('m1') ? 1 : pressed.has('m2') ? 2 : pressed.has('m3') ? 3 : 0 }; pressed.clear(); return c;
 }
 
 // ---------- 달리기 ----------
@@ -63,13 +66,13 @@ async function start(mode, { auto = false } = {}) {
     mode, scene, track, world, sections, player, sound, auto, state: 'ready', t: 0, boost: 0, combo: 0, wins: 0, hits: 0, top: 0, frames: [],
     st: { s: 12, x: 0, th: 0, h: 0, v: 55, vx: 0, nose: 0, roll: 0, steer: 0 }, sparks: new Sparks(scene),
     gain(a, text) { this.st.v += a; this.boost = Math.min(1, this.boost + 0.35 + a * 0.06); this.wins++; sound.good(this.combo); if (text) this.say(text, 'good'); },
-    hit(k, text) { this.st.v *= 1 - k; this.hits++; this.boost = 0; sound.bad(); this.say(text, 'bad'); this.sparkAt(player.view.pos, '#ffb27a', 16); },
+    hit(k, text) { this.hits++; if (mode.guard?.(this, k)) return; this.st.v *= 1 - k; this.boost = 0; sound.bad(); this.say(text, 'bad'); this.sparkAt(player.view.pos, '#ffb27a', 16); },
     say(text, cls = '') { const p = $('#pill'); p.textContent = text; p.className = 'on ' + cls; this.sayT = this.t + 0.9; },
-    cue(t) { if (coarse) t = t.replace('Space', ACT[mode.id]).replace(/ \([JKL]\)/, ''); const c = $('#cue'); if (c.textContent !== t) c.textContent = t; }, info(t) { const c = $('#hInfo'); if (c.textContent !== t) c.textContent = t; },
+    cue(t) { if (coarse) t = t.replace('Space', ACT[mode.id]).replace('W ', '').replace(/ \([JKL]\)/, ''); const c = $('#cue'); if (c.textContent !== t) c.textContent = t; }, info(t) { const c = $('#hInfo'); if (c.textContent !== t) c.textContent = t; },
     sparkAt(p, col, n) { this.sparks.emit(p, player.view.vel.clone().multiplyScalar(0.7), col, n); },
     spark(col, n, side = 0) { const v = player.view, p = v.pos.clone().addScaledVector(v.up, 0.2).addScaledVector(v.fwd, -1.8); if (side) p.addScaledVector(new THREE.Vector3().crossVectors(v.fwd, v.up), side * 0.9); this.sparks.emit(p, v.vel.clone().multiplyScalar(0.75), col, n, 3); },
   };
-  window.game = G; G.post = createPostFx(renderer, scene, camera, () => coarse ? 'low' : 'high', 'lab');
+  window.game = G; G.post = createPostFx(renderer, scene, camera, () => coarse ? 'low' : 'high', mode.id === 'energy' ? 'neon' : 'lab');
   mode.build(G); $('#hName').textContent = mode.name; $('#pill').className = ''; G.cue(''); G.info('');
   $('#keys').innerHTML = mode.how.map(([k, t]) => `<div>${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')}${t}</div>`).join('') + '<div><kbd>R</kbd>처음부터 <kbd style="margin-left:8px">Esc</kbd>목록</div>';
   touchButtons(mode); hud.hidden = false; frame(0.001);
@@ -79,11 +82,11 @@ async function start(mode, { auto = false } = {}) {
   if (auto || data[mode.id]?.best) go(); else intro(mode);
 }
 function intro(mode) {
-  const k = coarse ? mode.how.map(([a, t], i) => [i ? '오른쪽 버튼' : '◀ ▶', t.replace(' (1 2 3도 돼요)', '')]) : mode.how;
-  panel.innerHTML = `<div class="sheet"><div class="box"><h2>${mode.name}</h2><p>${mode.tip}</p><div class="how">${k.map(([a, t]) => `<div><span>${(coarse ? [a] : a.split(' ')).map((x) => `<kbd>${x}</kbd>`).join('')}</span><span>${t}</span></div>`).join('')}</div><p style="margin:-6px 0 18px">가속은 자동이고 브레이크는 없어요.</p><div class="btns"><button class="main" data-a="go">달리기</button><button data-a="demo">시범 보기</button><button data-a="menu">목록</button></div></div></div>`;
+  const k = coarse ? mode.how.map(([a, t], i) => [i ? (i > 1 ? mode.fire : ACT[mode.id] || '오른쪽 버튼') : '◀ ▶', t.replace(/ \((1 2 3|↑ )도 돼요\)/, '')]) : mode.how;
+  panel.innerHTML = `<div class="sheet"><div class="box"><h2>${mode.name}</h2><p>${mode.tip}</p><div class="how">${k.map(([a, t]) => `<div><span>${(coarse ? [a] : a.split(' ')).map((x) => `<kbd>${x}</kbd>`).join('')}</span><span>${t}</span></div>`).join('')}</div><p style="margin:-6px 0 18px">가속은 자동이고 브레이크는 없어요. ${mode.note || ''}</p><div class="btns"><button class="main" data-a="go">달리기</button><button data-a="demo">시범 보기</button><button data-a="menu">목록</button></div></div></div>`;
 }
 function go() { if (!G) return; panel.innerHTML = ''; held.clear(); pressed.clear(); G.state = 'run'; sound.tone(300, 600, 0.3, 0.12); if (G.auto) G.say('시범 운전'); }
-function stop() { cancelAnimationFrame(raf); if (!G) return; G.player.dispose(); G.scene.traverse((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } o.dispose?.(); }); G.post.dispose?.(); G = null; window.game = null; sound.engine(0, false); }
+function stop() { cancelAnimationFrame(raf); if (!G) return; G.player.dispose(); G.scene.traverse((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } o.dispose?.(); }); G.post.dispose?.(); G = null; window.game = null; sound.engine(0, false); sound.charge(0, 0); }
 const BASE = 62, H = 1 / 120;
 function step(dt) {
   const s = G.st, c = G.auto ? autoControls() : controls(dt);
@@ -93,7 +96,7 @@ function step(dt) {
   s.v = clamp(s.v, 42, 140); G.top = Math.max(G.top, s.v); G.boost = Math.max(0, G.boost - dt * 1.1); G.acc = lerp(G.acc || 0, (s.v - v0) / dt, 0.05);
   if (s.s > G.track.length - 60) finish();
 }
-function autoControls() { const a = G.mode.auto(G), act = !!a.act, c = { steer: a.steer || 0, act, actP: act && !G.pa, m: a.m || 0 }; G.pa = act; return c; }
+function autoControls() { const a = G.mode.auto(G), act = !!a.act, c = { steer: a.steer || 0, act, actP: act && !G.pa, fireP: !!a.fire, m: a.m || 0 }; G.pa = act; return c; }
 let acc = 0;
 function frame(dt) {
   if (G.state === 'run') { acc += dt; while (acc >= H && G.state === 'run') { step(H); acc -= H; } }
@@ -114,7 +117,7 @@ function loop(now) {
   frame(dt);
 }
 function finish() {
-  G.state = 'done'; G.end = G.t; G.cue(''); held.clear(); sound.good(5); const m = G.mode, d = data[m.id] ||= {}, auto = G.auto; G.result = { time: +G.t.toFixed(2), avg: Math.round(G.track.length / G.t * 3.6), top: Math.round(G.top * 3.6), wins: G.wins, hits: G.hits };
+  G.state = 'done'; G.end = G.t; sound.charge(0, 0); G.cue(''); held.clear(); sound.good(5); const m = G.mode, d = data[m.id] ||= {}, auto = G.auto; G.result = { time: +G.t.toFixed(2), avg: Math.round(G.track.length / G.t * 3.6), top: Math.round(G.top * 3.6), wins: G.wins, hits: G.hits };
   const old = d.best; if (!auto) { d.plays = (d.plays || 0) + 1; if (!old || G.t < old) d.best = +G.t.toFixed(2); save(data); }
   const g = G, i = MODES.indexOf(m), nx = MODES[(i + 1) % MODES.length];
   setTimeout(() => { if (G !== g) return; const r = G.result;
@@ -122,7 +125,7 @@ function finish() {
 }
 function menu() {
   stop(); hud.hidden = true; history.replaceState(null, '', location.pathname + location.search);
-  panel.innerHTML = `<div class="menu"><header><div><h1>주행 방식 체험판</h1><p>브레이크 없이 달리는 방식 ${MODES.length}가지예요. 달려 보고 별점을 남겨 비교해 보세요.</p></div><a href="./">원래 게임으로</a></header><div class="grid">${MODES.map((m) => { const d = data[m.id] || {}; return `<button class="card" data-id="${m.id}"><img src="lab/img/${m.id}.jpg" alt="" loading="lazy"><div><b>${m.name}</b><p>${m.line}</p><small>${d.best ? `<i>${'★'.repeat(d.star || 0)}</i> 내 최고 ${d.best.toFixed(1)}초 · ${d.plays}번 달림` : '아직 안 달려 봤어요'}</small></div></button>`; }).join('')}</div></div>`;
+  panel.innerHTML = `<div class="menu"><header><div><h1>주행 방식 체험판</h1><p>에너지 드리프트가 새로 나왔어요. 아래에는 먼저 만든 방식 ${MORE.length}가지가 있어요.</p></div><a href="./">원래 게임으로</a></header><div class="grid">${MODES.map((m) => { const d = data[m.id] || {}; return `<button class="card${m === energy ? ' lead' : ''}" data-id="${m.id}"><img src="lab/img/${m.id}.jpg" alt="" loading="lazy"><div><b>${m.name}</b><p>${m.line}</p><small>${d.best ? `<i>${'★'.repeat(d.star || 0)}</i> 내 최고 ${d.best.toFixed(1)}초 · ${d.plays}번 달림` : '아직 안 달려 봤어요'}</small></div></button>`; }).join('')}</div></div>`;
 }
 panel.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
