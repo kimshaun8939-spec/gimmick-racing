@@ -93,8 +93,8 @@ async function start(mode, { auto = false, pick = false, race = !auto && data.ra
   window.game = G; G.post = createPostFx(renderer, scene, camera, () => coarse ? 'low' : 'high', mode.post || 'lab');
   mode.build(G); if (mode.hero && race) G.rivals = new Rivals(G, 3); $('#hName').textContent = mode.name; $('#pill').className = ''; G.cue(''); G.info('');
   $('#keys').innerHTML = mode.how.map(([k, t]) => `<div>${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')}${t}</div>`).join('') + '<div><kbd>R</kbd>처음부터 <kbd style="margin-left:8px">Esc</kbd>목록</div>';
-  touchButtons(mode); enBar.hidden = !mode.fire; { const c = FX.barColors(car.id); reserve.colors = [c[0][0], c.at(-1)[0], c.at(-1)[1]]; } hud.hidden = false; frame(0.001);
-  try { await renderer.compileAsync(scene, camera); } catch {}
+  touchButtons(mode); enBar.hidden = !mode.fire; { const c = FX.barColors(car.id); reserve.colors = [c[0][0], c.at(-1)[0], c.at(-1)[1]]; } hud.hidden = false;
+  scene.onBeforeRender(renderer); try { await renderer.compileAsync(scene, camera); } catch {} frame(0.001); // 셰이더를 먼저 나눠 만들고 나서 첫 장을 그림
   history.replaceState(null, '', location.pathname + location.search + '#' + mode.id);
   panel.innerHTML = ''; last = performance.now(); raf = requestAnimationFrame(loop);
   if (auto || (!pick && data.car && data[mode.id]?.best)) go(); else intro(mode);

@@ -70,5 +70,6 @@ export function buildCave(main, { root: outer, hazy, shade, TRI, by, kit, landMa
 
   function near(t, p, r) { return t.P.some((q) => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < r * r); }
   function nearS(t, p) { let b = 1e18, o; for (const q of S) { const d = (q[0] - p.x) ** 2 + (q[1] - p.z) ** 2; if (d < b) { b = d; o = q; } } return { s: o[4], x: (p.x - o[0]) * -o[3] + (p.z - o[1]) * o[2], u: (p.x - o[0]) * o[2] + (p.z - o[1]) * o[3], d: Math.sqrt(b) }; }
-  return { lights, inner, /** 땅 그물에서 굴과 겹치는 칸 빼기 */ hole(x, z, h) { const q = nearS(main, { x, z }); if (q.d > 110 || Math.abs(q.u) > 3.2) return false; const k = size(q.s), w = (q.x < 0 ? k.l : k.r) * 1.15 + 7 + (q.x > 0 && q.s > g0 - 10 && q.s < g1 + 10 ? 12 : 0); return Math.abs(q.x) < w && (q.x > 0 && q.s > g0 - 16 && q.s < g1 + 16 || h < main.height(q.s) + k.h * 1.25 + 2); } };
+  const box = S.reduce((b, q) => [Math.min(b[0], q[0]), Math.max(b[1], q[0]), Math.min(b[2], q[1]), Math.max(b[3], q[1])], [1e9, -1e9, 1e9, -1e9]);
+  return { lights, inner, /** 땅 그물에서 굴과 겹치는 칸 빼기 */ hole(x, z, h) { if (x < box[0] - 110 || x > box[1] + 110 || z < box[2] - 110 || z > box[3] + 110) return false; const q = nearS(main, { x, z }); if (q.d > 110 || Math.abs(q.u) > 3.2) return false; const k = size(q.s), w = (q.x < 0 ? k.l : k.r) * 1.15 + 7 + (q.x > 0 && q.s > g0 - 10 && q.s < g1 + 10 ? 12 : 0); return Math.abs(q.x) < w && (q.x > 0 && q.s > g0 - 16 && q.s < g1 + 16 || h < main.height(q.s) + k.h * 1.25 + 2); } };
 }
