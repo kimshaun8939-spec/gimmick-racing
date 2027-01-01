@@ -407,6 +407,9 @@ export const sound = {
   /** 에너지가 차는 소리: 찰수록 높아지는 낮은 웅웅거림 */
   charge(e, load) { if (!this.ctx) return; if (!this.ch) { const c = this.ctx, g = this.chG = c.createGain(); g.gain.value = 0; g.connect(this.out); this.ch = [1, 1.498, 2.005].map((k) => { const o = c.createOscillator(); o.type = 'sine'; o.k = k; o.connect(g); o.start(); return o; }); } const t = this.ctx.currentTime; for (const o of this.ch) o.frequency.setTargetAtTime((110 + 250 * e) * o.k, t, 0.05); this.chG.gain.setTargetAtTime(load > 0.02 ? 0.03 + 0.035 * e : e * 0.012, t, 0.08); },
   burst(e) { if (!this.ctx) return; const c = this.ctx, t = c.currentTime, L = 0.5 + e * 0.9, b = c.createBuffer(1, c.sampleRate * L, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = b; f.type = 'bandpass'; f.Q.value = 0.9; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.16); f.frequency.exponentialRampToValueAtTime(500, t + L); g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(0.16 + 0.16 * e, t + 0.05); g.gain.exponentialRampToValueAtTime(0.001, t + L); s.connect(f); f.connect(g); g.connect(this.out); s.start(); this.tone(70 + 50 * e, 38, 0.4, 0.3); this.tone(300, 1100 + 500 * e, 0.3, 0.08); },
+  /** 에너지 알갱이가 차에 닿는 소리: 많이 모일수록 높게, 너무 잦지 않게 */
+  sip(e) { const t = this.ctx?.currentTime; if (!t || t < (this.sipT || 0)) return; this.sipT = t + 0.07; const f = 420 + 700 * e + Math.random() * 60; this.tone(f, f * 1.35, 0.09, 0.022); },
+  leap() { this.tone(170, 620, 0.26, 0.12, 'triangle'); this.tone(90, 50, 0.22, 0.2); },
   good(n = 0) { const f = 440 * 2 ** (Math.min(n, 9) * 2 / 12); this.tone(f, f * 1.5, 0.22, 0.13, 'triangle'); },
   bad() { this.tone(150, 55, 0.28, 0.25, 'triangle'); },
   tick() { this.tone(300, 520, 0.09, 0.09); },

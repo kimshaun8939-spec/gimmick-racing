@@ -30,15 +30,15 @@ function lights(renderer) {
 }
 
 export class Garage {
-  constructor(renderer, id) {
-    this.r = renderer; this.cam = new THREE.PerspectiveCamera(31, 1, 0.1, 80); this.env = lights(renderer); this.yaw = 2.5; this.spin = 0.16; this.load(id);
+  constructor(renderer, id, fx) {
+    this.r = renderer; this.cam = new THREE.PerspectiveCamera(31, 1, 0.1, 80); this.env = lights(renderer); this.yaw = 2.5; this.spin = 0.16; this.load(id, fx);
   }
-  load(id) {
+  load(id, fx) {
     this.free(); const car = carOf(id), s = this.scene = new THREE.Scene(); this.id = car.id; s.background = new THREE.Color('#07090d'); s.environment = this.env;
     this.shadow = hall(s, new THREE.Color(car.color)); s.add(new THREE.HemisphereLight('#aab6d0', '#15171c', 0.5)); const k = new THREE.DirectionalLight('#ffffff', 1.5); k.position.set(3, 8, 5); s.add(k);
     const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), model = car.create(); s.add(model.root);
     this.view = { pos: V(0, 0.09, 0), up: V(0, 1, 0), fwd: V(0, 0, 1), vel: V(), forwardSpeed: 0, grounded: true, flying: false, mode: 'normal', steerVisual: 0, latG: 0, lonG: 0, thr: 0, brk: 0, load: 0, yawRate: 0, surface: 'road', drs: 0, boostTime: 0, cfg: { feel: {} }, rush: { active: false, k: 0 }, renderSnap: true };
-    this.fx = new Energy(s, { model, view: this.view }, car.id); this.model = model; this.t = still ? TL.fill * 0.6 : 0.6; this.time = 0; this.fired = false;
+    this.fx = new Energy(s, { model, view: this.view }, car.id, fx); this.model = model; this.t = still ? TL.fill * 0.6 : 0.6; this.time = 0; this.fired = false;
   }
   /** 차를 보여 줄 화면 칸 [x, y, 폭, 높이] */
   frame(dt, [x, y, w, h], drag) {
