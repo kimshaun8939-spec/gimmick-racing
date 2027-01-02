@@ -3,6 +3,7 @@ import { clamp, lerp, ease, ribbon } from './core.js';
 import { free, arrowTex, unlit } from './modes.js';
 import { Energy } from './energy.js';
 import { buildCity } from './cityWorld.js';
+import { buildNet } from './energyCourse.js';
 import { forked } from './fork.js';
 
 export const GRAV = 34, JUMP = 0.12; // 점프에 드는 에너지 (길게 누르면 JET초 동안 더 씀)
@@ -35,7 +36,7 @@ export const energy = {
   how: [['A D', '조향'], ['Shift', '누른 채 꺾어 메인 에너지 모으기'], ['W', '누르는 동안 메인 에너지로 가속'], ['E', '서브로 순간 가속 (가득 차면 톡: 레벨 업)'], ['Space', '에너지로 점프 (길게 누르면 더 높이)']],
   tip: '드리프트로 메인 에너지를 모으고, W를 누르는 동안 써서 빨라져요. 메인을 쓰면 서브 에너지가 차요.',
   note: '서브가 가득 차면 E를 톡 눌러 레벨을 올리거나, 꾹 눌러 순간 가속에 쓸 수 있어요.', fire: '가속', act: '드리프트', jumpKey: '점프', post: 'neon',
-  track: { W: 15, bankK: 10, pieces: [[230], [170, 105], [70], [176, -110, 6], [124, 75], [40], [130, -80], [40], [250, 160, -6], [150], [152, -95], [40], [146, 90], [262, -170, 8], [130], [146, 90], [40], [124, -75], [200, 125, -8], [290]] },
+  net: () => buildNet().main,
   arrowColor: '#ffb45a', world: buildCity,
   build(G) {
     G.st.v = G.auto ? 58 : 0; G.e = 0; G.dir = 0; G.burn = null; G.load = 0; G.slip = 0; G.swing = 0; G.skid = 0; G.air = null; G.jet = 0; G.fx = new Energy(G.scene, G.player, G.car.id, G.fxId); G.hold = 0; G.lv = 1; G.up = 0; G.sub = 0; G.tap = 0; G.rise = 0;
