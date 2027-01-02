@@ -92,9 +92,9 @@ export const energy = {
     G.mainOn = G.main; G.subOn = sub;
     if (G.main) { const d = Math.min(G.e, dt / (MAIN * T.last)); G.e -= d; G.sub = Math.min(1, G.sub + d * GIVE); if (G.sub >= 1 && !G.full) G.sound.tone(660, 1320, 0.3, 0.07, 'sine'); }
     if (sub) G.sub = Math.max(0, G.sub - dt / SUB); G.full = G.sub >= 1;
-    if (G.main || sub) { // 메인은 이어 쓸수록 세지고(1.2초), 서브는 처음부터 셈
-      const e = Math.min(1, Math.max(pow, 0.2) + dt / 1.2), top = T.base + G.up + (G.main ? (18 + 24 * e) * T.top : 0) + (sub ? 24 * T.top : 0);
-      if (s.v < top) s.v += (top - s.v) * (sub ? 4 : 1.7) * dt; else s.v -= (s.v - top) * 0.3 * dt; G.burn = { e: sub ? 1 : e, sub }; G.boost = Math.max(G.boost, sub ? 0.85 : 0.35 + 0.3 * e);
+    if (G.main || sub) { // 메인은 이어 쓸수록 세지고(0.9초), 서브는 처음부터 셈
+      const e = Math.min(1, Math.max(pow, 0.2) + dt / 0.9), top = T.base + G.up + (G.main ? (28 + 16 * e) * T.top : 0) + (sub ? 30 * T.top : 0);
+      if (s.v < top) s.v += (top - s.v) * (sub ? 5.5 : 3.2) * dt; else s.v -= (s.v - top) * 0.3 * dt; G.burn = { e: sub ? 1 : e, sub }; G.boost = Math.max(G.boost, sub ? 0.85 : 0.35 + 0.3 * e);
     } else { G.burn = null; if (!G.air) s.v -= Math.max(0, s.v - T.base - G.up) * 0.3 * dt; } // 떼면 평소 속도로 돌아옴
     G.up = lerp(G.up, STEP * (G.lv - 1), ease(4, dt)); if (G.rise > 0 && (G.rise -= dt) <= 0) { s.v += 9; G.fx.fire(0.5); G.boost = 1; G.sound.burst(0.4); } // 부품이 다 잠기면 튀어 나감
   },
