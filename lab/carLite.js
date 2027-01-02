@@ -41,7 +41,7 @@ export function lighten(make) {
   const M = new THREE.Matrix4(), X = V(), st = { fast: 0, steer: 0, roll: 0, lift: 0, spin: 0, n: 0 }, snap = (x) => 1 - (1 - x) ** 3 + 0.3 * Math.sin(x * Math.PI) * x;
   return { root: r, line: null, lite: true, fire(q) { J.c.value.copy(q); },
     sync(v, dt, time) {
-      const e = (q) => 1 - Math.exp(-q * dt), f = v.mode === 'accel' ? 1 : 0; st.fast = lerp(st.fast, f, e(f ? 8 : 4.5)); if (st.fast < 0.001) st.fast = 0; st.steer = lerp(st.steer, v.steerVisual || 0, e(14)); st.roll = lerp(st.roll, clamp((v.latG || 0) / 30, -1, 1) * 0.045, e(8)); st.lift = lerp(st.lift, v.lift || 0, e(11)); st.spin += v.forwardSpeed * dt;
+      const e = (q) => 1 - Math.exp(-q * dt), f = v.open ?? (v.mode === 'accel' ? 1 : 0); st.fast = lerp(st.fast, f, e(f ? 8 : 4.5)); if (st.fast < 0.001) st.fast = 0; st.steer = lerp(st.steer, v.steerVisual || 0, e(14)); st.roll = lerp(st.roll, clamp((v.latG || 0) / 30, -1, 1) * 0.045, e(8)); st.lift = lerp(st.lift, v.lift || 0, e(11)); st.spin += v.forwardSpeed * dt;
       r.position.copy(v.pos); X.crossVectors(v.up, v.fwd).normalize(); r.quaternion.setFromRotationMatrix(M.makeBasis(X, v.up, v.fwd)); bd.rotation.z = st.roll;
       W.forEach((w, i) => { const h = hubs[i]; w.rotation.set((st.spin / h.r) % 6.2832, h.f ? -st.steer * 0.32 : 0, h.s * (h.f ? 0.24 : 0.12) * st.lift); w.position.y = h.r - 0.06 * st.lift; });
       const k = st.fast; car.morphTargetInfluences[0] = snap(k); U.uK.value = k; U.uLine.value.copy(lineC).lerp(J.c.value, k).multiplyScalar(0.95 + k); J.k.value = k * (0.88 + 0.12 * Math.sin(time * 60)); J.t.value = time; J.l.value = Math.max(0.01, k * (1.3 + 1.3 * (v.rush?.k || 0))); jt.visible = st.n++ < 3 || k > 0.03;

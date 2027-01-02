@@ -117,9 +117,9 @@ function build(paint, lite) {
   const C0 = P.color.clone(), C1 = new THREE.Color('#d8a49a'), H0 = new THREE.Color('#3a0c04'), c = new THREE.Color();
   return rig({
     paint: P, root, body, wheels, line, jet: jm, jets, jetLen: 0.85, rise: 7, fall: 4,
-    pose(o, k, v, dt, t) {
-      body.position.y = -0.02 * o; body.rotation.x = -0.012 * o;
-      for (const m of [...feathers, open]) m.morphTargetInfluences[0] = o; petalG.scale.z = 0.55 + 0.55 * o;
+    pose(o, k, v, dt, t, [a, b, d]) { // a 깃털 날개, b 열리는 덮개와 노즐 꽃잎, d 낮아지는 차체
+      body.position.y = -0.02 * d; body.rotation.x = -0.012 * d;
+      for (const m of feathers) m.morphTargetInfluences[0] = a; open.morphTargetInfluences[0] = b; petalG.scale.z = 0.55 + 0.55 * b;
       hot.color.copy(H0).lerp(jm.uniforms.c.value, k).multiplyScalar(1 + (0.5 + 0.15 * Math.sin(t * 23)) * k); P.color.lerpColors(C0, C1, k); P.emissiveIntensity = 0.45 * (1 - 0.4 * k);
       line.color.copy(c.setHSL(0.065 + 0.015 * Math.sin(t * 2.1), 1, 0.55)).lerp(jm.uniforms.c.value, k).multiplyScalar(0.95 + 0.8 * k);
     },

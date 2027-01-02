@@ -98,7 +98,7 @@ function build(paint, lite) {
 
   // ---------- 쓸 때 펼쳐지는 칼날 ----------
   const jm = jetMat('#4db8ff', true), jets = [-1, 1].map((s) => { const o = add(jetGeo(0.085, 9), jm); o.position.set(s * 0.17, 0.49, -2.48); return o; });
-  const bladeAt = (k, i, s, l) => pose(l, [s * (0.84 - i * 0.07 + 0.1 * k), 0.79 - i * 0.03, -1.72 - i * 0.2 - 0.12 * k], [0.1 * k, -s * (0.2 + 0.24 * i) * k, -s * 0.18 * k], 0.3 + 0.9 * k), six = (fn) => [-1, 1].flatMap((s) => [0, 1, 2].map((i) => fn(s, i, 0.78 - i * 0.12)));
+  const bladeAt = (k, i, s, l) => pose(l, [s * (0.84 - i * 0.07 + 0.1 * k), 0.79 - i * 0.03, -1.72 - i * 0.2 - 0.12 * k], [0.1 * k, -s * (0.42 + 0.27 * i) * k, s * (0.3 - 0.12 * i) * k], 0.3 + 1.15 * k), six = (fn) => [-1, 1].flatMap((s) => [0, 1, 2].map((i) => fn(s, i, 0.78 - i * 0.12)));
   const blades = [morph((k) => dye(CARBON, six((s, i, L) => bladeAt(k, i, s, plate([[0, 0.14], [s * 0.1, 0.08], [s * 0.055, -L], [0, -L + 0.16]], 0, 0.012, 0.005)))), trim), morph((k) => six((s, i, L) => wire([[s * 0.1, 0.008, 0.09], [s * 0.058, 0.008, -L]], 0.007).map((g) => bladeAt(k, i, s, g))), line)]; body.add(...blades);
   const ext = new THREE.Group(); ext.position.set(0, 0, 0); body.add(ext);
   add([...dye(CARBON, both(slab([[-2.2, 0.38], [-2.5, 0.4], [-2.72, 0.52], [-2.5, 0.62], [-2.2, 0.64]], 0.8, 0.03)), box(1.56, 0.02, 0.2, 0, 0.385, -2.42)), ...dye('#8d97aa', both([new THREE.CylinderGeometry(0.085, 0.07, 0.3, lite ? 4 : 6, 1, true).rotateX(HP).translate(0.58, 0.5, -2.42), ...few(new THREE.TorusGeometry(0.085, 0.011, 5, 6).rotateZ(HP / 3).translate(0.58, 0.5, -2.57))]))], trim, ext);
@@ -108,10 +108,10 @@ function build(paint, lite) {
   const C0 = P.color.clone(), C1 = new THREE.Color('#b4b0ee'), hue = new THREE.Color();
   return rig({
     paint: P, root, body, wheels, line, jet: jm, jets, jetLen: 1.7, hidden: [...blades, ext],
-    pose(o, k, v, dt, t) {
-      body.position.y = -0.04 * o; ext.position.z = -0.34 * o + 0.3 * (1 - k); finG.forEach((g, i) => { g.rotation.z = (i ? -1 : 1) * 0.62 * o; g.position.x = (i ? 1 : -1) * 0.05 * o; });
-      wing.rotation.x = 0.1 * o; wing.position.set(0, 1.0 - 0.05 * o, -2.24 - 0.3 * o); // 낮고 납작하게 뒤로
-      for (const b of blades) b.morphTargetInfluences[0] = o;
+    pose(o, k, v, dt, t, [a, b, c]) { // a 칼날, b 꼬리와 등지느러미, c 뒷날개와 낮아지는 차체
+      body.position.y = -0.04 * c; ext.position.z = -0.34 * b + 0.3 * (1 - Math.min(1, b)); finG.forEach((g, i) => { g.rotation.z = (i ? -1 : 1) * 0.62 * b; g.position.x = (i ? 1 : -1) * 0.05 * b; });
+      wing.rotation.x = 0.1 * c; wing.position.set(0, 1.0 - 0.05 * c, -2.24 - 0.3 * c); // 낮고 납작하게 뒤로
+      for (const q of blades) q.morphTargetInfluences[0] = a;
       P.color.lerpColors(C0, C1, k); P.emissiveIntensity = 0.5 * (1 - 0.4 * k); hue.setHSL((0.55 + 0.09 * Math.sin(t * 0.8)) % 1, 1, 0.62); line.color.copy(hue).lerp(jm.uniforms.c.value, k).multiplyScalar(0.95 + 1.1 * k);
     },
   });
