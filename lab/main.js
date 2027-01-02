@@ -14,7 +14,7 @@ import * as FX from './energy.js';
 import { createPostFx } from '../src/postFx.js';
 
 /** 기록 이름: 레벨이 생긴 뒤의 기록은 예전 것과 따로 */
-const keyOf = (m) => m.hero ? m.id + '_lv' : m.id;
+const keyOf = (m) => m.hero ? m.id + '_ws' : m.id;
 const MODES = [coast, port, dam, energy, ...MORE];
 const $ = (q) => document.querySelector(q), hud = $('#hud'), panel = $('#panel'), Q = new URLSearchParams(location.search);
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
