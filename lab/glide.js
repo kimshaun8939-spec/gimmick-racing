@@ -5,7 +5,8 @@ import { clamp, lerp, spot } from './core.js';
 import { FLOW, GLOW } from './gimmicks.js';
 import { slam } from './slam.js';
 
-const FAR = 5, FULL = 3.2, COST = 0.2, SOFT = 4.5, FILL = 1.35; // 닿는 거리(차 옆면부터, m), 온전히 미는 거리, 1초에 쓰는 양
+const FAR = 5, FULL = 3.2, COST = 0.2, SOFT = 4.5; // 닿는 거리(차 옆면부터, m), 온전히 미는 거리, 1초에 쓰는 양, 벽으로 가는 각도를 눌러 주기 시작하는 거리
+const FILL = 0.55, CAR = 8; // 드리프트로 모으는 배율(늘 가득 차 있지 않게), 옆 차와 이어지는 앞뒤 거리
 const ease = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
 const pull = (gap) => ease(0.02, 0.25, gap) * (1 - ease(FULL, FAR, gap));
 const turn = (G, th) => { const s = G.st; return clamp((G.track.curv(s.s + s.v * 0.1) * s.v + (th - s.th) * 3.5) / Math.min(1, 66 / s.v), -1, 1); };
@@ -44,7 +45,7 @@ export const glide = (m) => {
     /** 가장 가까운 밀어 낼 것 */
     beside(G) {
       const s = G.st, lim = G.track.W - 1.2, sg = Math.sign(s.x) || 1; let b = { wall: true, sg, gap: lim - Math.abs(s.x), k: 0 }; b.k = pull(b.gap);
-      for (const g of root?.rivals?.all || []) if (g !== G && g.track === G.track && !g.air && !g.end && Math.abs(g.st.s - s.s) < 4 && Math.abs(g.st.x - s.x) > 1.9 && Math.abs(g.st.h - s.h) < 1.2) { const d = g.st.x - s.x, gap = Math.abs(d) - 2.05, k = pull(Math.max(0.25, gap)) * (1 - ease(2.5, 4, Math.abs(g.st.s - s.s))); if (k > b.k) b = { wall: false, sg: Math.sign(d), gap: Math.max(0, gap), k }; }
+      for (const g of root?.rivals?.all || []) if (g !== G && g.track === G.track && !g.air && !g.end && Math.abs(g.st.s - s.s) < CAR && Math.abs(g.st.x - s.x) > 1.9 && Math.abs(g.st.h - s.h) < 1.2) { const d = g.st.x - s.x, gap = Math.abs(d) - 2.05, k = pull(Math.max(0.25, gap)) * (1 - ease(CAR * 0.6, CAR, Math.abs(g.st.s - s.s))); if (k > b.k) b = { wall: false, sg: Math.sign(d), gap: Math.max(0, gap), k }; }
       return b;
     },
     burst(G, dt) {
@@ -53,7 +54,7 @@ export const glide = (m) => {
       if (on) {
         if (b.wall && s.th * b.sg > 0) s.th *= 1 - Math.min(1, 7 * (1 - ease(0.3, 1.8, b.gap)) * dt); // 가까울수록 벽과 나란해짐 (가운데로 밀지는 않음)
         if (!G.burn) { if (G.t - (G.offT ?? -9) > 0.7) { G.fx.fire(0.35 + 0.5 * G.e); G.sound.tone(210, 520, 0.35, 0.07, 'triangle'); } G.burn = { t: 0, T: 1, e: Math.max(0.55, G.e), on: 0 }; }
-        const q = G.burn, T = G.car.tune, top = 74 + 46 * 0.95 * T.top; G.e = Math.max(0, G.e - COST * b.k / T.last * dt); if (s.v < top) s.v += (top - s.v) * 2.8 * b.k * dt; s.v += 1.5 * b.k * dt; q.e = Math.max(q.e, G.e); q.t = 1 - G.e / q.e; q.on = 0.2; G.boost = Math.max(G.boost, 0.3 + 0.3 * b.k); G.slams = (G.slams || 0) + b.k * dt;
+        const q = G.burn, T = G.car.tune, top = 74 + 46 * 0.95 * T.top; G.e = Math.max(0, G.e - COST * b.k / T.last * dt); if (s.v < top) s.v += (top - s.v) * 2.8 * b.k * dt; s.v += 1.5 * b.k * dt; q.e = Math.max(q.e, G.e); q.t = 1 - G.e / q.e; q.on = 0.2; G.boost = Math.max(G.boost, 0.3 + 0.3 * b.k); G.slams = (G.slams || 0) + b.k * dt; if (!b.wall) G.pal = (G.pal || 0) + dt;
       } else if (G.burn) { G.burn.on -= dt; if (G.burn.on < 0 || G.e < 0.01) { G.burn = null; G.offT = G.t; } }
     },
     draw(G, dt) {
