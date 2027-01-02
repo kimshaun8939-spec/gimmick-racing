@@ -20,7 +20,13 @@ function hall(scene, tint) {
   const disc = new THREE.Mesh(new THREE.CylinderGeometry(3.7, 3.78, 0.09, 80), new THREE.MeshStandardMaterial({ color: '#1a1d24', roughness: 0.3, metalness: 0.7 })); disc.position.y = 0.045; scene.add(disc);
   const rim = new THREE.Mesh(new THREE.RingGeometry(3.79, 3.85, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: tint })); rim.material.color = tint; rim.position.y = 0.02; scene.add(rim);
   const strip = new THREE.MeshBasicMaterial({ color: '#f4f7ff' }); for (const x of [-4.6, 4.6]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 13), strip); m.position.set(x, 9.6, 0); scene.add(m); }
-  const sh = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: canvasTex(64, 128, (g) => { g.scale(1, 2); const r = g.createRadialGradient(32, 32, 8, 32, 32, 31); r.addColorStop(0, 'rgba(0,0,0,.85)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }) })); sh.position.y = 0.1; scene.add(sh); return sh;
+  const sh = shade(3.3, 6); sh.position.y = 0.1; scene.add(sh); return sh;
+}
+const shade = (w, d) => new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, map: canvasTex(64, 128, (g) => { g.scale(1, 2); const r = g.createRadialGradient(32, 32, 8, 32, 32, 31); r.addColorStop(0, 'rgba(0,0,0,.85)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }) }));
+/** 회색 스튜디오: 가운데만 밝은 바닥이 배경색으로 스며듦 (새 게임의 홈과 차고) */
+function studio(scene) {
+  const f = new THREE.Mesh(new THREE.CircleGeometry(17, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, map: canvasTex(512, 512, (g) => { const r = g.createRadialGradient(256, 256, 0, 256, 256, 256); r.addColorStop(0, 'rgba(112,118,127,1)'); r.addColorStop(0.3, 'rgba(84,89,97,.95)'); r.addColorStop(0.65, 'rgba(52,56,62,.6)'); r.addColorStop(1, 'rgba(32,35,39,0)'); g.fillStyle = r; g.fillRect(0, 0, 512, 512); }) })); scene.add(f);
+  const s = shade(3.5, 6.3); s.position.y = 0.02; scene.add(s); return s;
 }
 /** 차에 비칠 긴 조명판 */
 function lights(renderer) {
@@ -30,20 +36,21 @@ function lights(renderer) {
 }
 
 export class Garage {
-  constructor(renderer, id, fx) {
+  constructor(renderer, id, fx, plain = false) {
+    this.plain = plain;
     this.r = renderer; this.cam = new THREE.PerspectiveCamera(31, 1, 0.1, 80); this.env = lights(renderer); this.yaw = 2.5; this.spin = 0.16; this.load(id, fx);
   }
   load(id, fx) {
-    this.free(); const car = carOf(id), s = this.scene = new THREE.Scene(); this.id = car.id; s.background = new THREE.Color('#07090d'); s.environment = this.env;
-    this.shadow = hall(s, new THREE.Color(car.color)); s.add(new THREE.HemisphereLight('#aab6d0', '#15171c', 0.5)); const k = new THREE.DirectionalLight('#ffffff', 1.5); k.position.set(3, 8, 5); s.add(k);
+    this.free(); const car = carOf(id), s = this.scene = new THREE.Scene(); this.id = car.id; s.background = new THREE.Color(this.plain ? '#202327' : '#07090d'); s.environment = this.env;
+    this.shadow = this.plain ? studio(s) : hall(s, new THREE.Color(car.color)); if (this.plain) this.yaw = -0.85; s.add(new THREE.HemisphereLight('#aab6d0', '#15171c', 0.5)); const k = new THREE.DirectionalLight('#ffffff', 1.5); k.position.set(3, 8, 5); s.add(k);
     const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), model = car.create(); s.add(model.root);
-    this.view = { pos: V(0, 0.09, 0), up: V(0, 1, 0), fwd: V(0, 0, 1), vel: V(), forwardSpeed: 0, grounded: true, flying: false, mode: 'normal', steerVisual: 0, latG: 0, lonG: 0, thr: 0, brk: 0, load: 0, yawRate: 0, surface: 'road', drs: 0, boostTime: 0, cfg: { feel: {} }, rush: { active: false, k: 0 }, renderSnap: true };
+    this.view = { pos: V(0, this.plain ? 0 : 0.09, 0), up: V(0, 1, 0), fwd: V(0, 0, 1), vel: V(), forwardSpeed: 0, grounded: true, flying: false, mode: 'normal', steerVisual: 0, latG: 0, lonG: 0, thr: 0, brk: 0, load: 0, yawRate: 0, surface: 'road', drs: 0, boostTime: 0, cfg: { feel: {} }, rush: { active: false, k: 0 }, renderSnap: true };
     this.fx = new Energy(s, { model, view: this.view }, car.id, fx); this.model = model; this.t = still ? LAST + 1 : 0.6; this.lv = 1; this.time = 0; this.fired = false;
   }
   /** 차를 보여 줄 화면 칸 [x, y, 폭, 높이] */
   frame(dt, [x, y, w, h], drag) {
     const v = this.view, W = innerWidth, H = innerHeight; this.time += dt; if (!still) this.t = (this.t + dt) % TL.end;
-    if (drag) this.yaw += drag * 0.008; else if (!still) this.yaw += this.spin * dt;
+    if (drag) this.yaw += drag * 0.008; else if (this.plain) { if (!still) this.yaw += this.spin * 0.6 * dt; } else if (!still) this.yaw += this.spin * dt;
     const t = this.t, burn = t > TL.fire && t < TL.burn, left = burn ? 1 - (t - TL.fire) / (TL.burn - TL.fire) : 0, grow = t < LAST, e = grow ? (t % STEP) / STEP : burn ? left : 0, lv = Math.min(5, 1 + Math.floor(t / STEP));
     if (lv > this.lv && !still) {  } this.lv = this.fx.level = v.level = lv;
     if (t < 0.3) this.fired = false; if (burn && !this.fired) { this.fired = true; this.fx.fire(1); }

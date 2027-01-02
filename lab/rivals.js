@@ -4,6 +4,7 @@ import { Body, clamp, ease, lerp, spot } from './core.js';
 import { CARS } from './cars.js';
 import { flame } from './energyMode.js';
 import * as FX from './energy.js';
+import { beside } from './fork.js';
 
 const mute = Object.fromEntries(['tone', 'good', 'bad', 'tick', 'burst', 'leap', 'charge', 'sip'].map((k) => [k, () => {}]));
 const NAMES = ['제트', '노바', '카이'];
@@ -53,8 +54,8 @@ export class Rivals {
   /** 겹친 차는 옆으로 밀어 내고, 뒤에서 박은 차만 앞차 속도로. 방향은 건드리지 않음 */
   bump(dt) {
     const L = this.all; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
-      const a = L[i], b = L[j]; if (a.track !== b.track || Math.abs(high(a) - high(b)) > 1.2) continue; const ds = b.st.s - a.st.s, dx = b.st.x - a.st.x; if (Math.abs(ds) > 4.5 || Math.abs(dx) > 2.05) continue;
-      const over = 2.05 - Math.abs(dx), k = (Math.sign(dx) || 1) * Math.min(over * 0.5, 5 * dt), W = a.track.W - 1.2; a.st.x = clamp(a.st.x - k, -W, W); b.st.x = clamp(b.st.x + k, -W, W);
+      const a = L[i], b = L[j]; const q = a.track === b.track ? b.st : a.track.links && beside(a, b); if (!q || Math.abs(high(a) - high(b)) > 1.2) continue; const ds = q.s - a.st.s, dx = q.x - a.st.x; if (Math.abs(ds) > 4.5 || Math.abs(dx) > 2.05) continue;
+      const over = 2.05 - Math.abs(dx), k = (Math.sign(dx) || 1) * Math.min(over * 0.5, 5 * dt), W = a.track.W - 1.2, Wb = b.track.W - 1.2; a.st.x = clamp(a.st.x - k, -W, W); b.st.x = clamp(b.st.x + k, -Wb, Wb);
       if (Math.abs(dx) < 1.3 && Math.abs(ds) > 3) { const [back, front] = ds > 0 ? [a, b] : [b, a], d = back.st.v - front.st.v; if (d > 0) { back.st.v -= d * 0.6; front.st.v += d * 0.3; if (d > 3 && (a.main || b.main)) { this.G.sound.tone(130, 60, 0.14, 0.14, 'triangle'); this.G.sparkAt(this.G.player.view.pos, '#ffd6a0', 8); } } }
     }
   }

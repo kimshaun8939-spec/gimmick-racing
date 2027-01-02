@@ -28,7 +28,7 @@ export function makeTrack({ pieces, arc = false, hill, shape = 'flat', W = 12, f
     const f = opt.f ?? 0.25, e = s + n * DS; if (opt.tag) { const t = tags[opt.tag] ||= { s0: s }; t.s1 = e; } if (opt.jump) gaps.push({ s0: s, s1: e, rise: opt.jump });
     for (let i = 0; i < n; i++) {
       const u = (i + 0.5) / n;
-      K.push(arc ? kap : kap / (1 - f) * Math.min(1, u / f, (1 - u) / f));
+      K.push(arc ? kap : kap / (1 - f) * Math.min(1, u / f, (1 - u) / f) * (1 + (opt.tight || 0) * (2 * u - 1))); // tight: 들어갈수록 좁아지는 정도
       Y.push(y + dy * (u * u * (3 - 2 * u)));
     }
     y += dy; s += n * DS;
@@ -63,22 +63,22 @@ export function pathThrough(poses) {
   return pts.map(([x, z], i) => { let j = 0; while (j < marks.length - 2 && i > marks[j + 1]) j++; const flat = j === marks.length - 2 ? 32 : 0, u = clamp((i - marks[j]) / (marks[j + 1] - marks[j] - flat) / (poses[j + 1].up || 1), 0, 1); return V().set(x, lerp(poses[j].p.y, poses[j + 1].p.y, u * u * (3 - 2 * u)), z); });
 }
 /** 촘촘한 점들을 따라가는 길 */
-export function trackThrough(pts, { W = 8, bankK = 10 }) {
+export function trackThrough(pts, { W = 8, bankK = 10, flat0 = 0, flat1 = 0 }) { // flat0·flat1: 앞·끝에서 기울이지 않는 거리 (다른 길과 겹치는 자리)
   const D = [0]; for (let i = 1; i < pts.length; i++) D.push(D[i - 1] + pts[i].distanceTo(pts[i - 1]));
   const n = Math.round(D.at(-1) / DS), P = []; for (let i = 0, j = 0; i <= n; i++) { const d = D.at(-1) * i / n; while (j < D.length - 2 && D[j + 1] < d) j++; P.push(V().lerpVectors(pts[j], pts[j + 1], (d - D[j]) / (D[j + 1] - D[j]))); }
   const k0 = P.map((p, i) => { const a = P[Math.max(0, i - 2)], b = P[Math.min(n, i + 2)]; if (i < 2 || i > n - 2) return 0; const u = Math.atan2(p.x - a.x, p.z - a.z), v = Math.atan2(b.x - p.x, b.z - p.z); return -Math.atan2(Math.sin(v - u), Math.cos(v - u)) / (DS * 2); });
   const K = k0.map((_, i) => { let t = 0, w = 0; for (let j = -4; j <= 4; j++) if (k0[i + j] !== undefined) { t += k0[i + j]; w++; } return t / w; }), turns = [];
   for (let i = 0, on = null; i <= n; i++) { const g = Math.abs(K[i]) > 0.0035 ? Math.sign(K[i]) : 0; if (on && g !== on.sign) { on.s1 = i * DS; if (on.s1 - on.s0 > 50) turns.push(on); on = null; } if (g && !on) on = { s0: i * DS, sign: g }; }
-  return surface(P, K, { W, bankK, turns });
+  return surface(P, K, { W, bankK, turns, even: (i) => clamp(Math.min(flat0 ? i * DS - flat0 : 99, flat1 ? (n - i) * DS - flat1 : 99) / 40, 0, 1) });
 }
 /** 가운데 선(P)과 휘는 정도(K)로 길 면을 만듦 */
-function surface(P, K, { W, flat = 7, rho = 15, bankK = 10, shape = 'flat', turns = [], tags = {}, gaps = [] }) {
+function surface(P, K, { W, flat = 7, rho = 15, bankK = 10, shape = 'flat', turns = [], tags = {}, gaps = [], even }) {
   const N = P.length, length = (N - 1) * DS, T = [], U = [], R = [];
   const up0 = V().set(0, 1, 0);
   for (let i = 0; i < N; i++) {
     const t = V().subVectors(P[Math.min(N - 1, i + 1)], P[Math.max(0, i - 1)]).normalize();
     let k = 0; for (let j = -8; j <= 8; j++) k += K[clamp(i + j, 0, N - 1)] / 17;
-    const b = clamp(k * bankK, -0.24, 0.24);
+    const b = clamp(k * bankK, -0.24, 0.24) * (even ? even(i) : 1);
     const r0 = V().crossVectors(t, up0).normalize(), u0 = V().crossVectors(r0, t);
     T.push(t);
     R.push(r0.clone().multiplyScalar(Math.cos(b)).addScaledVector(u0, -Math.sin(b)));
@@ -388,7 +388,7 @@ export class Player extends Body {
   update(st, dt, time, camera, pulse) {
     const v = this.view, o = this.o; this.pose(st, dt, time, pulse);
     // 카메라: 가는 방향과 길 방향의 사이
-    const want = o.fwd.clone().multiplyScalar(Math.cos(st.th * 0.6)).addScaledVector(o.right, Math.sin(st.th * 0.6)).normalize();
+    const want = o.fwd.clone().multiplyScalar(Math.cos(st.th * 0.75 + (st.look || 0))).addScaledVector(o.right, Math.sin(st.th * 0.75 + (st.look || 0))).normalize();
     if (this.first) { this.F.copy(want); this.Up.copy(o.up); } else { this.F.lerp(want, ease(9 - 5.5 * (st.soft || 0), dt)).normalize(); this.Up.lerp(o.up, ease(st.camUp || 6, dt)).normalize(); }
     const fast = clamp((st.v - 45) / 75, 0, 1), dist = 7.4 - 1.0 * fast + 1.2 * pulse + (st.calm ? 0.7 : 0) + (this.far = lerp(this.far || 0, st.camFar || 0, ease(3, dt))), hi = 2.75 + (st.calm ? 0.4 : 0) - 0.55 * fast + 0.16 * this.far;
     camera.position.copy(v.pos).addScaledVector(this.F, -dist).addScaledVector(this.Up, hi);
@@ -402,11 +402,11 @@ export class Player extends Body {
 
 // ---------- 소리 (모두 작게 합성) ----------
 export const sound = {
-  ctx: null, on: true,
+  ctx: null, on: true, vol: 1,
   start() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
-    const c = this.ctx = new A(); this.out = c.createGain(); this.out.gain.value = this.on ? 0.5 : 0; this.out.connect(c.destination);
+    const c = this.ctx = new A(); this.out = c.createGain(); this.out.gain.value = this.on ? 0.5 * this.vol : 0; this.out.connect(c.destination);
     this.eng = c.createGain(); this.eng.gain.value = 0; const lp = this.lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500; lp.connect(this.eng); this.eng.connect(this.out);
     this.osc = [1, 1.5, 2.01].map((k, i) => { const o = c.createOscillator(); o.type = i ? 'triangle' : 'sawtooth'; const g = c.createGain(); g.gain.value = [0.5, 0.35, 0.2][i]; o.connect(g); g.connect(lp); o.start(); o.k = k; return o; });
   },
@@ -420,6 +420,8 @@ export const sound = {
   leap() { this.tone(170, 620, 0.26, 0.12, 'triangle'); this.tone(90, 50, 0.22, 0.2); },
   good(n = 0) { const f = 440 * 2 ** (Math.min(n, 9) * 2 / 12); this.tone(f, f * 1.5, 0.22, 0.13, 'triangle'); },
   bad() { this.tone(150, 55, 0.28, 0.25, 'triangle'); },
+  /** 타이어가 미끄러지는 소리: 각도가 클수록 크고 높게 */
+  skid(k, v = 60) { const c = this.ctx; if (!c) return; if (!this.sk) { if (k < 0.02) return; const L = c.sampleRate * 2, b = c.createBuffer(1, L, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < L; i++) d[i] = Math.random() * 2 - 1; const s = c.createBufferSource(); s.buffer = b; s.loop = true; const g = c.createGain(); g.gain.value = 0; this.sk = [[950, 7, 1], [1900, 9, 0.35], [420, 1.2, 0.5]].map(([f, Q, a]) => { const q = c.createBiquadFilter(), h = c.createGain(); q.type = 'bandpass'; q.frequency.value = f; q.Q.value = Q; h.gain.value = a; s.connect(q); q.connect(h); h.connect(g); q.base = f; return q; }); g.connect(this.out); s.start(); this.skG = g; } const t = c.currentTime; this.skG.gain.setTargetAtTime(0.16 * k, t, 0.04); for (const q of this.sk) q.frequency.setTargetAtTime(q.base * (0.82 + 0.2 * k + 0.1 * Math.min(1, v / 90)), t, 0.05); },
   tick() { this.tone(300, 520, 0.09, 0.09); },
-  mute(m) { this.on = !m; if (this.ctx) this.out.gain.setTargetAtTime(m ? 0 : 0.5, this.ctx.currentTime, 0.03); },
+  mute(m) { this.on = !m; if (this.ctx) this.out.gain.setTargetAtTime(m ? 0 : 0.5 * this.vol, this.ctx.currentTime, 0.03); },
 };

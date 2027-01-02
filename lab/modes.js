@@ -3,6 +3,7 @@
 //   G.gain(속도, 글자) = 빨라짐, G.hit(비율, 글자) = 느려짐
 import * as THREE from 'three';
 import { clamp, lerp, ease, rng, ribbon, spot, Fleet } from './core.js';
+import { cross } from './fork.js';
 
 const V = () => new THREE.Vector3();
 const near = (a, b, r) => Math.abs(a - b) < r;
@@ -25,7 +26,7 @@ export function free(G, dt, omega, soft = 0) { // soft: 살짝만 느려지는 �
   s.latG = clamp(omega * s.v, -30, 30);
   const lim = t.W - 1.2;
   if (Math.abs(s.x) > lim) {
-    const sg = Math.sign(s.x), bite = Math.max(0, Math.sin(s.th) * sg);
+    const sg = Math.sign(s.x), bite = Math.max(0, Math.sin(s.th) * sg); if (t.links?.length && cross(G, sg)) return; // 갈림길에서는 옆 길로 이어 탐
     s.x = sg * lim; if (G.air) { if (bite > 0) s.th = -sg * 0.02; return; } // 떠 있을 때는 길 위로만 붙잡고 아프지 않음
     if (bite > 0.05 && G.mode.wall?.(G, sg, bite)) return;
     if (bite > 0.12 && G.t > (G.wallT || 0)) { G.wallT = G.t + 0.5; sg === soft ? G.hit(0.04, '긁혔어요') : G.hit(Math.min(0.22, 0.05 + bite * 0.4), '벽!'); }

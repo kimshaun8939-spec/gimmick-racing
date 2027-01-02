@@ -1,8 +1,9 @@
-// 네온 항구: 도약대로 길을 갈아타는 맵. 달리기 규칙은 energyMode.js 그대로, 공중에서는 실제 위치로 날다가 아래 있는 길에 내려앉음
+// 네온 항구: 옆으로 갈라졌다 합쳐지는 길(fork.js)과 도약대 지름길이 있는 맵. 달리기 규칙은 energyMode.js 그대로, 공중에서는 실제 위치로 날다가 아래 있는 길에 내려앉음
 import { aimMat } from './fxJump.js';
 import * as THREE from 'three';
 import { lerp, ease, clamp } from './core.js';
-import { energy, arrows, MIN, GRAV } from './energyMode.js';
+import { energy, arrows, MIN, GRAV, turnRate } from './energyMode.js';
+import { cross, guide, settle } from './fork.js';
 import { buildNet, rampH } from './portCourse.js';
 import { buildPort, SEA } from './portWorld.js';
 
@@ -14,11 +15,11 @@ function locate(t, p) {
   Q.s = s; Q.x = D.dot(f.r); Q.h = D.dot(f.u); return Q;
 }
 export const port = {
-  ...energy, id: 'port', name: '네온 항구', line: '도약대마다 길이 갈라지고, 샛길에서 또 샛길로 갈아타는 코스', world: buildPort, net: () => { const n = buildNet(); n.main.net = n; return n.main; },
-  tip: '도약대를 타면 다른 길로 넘어가요. 「에너지」라고 적힌 길은 W로 가속하며 뛰어야 닿고, 못 닿으면 아래 길로 떨어져요.', arrowColor: '#ff8a5c',
+  ...energy, id: 'port', name: '네온 항구', line: '헤어핀을 돌거나 부두·골목·운하·배 위로 갈라지는 코스', world: buildPort, net: () => buildNet().main,
+  tip: '길이 둘로 갈라지면 원하는 쪽으로 꺾기만 하면 돼요. 넓은 길은 드리프트하기 좋고, 좁은 길은 짧아요.', arrowColor: '#ff8a5c',
   how: [['A D', '조향 (공중에서도 돼요)'], ['Shift', '누른 채 꺾어 메인 에너지 모으기'], ['W', '누르는 동안 메인 에너지로 가속'], ['E', '서브로 순간 가속 (가득 차면 톡: 레벨 업)'], ['Space', '에너지로 점프 (길게 누르면 더 높이)']],
   build(G) {
-    energy.build.call(this, G); G.net = G.home.net; G.e = 0.35; G.air = null; G.ramp = null; G.took = []; G.dist = 0; G.plan = ['dock', 'lift', 'box', 'ship'];
+    energy.build.call(this, G); G.net = G.home.net; G.e = 0.35; G.air = null; G.ramp = null; G.took = []; G.dist = 0; G.plan = ['dock', 'lift', 'ship'];
     for (const r of G.net.roads.slice(1)) arrows(G, r, this.arrowColor);
     G.aim = new THREE.Mesh(new THREE.RingGeometry(0.6, 2.2, 48, 3).rotateX(-Math.PI / 2), aimMat(G.car.color)); G.aim.position.y = -500; // 처음 한 장에서 셰이더가 준비되게 땅속에 둠
     G.scene.add(G.aim);
@@ -27,14 +28,14 @@ export const port = {
   board(G, t) { G.track = G.player.track = t; },
   step(G, dt, c) {
     const s = G.st; G.dist += s.v * dt; if (G.air) return this.fly(G, dt, c);
-    energy.step.call(this, G, dt, c); if (G.air) return; const t = G.track; let slope = 0;
+    const t0 = G.track, s0 = s.s; energy.step.call(this, G, dt, c); if (G.air) return; if (G.track === t0) settle(G, s0); const t = G.track; let slope = 0;
     for (const q of t.ramps) {
       const u = (s.s - q.s) / q.len, outer = (s.x - q.x) * Math.sign(q.x) > 0 && Math.abs(q.x) + q.half > t.W - 2.5, side = Math.abs(s.x - q.x) - q.half - (outer ? 2.5 : 0.4); // 벽과 도약대 사이 좁은 틈으로 가면 도약대로 올라감
       if (G.ramp === q && outer) s.x = lerp(s.x, clamp(s.x, q.x - q.half + 0.6, q.x + q.half - 0.6), ease(9, dt));
       if (G.ramp === q) { if (u >= 1 || side > 0.5) { G.ramp = null; return this.launch(G, side > 0.5 ? 0 : q.rise * 1.5 / q.len, rampH(q, Math.min(1, u)), q.cap); } s.h = rampH(q, u); slope = q.rise * 1.5 * Math.sqrt(u) / q.len; }
       else if (u > 0 && u < 1 && side < 0) { if (u < 0.3) G.ramp = q; else { s.x = q.x + Math.sign(s.x - q.x || 1) * (q.half + 0.4); s.th *= 0.9; } }
     }
-    s.pitch = lerp(s.pitch || 0, slope, ease(14, dt)); if (t !== G.home && s.s > t.length - 2) this.launch(G, 0.06, 0, 5, true);
+    s.pitch = lerp(s.pitch || 0, slope, ease(14, dt)); if (t !== G.home && s.s > t.length - 3) { if (t.join) cross(G, 0, true); else if (s.s > t.length - 2) this.launch(G, 0.06, 0, 5, true); }
   },
   leap(G) { const q = G.ramp; this.launch(G, 0, q ? Math.max(0.1, rampH(q, clamp((G.st.s - q.s) / q.len, 0, 1))) : 0.1); G.air.vy = Math.max(0, G.air.vy) + 14; G.ramp = null; },
   hover() {}, // 공중은 fly가 맡음
@@ -70,10 +71,11 @@ export const port = {
   auto(G) {
     const s = G.st, t = G.track, a = G.air;
     if (a) { const r = G.net.roads.filter((r) => r !== a.from).map((r) => { const q = locate(r, a.p); return { x: q.x, d: q.s > -60 && q.s < r.length - 20 && q.h > -6 ? Math.abs(q.x) + Math.max(0, -q.s) * 0.1 - (r.route && G.plan.includes(r.route.id) ? 12 : 0) : 1e9, r, s: q.s }; }).sort((a, b) => a.d - b.d)[0]; const jump = G.dodge > 0; if (!r || r.d > 60) return { steer: 0, jump }; const f = r.r.frame(r.s + 10), th = Math.atan2(a.d.dot(f.r), a.d.dot(f.t)); return { jump, steer: clamp((-r.x * 0.04 - th) * 3, -1, 1) }; }
+    if (guide(G)) return energy.auto(G);
     const q = t.ramps.filter((q) => s.s < q.s + q.len && q.s - s.s < 420), mine = q.find((q) => G.plan.includes(q.route.id));
     const hold = t.ramps.some((r) => r.s > s.s && r.s - s.s < 450 && G.plan.includes(r.route.id) && r.route.need), ride = () => { const o = energy.auto(G); if (hold) o.fire = false; return o; }; if (!q.length) return ride();
     const far = (mine || q[0]).s - s.s, turn = Math.max(Math.abs(t.curv(s.s)), Math.abs(t.curv(s.s + s.v * 0.25))) > 0.0045, o = far > 190 || turn ? ride() : {}; if (mine?.route.need) o.fire = far < 190 && !turn && (G.mainOn || G.e >= MIN);
     const x = mine ? mine.x : 0;
-    if (!o.act) o.steer = clamp((t.curv(s.s + s.v * 0.1) * s.v + (clamp((x - s.x) * 0.05, -0.25, 0.25) - s.th) * 3.5) / Math.min(1, 66 / s.v), -1, 1); return o;
+    if (!o.act) o.steer = clamp((t.curv(s.s + s.v * 0.1) * s.v + (clamp((x - s.x) * 0.05, -0.25, 0.25) - s.th) * 3.5) / turnRate(s.v), -1, 1); return o;
   },
 };

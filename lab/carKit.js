@@ -9,7 +9,12 @@ export function curve(xs, ys) {
   for (let i = 0; i < n; i++) m.push(i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : 2 / (1 / d[i - 1] + 1 / d[i]));
   return (x) => { x = clamp(x, xs[n - 1], xs[0]); let i = 0; while (i < n - 2 && x < xs[i + 1]) i++; const h = xs[i + 1] - xs[i], t = (x - xs[i]) / h, a = t * t, b = a * t; return ys[i] * (2 * b - 3 * a + 1) + m[i] * h * (b - 2 * a + t) + ys[i + 1] * (3 * a - 2 * b) + m[i + 1] * h * (b - a); };
 }
+/** 칸마다 곧게 잇는 선 (점마다 꺾임, xs는 큰 값부터) */
+export const poly = (xs, ys) => (x) => { x = clamp(x, xs.at(-1), xs[0]); let i = 0; while (i < xs.length - 2 && x < xs[i + 1]) i++; return lerp(ys[i], ys[i + 1], (x - xs[i]) / (xs[i + 1] - xs[i])); };
 const cr = (p, t) => { const n = p.length - 1, f = clamp(t, 0, 1) * n, i = Math.min(n - 1, Math.floor(f)), u = f - i, g = (j) => p[clamp(j, 0, n)], a = g(i - 1), b = g(i), c = g(i + 1), d = g(i + 2); return [0, 1].map((k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * u + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * u * u + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * u * u * u)); };
+
+/** 꺾인 단면: 점 사이를 거의 곧게 이음 (아주 살짝만 부풂) → 점마다 각선이 섬 */
+const fold = (p, t) => { const n = p.length - 1, f = clamp(t, 0, 1) * n, i = Math.min(n - 1, Math.floor(f)), q = cr(p, t); return [0, 1].map((k) => lerp(lerp(p[i][k], p[i + 1][k], f - i), q[k], 0.05)); };
 
 /** 모양의 정밀도 (1 = 내 차, 작을수록 거침). carLite.js가 상대 차를 만들 때만 잠깐 낮춤 */
 let Q = 1; export const setQuality = (q) => { Q = q; }; const few = (n, lo) => Q === 1 ? n : Math.min(n, Math.max(lo, Math.round(n * Q)));
@@ -48,35 +53,43 @@ export const plate = (pts, y, t, bevel = 0.012) => ext(pts, t, bevel, 2, new THR
 export const slab = (pts, x, t, bevel = 0.008) => ext(pts, t, bevel, 1, new THREE.Matrix4().makeBasis(V(0, 0, 1), V(0, 1, 0), V(-1, 0, 0))).translate(x + t / 2, 0, 0);
 
 /** 단면 표로 만든 차체 겉면. o: {Z, K, wheels, sweep(x비율, z) → z 이동} */
-export function shell({ Z, K, wheels, sweep = () => 0, low = 0.14 }) {
-  const F = Object.fromEntries(Object.entries(K).map(([k, a]) => [k, curve(Z, a)])), z0 = Z[0], z1 = Z.at(-1), SP = 0.66;
+export function shell({ Z, K, wheels, sweep = () => 0, low = 0.14, lean = 0 }) { // lean: 앞코가 위로 갈수록 앞으로 기움
+  const F = Object.fromEntries(Object.entries(K).map(([k, a]) => [k, poly(Z, a)])), z0 = Z[0], z1 = Z.at(-1), SP = 0.66;
   const arch = (z) => { for (const w of wheels) { const d = Math.abs(z - w.z); if (d < w.a) return w.y + Math.sqrt(w.a * w.a - d * d); } return 0; };
   /** 위쪽 면: u 0 가운데 → SP 바퀴 위 능선(살짝 각짐) → 1 옆 모서리 */
-  const top = (z, u, up = 0) => { const w = F.w(z), f = F.f(z), s = F.s(z), c = F.c(z), v = F.v(z), p = F.p ? F.p(z) : 0.8; const [x, y] = u <= SP ? cr([[0, c], [0.24 * w, lerp(c, v, 0.45)], [0.5 * w, v], [(0.5 + (p - 0.5) * 0.62) * w, lerp(v, f, 0.62)], [p * w, f]], u / SP) : cr([[p * w, f], [lerp(p, 1, 0.55) * w, lerp(f, s, 0.36)], [w, s]], (u - SP) / (1 - SP)); return [x, y + up, z + sweep(x / w, z)]; };
+  const top = (z, u, up = 0) => { const w = F.w(z), f = F.f(z), s = F.s(z), c = F.c(z), v = F.v(z), p = F.p ? F.p(z) : 0.8; const [x, y] = u <= SP ? fold([[0, c], [0.24 * w, lerp(c, v, 0.45)], [0.5 * w, v], [(0.5 + (p - 0.5) * 0.62) * w, lerp(v, f, 0.62)], [p * w, f]], u / SP) : fold([[p * w, f], [lerp(p, 1, 0.55) * w, lerp(f, s, 0.42)], [w, s]], (u - SP) / (1 - SP)); return [x, y + up, z + sweep(x / w, z)]; };
   /** 옆면: u 0 어깨 모서리 → 1 바닥 */
-  const sideAt = (z, u) => { const w = F.w(z), s = F.s(z), n = w * F.n(z); return cr([[w, s], [lerp(w, n, 0.7), lerp(s, low, 0.38)], [n, lerp(s, low, 0.7)], [lerp(w, n, 0.35), low]], u); };
-  const side = (z, u, out = 0) => { const [x, y] = sideAt(z, u), a = arch(z); return [x + out, Math.max(y, Math.min(a, F.s(z) - 0.012)), z + sweep(1, z)]; };
+  const sideAt = (z, u) => { const w = F.w(z), s = F.s(z), n = w * F.n(z); return fold([[w, s], [lerp(w, n, 0.5) - F.t(z), lerp(s, low, 0.36)], [n + 0.005, lerp(s, low, 0.68)], [lerp(w, n, 0.35) - 0.03, low]], u); };
+  const back = (z, y) => -lean * Math.max(0, F.s(z) - y) * clamp((z - 1.85) / (z0 - 1.85), 0, 1);
+  const side = (z, u, out = 0) => { const [x, y] = sideAt(z, u), a = arch(z); return [x + out, Math.max(y, Math.min(a, F.s(z) - 0.012)), z + sweep(1, z) + back(z, y)]; };
   const sideX = (z, y) => { let b = F.w(z); for (let u = 0; u <= 1; u += 0.04) { const p = sideAt(z, u); b = p[0]; if (p[1] <= y) break; } return b; };
   const topY = (z, x) => { for (let u = 0; u < 1; u += 0.03) { const p = top(z, u); if (p[0] >= x) return p[1]; } return F.s(z); };
   const zAt = (t) => lerp(z0, z1, t), val = (q, i) => typeof q === 'function' ? q(i) : q;
+  /** 붙이는 조각의 칸을 각선에 맞춤 (안 맞으면 꺾인 곳이 차체 속으로 묻힘) */
+  const snap = (u, C, h) => { h = Math.abs(h) * 0.501; for (const c of C) if (Math.abs(u - c) <= h) return c; return u; }, CT = [SP / 2, SP, (1 + SP) / 2], CS = [1 / 3, 2 / 3];
+  const along = (f, pts, out) => Array.from({ length: 6 * (pts.length - 1) + 1 }, (_, n) => { const i = Math.min(pts.length - 2, Math.floor(n / 6)), k = n / 6 - i; return V(...f(lerp(pts[i][0], pts[i + 1][0], k), lerp(pts[i][1], pts[i + 1][1], k), out)); });
   /** 겉면에 붙는 조각: 앞뒤 za→zb, 가운데에서 옆 ua(k)→ub(k) */
-  const decal = (za, zb, ua, ub, up = 0.004, nu = 30, nv = 5) => grid(nu, nv, (i, j) => top(lerp(za, zb, i), lerp(val(ua, i), val(ub, i), j), up));
-  const sideDecal = (za, zb, ua, ub, out = 0.005, nu = 24, nv = 6) => grid(nu, nv, (i, j) => side(lerp(za, zb, i), lerp(val(ua, i), val(ub, i), j), out));
+  const decal = (za, zb, ua, ub, up = 0.004, nu = 30, nv = 5) => grid(nu, nv, (i, j) => { const a = val(ua, i), b = val(ub, i); return top(snap(lerp(za, zb, i), Z, (za - zb) / few(nu, 2)), snap(lerp(a, b, j), CT, (b - a) / few(nv, 2)), up); });
+  const sideDecal = (za, zb, ua, ub, out = 0.005, nu = 24, nv = 6) => grid(nu, nv, (i, j) => { const a = val(ua, i), b = val(ub, i); return side(snap(lerp(za, zb, i), Z, (za - zb) / few(nu, 2)), snap(lerp(a, b, j), CS, (b - a) / few(nv, 2)), out); });
   return {
-    F, arch, top, side, sideX, topY, decal, sideDecal, zAt,
+    F, snap, arch, top, side, sideX, topY, decal, sideDecal, zAt,
     /** hole(z, x) 가 참인 곳은 비움 (운전석) */
-    skin(hole) { return [...both(grid(130, 20, (i, j) => top(zAt(i), j * SP), hole && ((i, j) => { const p = top(zAt(i), j * SP); return !hole(p[2], p[0]); }))), ...both(grid(130, 7, (i, j) => top(zAt(i), lerp(SP, 1, j)))), ...both(grid(170, 10, (i, j) => side(zAt(i), j)))]; },
+    skin(hole) { // 표의 칸마다 따로 만든 평평한 면: 만나는 곳의 빛이 뚝 끊겨 칼로 벤 듯 보임
+      const out = []; for (let k = 0; k < Z.length - 1; k++) { const a = Z[k], b = Z[k + 1], d = a - b, n = Math.ceil(d / (hole && a < 1.1 && b > -1.2 ? 0.035 : 0.14)), m = Math.ceil(d / (wheels.some((w) => b < w.z + w.a && a > w.z - w.a) ? 0.028 : 0.14));
+        for (const [u, v, q] of [[0, SP / 2, 8], [SP / 2, SP, 7], [SP, 1, 2]]) { const at = (i, j) => top(lerp(a, b, i), lerp(u, v, j)); out.push(grid(n, q, at, hole && u < SP && ((i, j) => { const p = at(i, j); return !hole(p[2], p[0]); }))); }
+        for (const c of [0, 1, 2]) out.push(grid(m, 2, (i, j) => side(lerp(a, b, i), (c + j) / 3))); }
+      return both(out); },
     /** 앞·뒤 막음: y0 아래 끝, d 안쪽으로 파인 깊이 */
-    cap(z, y0, d = 0) { return grid(40, 6, (i, j) => { const u = Math.abs(i * 2 - 1), p = top(z, u); return [p[0] * Math.sign(i * 2 - 1) * lerp(1, 0.97, j), lerp(p[1], y0, j), p[2] + d * Math.sin(j * Math.PI) ** 0.6]; }); },
+    cap(z, y0, d = 0) { return grid(40, 6, (i, j) => { const u = Math.abs(i * 2 - 1), p = top(z, u); const y = lerp(p[1], y0, j); return [p[0] * Math.sign(i * 2 - 1) * lerp(1, 0.97, j), y, p[2] + back(z, y) + d * Math.sin(j * Math.PI) ** 0.6]; }); },
     /** 바퀴집 안쪽과 테두리 */
     wells: () => wheels.flatMap((w) => both(grid(28, 1, (i, j) => { const a = i * Math.PI, z = w.z + Math.cos(a) * w.a, y = w.y + Math.sin(a) * w.a; const xi = w.x - w.t / 2 - 0.035; return [lerp(sideX(z, y) - 0.012, xi, j), lerp(y, Math.min(y, topY(z, xi) - 0.02), j), z + sweep(1, z)]; }))),
     /** 바퀴집 안쪽 벽 (점프 때 반대편이 비치지 않게) */
     liner: () => wheels.flatMap((w) => both(grid(16, 1, (i, j) => { const a = i * Math.PI, x = w.x - w.t / 2 - 0.035, z = w.z + Math.cos(a) * w.a; return [x, lerp(Math.min(w.y + Math.sin(a) * w.a, topY(z, x) - 0.02), low, j), z + sweep(1, z)]; }))),
     lips: (r = 0.016, out = 0) => wheels.flatMap((w) => both(tube(Array.from({ length: 19 }, (_, i) => { const a = lerp(0.02, 0.98, i / 18) * Math.PI, z = w.z + Math.cos(a) * w.a, y = Math.max(low, w.y + Math.sin(a) * w.a); return V(sideX(z, y) + out, y, z + sweep(1, z)); }), r, 40, 6))),
-    flares: (wide, out) => wheels.flatMap((w) => both(grid(26, 4, (i, j) => { const k = Math.round(j * 4), r = w.a + [0.0, 0.004, 0.03, wide * 0.8, wide][k], a = lerp(0.0, 1, i) * Math.PI, z = w.z + Math.cos(a) * r, y = Math.min(F.s(z) + 0.01, Math.max(low, w.y + Math.sin(a) * r)); return [sideX(z, y) + [-0.03, out, out, out * 0.55, -0.004][k], y, z + sweep(1, z)]; }))),
+    flares: (wide, out) => wheels.flatMap((w) => [0, 1, 2, 3, 4].flatMap((n) => both(grid(5, 4, (i, j) => { const k = Math.round(j * 4), A = (n + i) * Math.PI / 5, a = A, r = w.a + [0.0, 0.004, 0.03, wide * 0.8, wide][k] + (k > 1 ? 0.045 * (1 / Math.cos(Math.PI / 10) - 1) / 0.0515 * ((Math.cos(Math.PI / 10) / Math.cos((i - 0.5) * Math.PI / 5)) - 0.951) / 0.049 * 1.0 : 0), z = w.z + Math.cos(a) * r, y = Math.min(F.s(z) + 0.01, Math.max(low, w.y + Math.sin(a) * r)); return [sideX(z, y) + [-0.03, out, out, out * 0.55, -0.004][k], y, z + sweep(1, z)]; })))), // 다섯 칸으로 꺾인 각진 덧판
     /** 겉면을 따라가는 선 [[z,u]…] */
-    topLine: (pts, r, up = 0.004, n = 30) => both(tube(pts.map(([z, u]) => V(...top(z, u, up))), r, n, 5)),
-    sideLine: (pts, r, out = 0.002, n = 24) => both(tube(pts.map(([z, u]) => V(...side(z, u, out))), r, n, 5)),
+    topLine: (pts, r, up = 0.004, n = 30) => both(tube(along(top, pts, up), r, n, 5)),
+    sideLine: (pts, r, out = 0.002, n = 24) => both(tube(along(side, pts, out), r, n, 5)),
   };
 }
 
