@@ -35,7 +35,7 @@ export class Rivals {
     for (let i = 0; i < n; i++) {
       const car = CARS[(CARS.indexOf(G.car) + 1 + i) % CARS.length], [paint, color] = PAINT[i], body = new Body(G.scene, G.home, car.create({ lite: true, paint }));
       const R = {
-        name: NAMES[i], mode: G.mode, car: { ...car, color }, home: G.home, track: G.home, net: G.net, scene: G.scene, gim: G.gim, sound: mute, player: body, st: { s: 24 + i * 11, x: [-5, 4.5, 0][i], th: 0, h: 0, v: 57, vx: 0, nose: 0, roll: 0, steer: 0 },
+        name: NAMES[i], mode: G.mode, car: { ...car, color }, home: G.home, track: G.home, net: G.net, scene: G.scene, gim: G.gim, sound: mute, player: body, st: { s: 24 + i * 11, x: [-5, 4.5, 0][i], th: 0, h: 0, v: 57, pace: G.st.pace, vx: 0, nose: 0, roll: 0, steer: 0 },
         t: 0, e: 0.15 + 0.1 * i, dir: 0, burn: null, load: 0, air: null, jet: 0, hold: 0, ramp: null, took: [], dist: 0, boost: 0, combo: 0, wins: 0, hits: 0, top: 0, lane: 0, dodge: 0, drink: 0, waveT: 8 + i * 4, skill: [0.62, 0.78, 0.9][i],
         plan: routes.filter(() => rand() < 0.45), say() {}, spark() {}, sparkAt() {}, cue() {}, info() {}, gain(a) { this.st.v += a; }, hit(k) { this.hits++; if (!this.mode.guard?.(this, k)) this.st.v *= 1 - k; },
       };
@@ -111,7 +111,7 @@ export class Rivals {
   }
   place() { const G = this.G, me = prog(G); return 1 + this.list.filter((R) => R.end || prog(R) > me).length; }
   draw(dt) {
-    const G = this.G; this.time.value = G.t; if (G.state === 'done') this.step(dt, this.cruise || (() => {}));
+    const G = this.G; this.time.value = G.t; if (G.state === 'done') this.step(dt * G.st.pace, this.cruise || (() => {}));
     for (const R of this.list) {
       const b = R.player, v = b.view; b.track = R.track; b.pose(R.st, dt, G.t, R.boost); b.first = false; const d = v.pos.distanceTo(G.player.view.pos), near = d < 420; b.model.root.visible = near; if (!near) b.blob.visible = false;
       const q = R.burn, left = q ? 1 - q.t / q.T : 0; R.fx.hold = R.hold; if (near) R.fx.update(Math.max(R.e, q ? q.e * left : 0), R.dir && !q ? R.load : 0, q ? (0.45 + 0.55 * q.e) * Math.min(1, 0.35 + left) : 0, dt, G.t, left);
@@ -127,7 +127,7 @@ export class Rivals {
   /** 결과 순위표: 아직 달리는 차는 들어오는 대로 시간이 적힘 */
   board() {
     const box = document.querySelector('#board'); if (!box) return; const G = this.G, all = this.all.slice().sort((a, b) => (a.end ?? 1e6 - prog(a)) - (b.end ?? 1e6 - prog(b))), best = all[0].end;
-    const html = all.map((g, i) => `<li${g.main ? ' class="me"' : ''} style="--c:${g.car.color}"><b>${i + 1}</b><span>${g.main ? '나' : g.name}<small>${g.car.name}</small></span><em>${g.end == null ? '달리는 중' : i ? '+' + (g.end - best).toFixed(2) : g.end.toFixed(2) + '초'}</em></li>`).join(''); if (html !== this.html || !box.firstChild) box.innerHTML = this.html = html;
+    const html = all.map((g, i) => `<li${g.main ? ' class="me"' : ''} style="--c:${g.car.color}"><b>${i + 1}</b><span>${g.main ? '나' : g.name}<small>${g.car.name}</small></span><em>${g.end == null ? '달리는 중' : i ? '+' + ((g.end - best) / G.st.pace).toFixed(2) : (g.end / G.st.pace).toFixed(2) + '초'}</em></li>`).join(''); if (html !== this.html || !box.firstChild) box.innerHTML = this.html = html;
   }
   dispose() { this.rank.remove(); for (const d of this.dots) d.remove(); }
 }

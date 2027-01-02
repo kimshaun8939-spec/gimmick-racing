@@ -56,7 +56,7 @@ export const plasma = {
           if(K<2.5){float sd=c.x+uPath.x*far<0.?-1.:1.,q=mod(floor(i*.5),3.)*2.094+K*1.3,ph=o*.95*WAV${lite ? '*.38' : ''}-uT*6.*WAV${lite ? '*.5' : ''}+q,R=k*mix(.11+.026*o,.21+.08*o,step(.5,CUR))*(K<.5?1.:1.25);c.x+=sd*R*cos(ph)+sd*k*mix(.055,.12,step(.5,CUR))*o+.12*k*sin(o*1.6*WAV${lite ? '*.3' : ''}-uT*9.*WAV${lite ? '*.5' : ''});c.y+=R*.75*sin(ph)+.03*o*k;}
           return c;}
         void main(){i=position.x;r1=position.y;r2=position.z;K=aK;float u=aU.x,y=aU.y;vI=r1;vK=K;vU=aU;
-          go=smoothstep(0.,.3,uBurn);len=(K<.5?9.:K<1.5?6.:8.)*uLen*(.62+.38*r2)*smoothstep(-.05,.3,uFire);ext=max(uBurn*len,uFull*(1.3+1.1*r2)*uLen*step(K,1.5));
+          go=smoothstep(0.,.3,uBurn);len=(K<.5?9.:K<1.5?6.:8.)*uLen*(.62+.38*r2)*smoothstep(-.05,.3,uFire)*(.4+.85*smoothstep(.05,.9,uE)+.5*exp(-uFire*3.));ext=max(uBurn*len,uFull*(1.3+1.1*r2)*uLen*step(K,1.5));
           if(uE+uBurn<.03||(K>2.5&&uFull<.01)||(K>1.5&&K<2.5&&uLv<.8)){vA=0.;gl_Position=vec4(2.,2.,2.,1.);return;} /* 통째로 쉴 때만 빼고, 한 띠 안에서는 잘라 내지 않음 */
           vec3 A=mid(max(0.,u-.012)),B=mid(min(1.,u+.012)),c=mid(u);vS=s;vF=far/max(.1,mix(ext,len,go));float hk=K<2.5?w*(K<.5?.6:.45):w,sc=min(s,L-.2);
           vec3 e=on(sc,a+y*w*1.5,up+hk*(1.-y*y))-on(sc,a,up); /* 가운데가 도톰하게 솟음 */

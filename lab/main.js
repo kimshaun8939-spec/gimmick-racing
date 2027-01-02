@@ -65,7 +65,7 @@ const enBar = document.createElement('div'); enBar.id = 'en'; enBar.innerHTML = 
 function bar(e, left, min, dt, t) { reserve.draw(e, left, min, dt, t); enBar.className = e >= 1 ? 'ok full' : e >= min ? 'ok' : ''; $('#touch .a:last-child')?.classList.toggle('dim', e < min); }
 let steer = 0;
 function controls(dt) {
-  const want = (held.has('r') ? 1 : 0) - (held.has('l') ? 1 : 0); steer += (want - steer) * ease(want ? 14 : 18, dt);
+  const want = (held.has('r') ? 1 : 0) - (held.has('l') ? 1 : 0); steer += (want - steer) * ease(want ? (G.mode.hero ? lerp(14, 7, clamp((G.st.v - 50) / 60, 0, 1)) : 14) : 20, dt); // 빠를수록 톡 누른 만큼만 조금 꺾임
   const c = { steer, act: held.has('act'), actP: pressed.has('act'), fire: held.has('fire'), fireP: pressed.has('fire'), jump: held.has('jump'), jumpP: pressed.has('jump'), waveP: pressed.has('wave'), m: pressed.has('m1') ? 1 : pressed.has('m2') ? 2 : pressed.has('m3') ? 3 : 0 }; pressed.clear(); return c;
 }
 
@@ -81,7 +81,7 @@ async function start(mode, { auto = false, pick = false, race = !auto && data.ra
   const player = new Player(scene, track, look, cfg[1].speedFx, cfg[1].camera); player.fx.setMuted(muted);
   G = {
     main: true, mode, car, fxId: Q.get('fx'), scene, track, home: track, world, sections, player, sound, auto, state: 'ready', t: 0, boost: 0, combo: 0, wins: 0, hits: 0, top: 0, frames: [],
-    st: { s: 12, x: 0, th: 0, h: 0, v: mode.hero ? 0 : 55, vx: 0, nose: 0, roll: 0, steer: 0 }, sparks: new Sparks(scene),
+    st: { s: 12, x: 0, th: 0, h: 0, v: mode.hero ? 0 : 55, pace: mode.hero ? PACE : 1, vx: 0, nose: 0, roll: 0, steer: 0 }, sparks: new Sparks(scene),
     gain(a, text) { this.st.v += a; this.boost = Math.min(1, this.boost + 0.35 + a * 0.06); this.wins++; sound.good(this.combo); if (text) this.say(text, 'good'); },
     hit(k, text) { this.hits++; if (mode.guard?.(this, k)) return; this.st.v *= 1 - k; this.boost = 0; sound.bad(); this.say(text, 'bad'); this.sparkAt(player.view.pos, '#ffb27a', 16); },
     say(text, cls = '') { const p = $('#pill'); p.textContent = text; p.className = 'on ' + cls; this.sayT = this.t + 0.9; },
@@ -115,7 +115,7 @@ function gridStep(dt) {
   if (on) { G.e *= 0.5; held.delete('act'); G.say('너무 오래 눌러 에너지가 흩어졌어요', 'bad'); } else G.say(G.e >= 0.4 ? '에너지 가득 출발!' : '출발!', G.e >= 0.4 ? 'good' : '');
 }
 function stop() { cancelAnimationFrame(raf); lights.className = ''; if (!G) return; G.player.dispose(); G.rivals?.dispose(); G.scene.traverse((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } o.dispose?.(); }); G.post.dispose?.(); G = null; window.game = null; sound.engine(0, false); sound.charge(0, 0); }
-const BASE = 62, H = 1 / 120;
+const BASE = 62, H = 1 / 120, PACE = 0.72; // 달리는 시간이 흐르는 빠르기: 점프 거리와 길은 그대로 두고 반응할 시간만 늘림. 화면의 속도와 시간은 실제 값으로 바꿔 보여 줌
 function step(dt) {
   const s = G.st, c = G.auto ? autoControls() : controls(dt);
   G.t += dt; s.steer = c.steer; const v0 = s.v;
@@ -138,15 +138,15 @@ function finale(t) {
 }
 let acc = 0;
 function frame(dt) {
-  if (G.state === 'run') { acc += dt; while (acc >= H && G.state === 'run') { step(H); acc -= H; } }
+  if (G.state === 'run') { acc += dt * G.st.pace; while (acc >= H && G.state === 'run') { step(H); acc -= H; } }
   else if (G.state === 'grid') gridStep(dt);
-  else if (G.state === 'done') { G.t += dt; park(G, G.slot, dt); }
+  else if (G.state === 'done') { G.t += dt; park(G, G.slot, dt * G.st.pace); }
   G.fleet?.update(G.state === 'run' ? dt : 0, G.st.s);
   G.player.update(G.st, dt, G.t, camera, G.boost); if (G.state === 'done') finale(G.t - G.end); if (G.state !== 'done') G.mode.draw(G, dt); G.rivals?.draw(dt); if (G.state === 'grid') G.cue(coarse ? '드리프트를 눌러 모으고, 불이 꺼지기 전에 놓기' : 'Shift로 모으고, 불이 꺼지기 전에 놓기'); G.sparks.update(dt); G.world.update?.(G, dt);
   G.world.sky.position.copy(camera.position); G.world.lamp.position.copy(camera.position).addScaledVector(camera.up, 12); G.world.lamp.target.position.copy(G.player.view.pos);
   hud.classList.toggle('calm', !!panel.firstChild); const f = G.player.fx.state; G.post.setSpeedBlur(matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : f.blurK, f.fx, f.fy); G.post.render();
   sound.engine(G.st.v, G.state === 'run');
-  $('#hSpd').textContent = Math.round(G.st.v * 3.6); $('.spd').className = 'spd ' + (G.boost > 0.3 ? 'up' : ''); $('#hTime').textContent = (G.end ?? G.t).toFixed(1); $('.bar i').style.width = clamp((G.track.map?.(G.st.s) ?? G.st.s) / (G.home.length - 60) * 100, 0, 100) + '%';
+  $('#hSpd').textContent = Math.round(G.st.v * 3.6 * G.st.pace); $('.spd').className = 'spd ' + (G.boost > 0.3 ? 'up' : ''); $('#hTime').textContent = ((G.end ?? G.t) / G.st.pace).toFixed(1); $('.bar i').style.width = clamp((G.track.map?.(G.st.s) ?? G.st.s) / (G.home.length - 60) * 100, 0, 100) + '%';
   $('#keys').style.opacity = G.state === 'run' && G.t > 12 ? 0 : 1;
   if (G.sayT && G.t > G.sayT) { $('#pill').className = $('#pill').className.replace('on', ''); G.sayT = 0; }
 }
@@ -157,8 +157,8 @@ function loop(now) {
   frame(dt);
 }
 function finish() {
-  G.state = 'done'; G.end = G.t; G.place = G.rivals?.place() || 1; G.slot = G.place - 1; G.burn = null; sound.charge(0, 0); G.cue(''); held.clear(); sound.good(5); const m = G.mode, d = data[m.id] ||= {}, auto = G.auto; G.result = { time: +G.t.toFixed(2), avg: Math.round((G.dist ?? G.home.length) / G.t * 3.6), top: Math.round(G.top * 3.6), wins: G.wins, hits: G.hits };
-  const old = d.best; if (!auto) { d.plays = (d.plays || 0) + 1; if (!old || G.t < old) d.best = +G.t.toFixed(2); save(data); }
+  G.state = 'done'; G.end = G.t; G.place = G.rivals?.place() || 1; G.slot = G.place - 1; G.burn = null; sound.charge(0, 0); G.cue(''); held.clear(); sound.good(5); const m = G.mode, d = data[m.id] ||= {}, auto = G.auto, k = G.st.pace; G.result = { time: +(G.t / k).toFixed(2), avg: Math.round((G.dist ?? G.home.length) / G.t * 3.6 * k), top: Math.round(G.top * 3.6 * k), wins: G.wins, hits: G.hits };
+  const old = d.best && d.best / k; if (!auto) { d.plays = (d.plays || 0) + 1; if (!d.best || G.t < d.best) d.best = +G.t.toFixed(2); save(data); }
   const g = G, L = MODES.filter((q) => !!q.hero === !!m.hero), nx = L[(L.indexOf(m) + 1) % L.length];
   setTimeout(() => { if (G !== g) return; const r = G.result;
     panel.innerHTML = `<div class="sheet end"><div class="box"><h2>${auto ? '시범 끝' : old && r.time < old ? '최고 기록!' : '도착!'}</h2><p>${g.rivals ? `<b class="place">${g.place}등</b> / ${g.rivals.list.length + 1}대 · ` : ''}${m.name}${!auto && old ? ` · 내 최고 ${Math.min(old, r.time).toFixed(1)}초` : ''}</p>${g.rivals ? '<ol id="board"></ol>' : ''}<div class="nums"><div><b>${r.time.toFixed(1)}초</b><span>시간</span></div><div><b>${r.avg}</b><span>평균 km/h</span></div><div><b>${r.top}</b><span>최고 km/h</span></div><div><b>${r.wins}번</b><span>빨라진 횟수</span></div></div>${auto || m.hero ? '' : `<div class="rate"><span>재미있었나요?</span>${[1, 2, 3, 4, 5].map((n) => `<button data-star="${n}" class="${n <= (d.star || 0) ? 'on' : ''}" aria-label="${n}점">★</button>`).join('')}</div>`}<div class="btns"><button class="main" data-a="again">${auto ? '직접 달리기' : '한 번 더'}</button><button data-a="next" data-id="${nx.id}">다음: ${nx.name}</button><button data-a="menu">목록</button></div></div></div>`; }, 900);
@@ -170,7 +170,7 @@ let room = null, pull = 0, grab = null;
 function roomLoop(now) { raf = requestAnimationFrame(roomLoop); const dt = (now - last) / 1000; if (!room || document.hidden || dt < 0.021) return; last = now; const q = $('.stage .view')?.getBoundingClientRect(); if (!q || q.bottom < 0) return; room.frame(Math.min(0.05, dt), [q.x, q.y, q.width, q.height], grab ? pull || 1e-9 : 0); pull = 0; }
 function menu() {
   stop(); hud.hidden = true; history.replaceState(null, '', location.pathname + location.search); const mine = MODES.filter((m) => m.hero), old = MODES.filter((m) => !m.hero);
-  const card = (m, i) => { const d = data[m.id] || {}; return `<button class="map${i ? '' : ' lead'}" data-id="${m.id}"><img src="lab/img/${m.id}.jpg" alt="" ${i > 3 ? 'loading="lazy"' : ''}><div><b>${m.name}</b><p>${m.line}</p><small>${d.best ? `내 최고 ${d.best.toFixed(1)}초` : ''}</small></div></button>`; };
+  const card = (m, i) => { const d = data[m.id] || {}; return `<button class="map${i ? '' : ' lead'}" data-id="${m.id}"><img src="lab/img/${m.id}.jpg" alt="" ${i > 3 ? 'loading="lazy"' : ''}><div><b>${m.name}</b><p>${m.line}</p><small>${d.best ? `내 최고 ${(d.best / (m.hero ? PACE : 1)).toFixed(1)}초` : ''}</small></div></button>`; };
   panel.innerHTML = `<div class="lobby"><section class="stage"><header><h1>에너지 드리프트</h1><a href="./">원래 게임으로</a></header><div class="view" title="끌어서 돌려 보기"></div><div class="spec">${spec(carOf(data.car))}</div>${picks()}</section><section class="maps"><h2>맵을 고르면 바로 달려요</h2><div class="vs" role="radiogroup" aria-label="달리는 방식">${[['1', '상대 3대와'], ['0', '혼자 기록 재기']].map(([v, t]) => `<button role="radio" data-race="${v}" aria-checked="${(data.race !== false) === (v === '1')}">${t}</button>`).join('')}</div>${mine.map(card).join('')}<details><summary>먼저 만든 다른 주행 방식 ${old.length}가지</summary><div>${old.map((m) => card(m, 9)).join('')}</div></details></section></div>`;
   room ||= new Garage(renderer, data.car, Q.get('fx')); last = performance.now(); raf = requestAnimationFrame(roomLoop);
 }

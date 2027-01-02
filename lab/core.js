@@ -365,7 +365,7 @@ export class Body {
     if (st.over) { t.place(st.s, st.x, 0, o); st.over(o); } else if (st.air) airPoint(t, st.s, st.x, st.h, o); else { const k = Math.abs(Math.sin(st.th + st.nose)), m = t.W - Math.max(1.2, 1.15 * Math.sqrt(1 - k * k) + 2.7 * k); t.place(st.s, clamp(st.x, -m, m), st.h, o); } // 꺾인 차의 앞코가 벽 속으로 들어가 보이지 않게 (보이는 자리만)
     v.pos.copy(o.pos); v.up.copy(o.up);
     const dir = this._x.copy(o.fwd).multiplyScalar(Math.cos(st.th)).addScaledVector(o.right, Math.sin(st.th));
-    v.vel.copy(dir).multiplyScalar(st.v).addScaledVector(o.up, st.vh || 0);
+    v.vel.copy(dir).multiplyScalar(st.v * (st.pace || 1)).addScaledVector(o.up, st.vh || 0);
     const na = st.th + st.nose;
     v.fwd.copy(o.fwd).multiplyScalar(Math.cos(na)).addScaledVector(o.right, Math.sin(na));
     if (st.pitch) { v.fwd.addScaledVector(o.up, st.pitch).normalize(); v.up.addScaledVector(v.fwd, -v.up.dot(v.fwd)).normalize(); }
