@@ -37,7 +37,7 @@ export class Rivals {
       const R = {
         name: NAMES[i], mode: G.mode, car: { ...car, color }, home: G.home, track: G.home, net: G.net, scene: G.scene, gim: G.gim, sound: mute, player: body, st: { s: 24 + i * 11, x: [-5, 4.5, 0][i], th: 0, h: 0, v: 57, pace: G.st.pace, vx: 0, nose: 0, roll: 0, steer: 0 },
         t: 0, e: 0.15 + 0.1 * i, dir: 0, burn: null, load: 0, air: null, jet: 0, hold: 0, ramp: null, took: [], dist: 0, boost: 0, combo: 0, wins: 0, hits: 0, top: 0, lane: 0, dodge: 0, drink: 0, waveT: 8 + i * 4, skill: [0.62, 0.78, 0.9][i],
-        plan: routes.filter(() => rand() < 0.45), say() {}, spark() {}, sparkAt() {}, cue() {}, info() {}, gain(a) { this.st.v += a; }, hit(k) { this.hits++; if (!this.mode.guard?.(this, k)) this.st.v *= 1 - k; },
+        plan: routes.filter(() => rand() < 0.45), say() {}, spark() {}, sparkAt() {}, cue() {}, info() {}, gain(a) { this.st.v += a; }, hit(k) { this.hits++; this.st.v *= 1 - k * (1 - (+this.mode.guard?.(this, k) || 0)); },
       };
       const seed = rand() * 99; R.skip = (id) => Math.abs(Math.sin(id * 12.9 + seed)) > R.skill; // 잘하는 상대일수록 전류선과 문을 더 챙김
       R.fx = new (FX.EnergyLite || Glow)(G.scene, body, car.id, color); this.list.push(R);

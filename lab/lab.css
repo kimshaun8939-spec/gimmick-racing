@@ -59,3 +59,6 @@ details summary{cursor:pointer;font-size:16px;color:#c6cfdb;padding:14px 2px}det
 .btns button{white-space:nowrap;padding:0 8px}
 /* 세로로 든 휴대폰: 왼쪽 조향 둘, 오른쪽 동작 넷, 에너지와 속도는 그 위 */
 @media(orientation:portrait) and (max-width:560px){#touch button,#touch .a{width:calc((100vw - 52px)/4);min-width:0;height:78px;font-size:16px;padding:0}#touch .l{left:12px}#touch .r{left:calc(20px + (100vw - 52px)/4)}#touch .a{right:calc(20px + (100vw - 52px)/4)!important}#touch .a:last-child,#touch .j:not(.w){right:12px!important}#touch .j{bottom:112px}.touch #en{left:12px;bottom:118px;transform:none}.touch #en div{width:calc((100vw - 36px)/2)}.touch .spd{left:14px;right:auto;transform:none;text-align:left;bottom:138px}#cue{font-size:15px;padding:7px 11px}}
+
+/* 변신 단계: 에너지 막대 옆 마름모 셋 */
+#en span{display:flex;gap:7px;align-items:center}#en span i{width:12px;height:12px;transform:rotate(45deg);border-radius:2px;background:linear-gradient(to top left,var(--c) calc(var(--p,0)*100%),#0b1220b8 0);box-shadow:0 0 0 1.5px #fff6}#en span i.on{background:var(--c);box-shadow:0 0 0 1.5px #fff,0 0 10px var(--c)}.touch #en span{gap:5px}.touch #en span i{width:9px;height:9px}

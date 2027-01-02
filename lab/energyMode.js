@@ -8,6 +8,16 @@ import { buildCity } from './cityWorld.js';
 export const GRAV = 34, JUMP = 0.12; // 점프에 드는 에너지 (길게 누르면 JET초 동안 더 씀)
 const JET = 0.5;
 export const MIN = 0.2; // 이만큼은 모여야 쓸 수 있음 (바의 흰 선)
+/** 변신: 코너를 돌 때마다(미끄러지면 더) 차가 한 부분씩 펼쳐지고, 단계마다 평소 속도가 오름. 에너지와는 따로 */
+const UP = [0, 4, 8, 12], BEND = 0.15, SLIDE = 0.25; // 단계마다 오르는 속도, 코너 1라디안에 차는 양(그냥/미끄러지며)
+export function grow(G, s0, dt) {
+  const s = G.st, k = Math.abs(G.track.curv(s.s)), was = Math.floor(G.w ||= 0); if (!G.air && k > 0.0045) G.w = Math.min(3, G.w + k * clamp(s.s - s0, 0, 2) * (G.dir ? SLIDE : BEND));
+  const n = Math.floor(G.w); G.up = lerp(G.up || 0, UP[n], ease(2, dt)); G.player.view.stage = n; if (n <= was) return;
+  G.fx.flash = 0.35; const f = [0, 440, 554, 659][n]; G.sound.tone(f / 2, f, 0.3, 0.1, 'triangle'); G.sound.tone(f * 1.5, f * 2, 0.45, 0.05); G.say(['', '차가 변신했어요', '한 번 더 변신했어요', '변신 끝! 가장 빨라요'][n], 'good');
+}
+export const BLOCK = 0.25; // 벽에 부딪힐 때 막는 데 쓰는 에너지 (스치면 덜 씀)
+/** 에너지가 방출되며 막는 모습과 소리. k 쓴 정도 0~1 */
+export function release(G, k) { G.fx.pulse?.fire(k, Math.abs(G.st.x) > G.track.W - 2 ? -Math.sign(G.st.x) : 0); G.fx.flash = 0.25 + 0.3 * k; G.sound.tone(130, 44, 0.34, 0.1 + 0.12 * k); G.sound.tone(360, 1250, 0.2, 0.03 + 0.05 * k, 'triangle'); }
 /** 미끄러지지 않을 때 도는 빠르기: 길을 저절로 따라가거나 방향을 되돌리는 보정은 없음 */
 const turnRate = (v) => Math.min(1, 66 / v);
 
@@ -19,7 +29,7 @@ export function arrows(G, track, color) {
 export const energy = {
   id: 'energy', name: '밤 도시', line: '건물 사이를 미끄러져 달리는 연습하기 좋은 코스', hero: true, theme: 'dusk',
   how: [['A D', '조향'], ['Shift', '누른 채 꺾어 에너지 모으기'], ['W', '에너지를 터뜨려 튀어 나가기'], ['Space', '에너지로 점프 (길게 누르면 더 높이)'], ['E', '충격파로 앞차 늦추기']],
-  tip: '짧게 여러 번보다 한 번에 길게 미끄러져야 에너지가 빨리 차요.',
+  tip: '드리프트로 모은 에너지를 터뜨려 달려요. 코너를 부딪히지 않고 돌수록 차가 변신하고, 평소 속도도 올라요.',
   note: '곧은 길에서는 초록 전류선을 따라가면 에너지가 차고, 에너지를 쓰면서 가속 문을 지나면 더 오래가요.', fire: '터뜨리기', act: '드리프트', jumpKey: '점프', post: 'neon',
   track: { W: 15, bankK: 10, pieces: [[230], [170, 105], [70], [176, -110, 6], [124, 75], [40], [130, -80], [40], [250, 160, -6], [150], [152, -95], [40], [146, 90], [262, -170, 8], [130], [146, 90], [40], [124, -75], [200, 125, -8], [290]] },
   arrowColor: '#ffb45a', world: buildCity,
@@ -27,7 +37,12 @@ export const energy = {
     G.st.v = G.auto ? 58 : 0; G.e = 0; G.dir = 0; G.burn = null; G.load = 0; G.air = null; G.jet = 0; G.fx = new Energy(G.scene, G.player, G.car.id, G.fxId); G.hold = 0; G.gim = new Gimmicks(G, G.home.net?.roads || [G.home]); G.fx.up = (lv) => { const f = lv === 3 ? 880 : 590; G.sound.tone(f, f * 1.5, 0.22, 0.07, 'triangle'); };
     arrows(G, G.track, this.arrowColor);
   },
-  guard(G, k) { if (k < 0.05) return false; if (G.e < 0.5) { G.e *= 0.6; return false; } G.e = 0.12; G.fx.flash = 0.8; G.say('에너지가 막아 줬어요', ''); G.sound.tone(900, 180, 0.3, 0.12, 'triangle'); G.sparkAt(G.player.view.pos, G.car.color, 34); return true; },
+  /** 부딪힘(k 세기)을 에너지로 막음: 세게 부딪히면 BLOCK만큼만 쓰고, 모자라면 있는 만큼만 막음 → 막은 비율 0~1 */
+  guard(G, k) {
+    const need = BLOCK * Math.min(1, k / 0.15), e = Math.min(G.e, need), q = e / need; if (k > 0.09 && G.w) G.w = Math.max(0, G.w - 1 + q); // 못 막은 만큼 변신도 풀림
+    if (q < 0.05) return 0;
+    G.e -= e; release(G, e / BLOCK); if (q >= 1) G.say('에너지로 막았어요', ''); return q;
+  },
   step(G, dt, c) {
     const s = G.st, T = G.car.tune, s0 = s.s;
     if (c.jumpP && !G.air && this.spend(G)) this.leap(G); if (G.air) c = { ...c, act: false };
@@ -44,7 +59,7 @@ export const energy = {
     this.burst(G, dt, c);
     G.hop = Math.max(0, (G.hop || 0) - dt * 5); s.h = 0.22 * Math.sin(Math.PI * G.hop);
     s.nose = lerp(s.nose, G.dir ? G.dir * (0.42 + 0.26 * into) : c.steer * 0.1, ease(G.dir ? 8 : 6, dt)); s.roll = lerp(s.roll, -G.dir * 0.05, ease(7, dt)); s.form = G.burn ? 'accel' : 'normal';
-    free(G, dt, w, G.dir); this.hover(G, dt, c, s0); G.gim.step(G, s0, dt);
+    free(G, dt, w, G.dir); grow(G, s0, dt); this.hover(G, dt, c, s0); G.gim.step(G, s0, dt);
   },
   /** 점프: 한 번 떠 있는 동안 한 번만 */
   spend(G) {
@@ -73,7 +88,7 @@ export const energy = {
   burst(G, dt, c) {
     const s = G.st;
     if (c.fireP) {
-      if (G.e >= MIN) { const e = G.e; G.burn = { t: 0, T: (0.7 + 2.3 * e) * G.car.tune.last, e }; G.e = 0; G.fx.fire(e); G.boost = 1; G.wins++; s.v += 5 + 17 * e * G.car.tune.top; G.sound.burst(e); G.sparkAt(G.player.view.pos, G.car.color, Math.round(6 + 14 * e)); }
+      if (G.e >= MIN) { const was = G.e, old = G.burn, e = Math.min(1, G.e + (old ? old.e * (1 - old.t / old.T) : 0)); G.burn = { t: 0, T: (0.7 + 2.3 * e) * G.car.tune.last, e }; G.e = 0; G.fx.fire(e); G.boost = 1; G.wins++; s.v += 5 + 17 * (old ? Math.min(e, was) : e) * G.car.tune.top; G.sound.burst(e); G.sparkAt(G.player.view.pos, G.car.color, Math.round(6 + 14 * e)); }
       else if (!G.burn) G.say('흰 선까지 더 모아야 해요', '');
     }
     if (G.burn) { const b = G.burn; b.t += dt; const top = 74 + 46 * b.e * G.car.tune.top; if (s.v < top) s.v += (top - s.v) * 2.6 * dt; s.v += 2 * dt; G.boost = Math.max(G.boost, 0.35 + 0.5 * b.e * (1 - b.t / b.T)); if (b.t > b.T) G.burn = null; }
@@ -82,7 +97,7 @@ export const energy = {
     // 쓰는 동안에는 남은 양이 차에 그대로 보임 (앞코부터 꺼져 가며 뒤로 빠져나감)
     const b = G.burn, left = b ? 1 - b.t / b.T : 0, level = Math.max(G.e, b ? b.e * left : 0);
     G.fx.hold = G.hold; G.fx.sip = Math.max(G.sip || 0, G.drink || 0); G.fx.lift = G.player.view.lift = G.lift || 0; G.gim.draw(G, dt);
-    G.fx.update(level, G.dir && !b ? G.load : 0, b ? (0.45 + 0.55 * b.e) * Math.min(1, 0.35 + left) : 0, dt, G.t, left); if (G.fx.got > 0) G.sound.sip(level); G.bar(G.e, b ? b.e * left : 0, MIN, dt, G.t); G.sound.charge(level, b ? 0.8 * left : G.dir ? G.load : 0);
+    G.fx.update(level, G.dir ? G.load : 0, b ? (0.45 + 0.55 * b.e) * Math.min(1, 0.35 + left) : 0, dt, G.t, left); if (G.fx.got > 0) G.sound.sip(level); G.bar(G.e, b ? b.e * left : 0, MIN, dt, G.t); G.sound.charge(level, b ? 0.8 * left : G.dir ? G.load : 0);
     const t = G.track.turns.find((t) => t.s0 > G.st.s - 5 && t.s0 - G.st.s < 75);
     G.cue(G.t > 25 ? '' : G.e > 0.9 && !G.burn && !G.dir ? 'W 터뜨리기!' : G.gim.orbsAhead(G)?.s0 > G.st.s && G.e >= JUMP && !G.air ? 'Space 점프' : t && !G.dir ? `Shift + ${t.sign > 0 ? 'D ▶' : '◀ A'}` : '');
   },
