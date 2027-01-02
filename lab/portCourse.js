@@ -27,15 +27,15 @@ const LOW = { len: 54, rise: 8.4, half: 4.4, cap: 12 }, HIGH = { len: 36, rise: 
 /** from: 갈라져 나오는 길. ramp: 그 길의 도약대. need: 에너지를 터뜨려야 닿음.
  *  via = [길 이름, 거리, 옆(+오른쪽), 그 길에서의 높이, 더 앞으로, 꺾인 각도, 반지름, 높이 변화를 끝내는 지점(0~1)]. cut: 징검다리로 끊는 자리(0~1) */
 export const ROUTES = [
-  { id: 'roof', name: '지붕 길', need: true, W: 10, from: 'main', ramp: { s: on('j1', 30), x: -9, ...HIGH }, via: [['main', on('j1', 126), -9, 8], ['main', on('j1', 250), -9, 12], ['main', on('j1', 250), -150, 15, 190, 10, 70], ['main', on('j2', 395), 0, 5.5, 0, 0, 70]] },
-  { id: 'canal', name: '운하 길', W: 11, from: 'main', ramp: { s: on('j2', 430), x: 9, ...LOW }, via: [['main', on('j2', 508), 9, 6], ['main', on('j2', 508), 9, 6, 120], ['main', on('j2', 508), -30, -20, 430, -95, 70], ['main', on('j3', 150), 2, 5.5, 0, 0, 70]] },
-  { id: 'dock', name: '부두 길', W: 11, from: 'main', ramp: { s: on('j1', 30), x: 9, ...LOW }, via: [['main', on('j1', 108), 9, 6], ['main', on('j1', 250), 9, 7], ['main', on('j1', 250), 110, -18, 230, 35, 70], ['main', on('j1', 250), 130, -26, 520, -50, 70], ['canal', 800, 0, 6.5, 0, 0, 70, 0.6]] },
-  { id: 'sign', name: '전광판 길', need: true, W: 10, from: 'main', ramp: { s: on('j2', 430), x: -9, ...HIGH }, via: [['main', on('j2', 500), -9, 8, 26], ['main', on('j2', 500), -9, 8, 110], ['main', on('j2', 500), -170, 14, 330, 10, 70], ['main', on('j3', 40), 0, 5.5, 0, 0, 70]] },
-  { id: 'lift', name: '송전탑 길', need: true, W: 10, from: 'dock', ramp: { s: 880, x: -4, ...HIGH, half: 3.4 }, via: [['dock', 976, -4, 4], ['dock', 1020, -4, 6], ['main', on('mid', 25), 0, 9.5, 0, 0, 70, 0.5]] },
-  { id: 'barge', name: '떠 있는 갑판', W: 10, from: 'canal', ramp: { s: 640, x: 4, ...LOW, half: 3.4 }, cut: [0.3, 0.53, 0.77], via: [['canal', 718, 4, 6], ['canal', 790, 4, 9], ['main', on('j4', 140), 0, 5.5, 0, 0, 70, 0.28]] },
-  { id: 'crane', name: '크레인 길', need: true, W: 8, from: 'main', ramp: { s: on('j3', 220), x: -9, ...HIGH }, via: [['main', on('j3', 316), -9, 8], ['main', on('j3', 455), -9, 12, 60], ['main', on('j4', 60), -7, 8, 0, 0, 70]] },
-  { id: 'box', name: '컨테이너 길', W: 7.5, from: 'main', ramp: { s: on('j3', 220), x: 9, ...LOW }, cut: [0.36, 0.68, 0.85], via: [['main', on('j3', 298), 9, 6], ['main', on('j3', 370), 9, 6], ['main', on('j4', -35), 7, 7, 0, 0, 70]] },
-  { id: 'ship', name: '배 위 길', need: true, W: 11, from: 'main', ramp: { s: on('j4', 250), x: -9, ...HIGH }, via: [['main', on('j4', 346), -9, 8], ['main', on('j4', 400), -9, 9], ['main', on('bridge', 120), 0, 5.5, 0, 0, 70]] },
+  { id: 'roof', name: '지붕 길', need: true, W: 10, from: 'main', ramp: { s: on('j1', 88), x: -9, ...HIGH }, via: [['main', on('j1', 184), -11.5, 8], ['main', on('j1', 250), -11.5, 12], ['main', on('j1', 250), -150, 15, 190, 10, 70], ['main', on('j2', 395), 0, 13, 0, 0, 70]] },
+  { id: 'canal', name: '운하 길', W: 11, from: 'main', ramp: { s: on('j2', 82), x: 9, ...LOW }, via: [['main', on('j2', 160), 11.5, 6], ['main', on('j2', 508), 11.5, 6, 120], ['main', on('j2', 508), -30, -20, 430, -95, 70], ['main', on('j3', 128), 4, 14, 0, 0, 70]] },
+  { id: 'dock', name: '부두 길', W: 11, from: 'main', ramp: { s: on('j1', 82), x: 9, ...LOW }, via: [['main', on('j1', 160), 11.5, 6], ['main', on('j1', 250), 11.5, 7], ['main', on('j1', 250), 110, -18, 230, 35, 70], ['main', on('j1', 250), 130, -26, 520, -50, 70], ['canal', 1260, 0, 6.5, 0, 0, 70, 0.6]] },
+  { id: 'sign', name: '전광판 길', need: true, W: 10, from: 'main', ramp: { s: on('j2', 88), x: -9, ...HIGH }, via: [['main', on('j2', 184), -11.5, 8], ['main', on('j2', 500), -11.5, 8, 110], ['main', on('j2', 500), -170, 14, 330, 10, 70], ['main', on('j3', 40), 0, 5.5, 0, 0, 70]] },
+  { id: 'lift', name: '송전탑 길', need: true, W: 10, from: 'dock', ramp: { s: 736, x: -4, ...HIGH, half: 3.4 }, via: [['dock', 832, -4, 4], ['dock', 968, -4, 10], ['main', on('mid', 25), 0, 9.5, 0, 0, 70, 0.5]] },
+  { id: 'barge', name: '떠 있는 갑판', W: 10, from: 'canal', ramp: { s: 870, x: 4, ...LOW, half: 3.4 }, cut: [0.3, 0.53, 0.77], via: [['canal', 948, 4, 6], ['canal', 1138, 4, 11], ['main', on('j4', 140), 0, 5.5, 0, 0, 70, 0.28]] },
+  { id: 'crane', name: '크레인 길', need: true, W: 8, from: 'main', ramp: { s: on('j3', 88), x: -9, ...HIGH }, via: [['main', on('j3', 184), -9, 8], ['main', on('j3', 455), -9, 12, 60], ['main', on('j4', 60), -7, 8, 0, 0, 70]] },
+  { id: 'box', name: '컨테이너 길', W: 7.5, from: 'main', ramp: { s: on('j3', 82), x: 9, ...LOW }, cut: [0.36, 0.68, 0.85], via: [['main', on('j3', 160), 9, 6], ['main', on('j3', 370), 9, 6], ['main', on('j4', -35), 7, 7, 0, 0, 70]] },
+  { id: 'ship', name: '배 위 길', need: true, W: 11, from: 'main', ramp: { s: on('j4', 88), x: -9, ...HIGH }, via: [['main', on('j4', 184), -9, 8], ['main', on('j4', 400), -9, 9], ['main', on('bridge', 120), 0, 5.5, 0, 0, 70]] },
 ];
 export const rampH = (r, u) => r.rise * u ** 1.5;
 const GAP = 26, DROP = 3; // 징검다리 사이 거리와 내려앉는 높이

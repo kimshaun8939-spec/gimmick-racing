@@ -12,7 +12,7 @@ const mute = Object.fromEntries(['tone', 'good', 'bad', 'tick', 'burst', 'leap',
 const NAMES = ['제트', '노바', '카이'];
 const PAINT = [['#e8edf2', '#7fd8ff'], ['#f2b632', '#ffc24a'], ['#2f8f6b', '#7dffb0']];
 const prog = (g) => g.track.map?.(g.st.s) ?? g.st.s;
-const high = (g) => g.air ? (g.air.p ? g.air.p.y - g.track.height(g.st.s) : g.st.h) : 0;
+const high = (g) => g.air ? (g.air.p ? g.air.p.y - g.track.height(g.st.s) : g.st.h) : g.st.h;
 
 /** 상대 차 가벼운 불빛 (EnergyLite가 없을 때) */
 class Glow {

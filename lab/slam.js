@@ -24,7 +24,7 @@ class Mark {
   hit(G, sg, e) { this.f = 0; this.k = 0; this.sg = sg; this.e = e; }
   draw(G, dt) {
     this.f += dt * 1.7; const s = G.st, u = this.u; u.t.value = G.t % 1000; u.f.value = this.f; if (this.f < 0.9) { u.k.value = 0; this.m.visible = true; this.place(G.track, s.s + 1.5 - 20 * this.f * this.f, this.sg, 12 + 12 * this.e, 1.7 + 1.1 * this.e); return; } // 잠깐 차 옆을 따라오다 뒤로 빠짐
-    const sg = Math.sign(s.th) || 1, side = Math.sin(s.th) * s.v, T = Math.abs(side) > 1 ? (sg * (G.track.W - 1.2) - s.x) / side : 9, ok = !G.air && T < 0.75 && Math.abs(side) > HARD && G.e >= MIN;
+    const sg = Math.sign(s.th) || 1, side = Math.sin(s.th) * s.v, T = Math.abs(side) > 1 ? (sg * (G.track.W - 1.2) - s.x) / side : 9, ok = !G.air && T < 0.75 && G.t + T > (G.calm || 0) && Math.abs(side) > HARD && G.e >= MIN;
     this.k = lerp(this.k, ok ? clamp(Math.min(G.e, need(Math.abs(side))) * 1.3, 0.3, 1) * clamp((0.75 - T) * 4, 0, 1) : 0, Math.min(1, dt * 14)); u.k.value = this.k; this.m.visible = this.k > 0.01 || G.t < 0.1; if (ok) this.place(G.track, s.s + s.v * Math.cos(s.th) * Math.max(0, T) + 2, sg, 9 + 7 * this.k, 1.5 + 0.8 * this.k);
   }
 }
@@ -43,7 +43,7 @@ export const slam = (m) => ({
     const old = G.burn; m.burst.call(this, Object.assign(G, { e }), 0, { fireP: true }); G.burn.T = 3 * e * G.car.tune.last * LAST; G.st.v = Math.min(140, G.st.v); // 오래가는 시간은 쓴 만큼만 (잘게 나눠 차도 이득 없음)
     if (old && old.T - old.t > G.burn.T) G.burn = old;
   },
-  step(G, dt, c) { const e = G.e; m.step.call(this, G, dt, c); if (G.dir && G.e > e) G.e = Math.abs(G.st.x) > G.track.W - 1.25 && !G.air ? e : Math.min(1, e + (G.e - e) * FILL); },
+  step(G, dt, c) { const e = G.e, s = G.st; if (!G.air && Math.abs(s.x) > G.track.W - 1.25 && c.steer * s.x > 0) c = { ...c, act: false }; m.step.call(this, G, dt, c); if (G.dir && G.e > e) G.e = Math.min(1, e + (G.e - e) * FILL); },
   burst(G, dt) { m.burst.call(this, G, dt, {}); },
   /** 벽(sg 쪽)에 부딪힘. 터졌으면 true, 아니면 원래대로 긁힘 */
   wall(G, sg, bite) {
@@ -57,7 +57,7 @@ export const slam = (m) => ({
     const sd = Math.sign(dx) || 1, u = (a.st.v * Math.sin(a.st.th) - b.st.v * Math.sin(b.st.th)) * sd; if (a.t < (a.calm || 0) || b.t < (b.calm || 0)) return true; if (u < HARD) return false;
     for (const [g, side] of [[a, sd], [b, -sd]]) {
       const s = g.st, e = Math.min(g.e, need(u)), rest = g.e - e; g.calm = g.t + 0.45; if (e < MIN) { s.th = clamp(s.th - side * 0.16, -0.5, 0.5); s.v *= 0.95; if (g.main) g.say('에너지가 없어 밀렸어요', 'bad'); continue; }
-      this.release(g, e); g.e = rest; const th = s.th; s.th = clamp(-side * Math.max(0.08, Math.abs(th) * 0.5), -0.34, 0.34); s.nose = clamp(s.nose + th - s.th, -0.9, 0.9); g.dir = 0; s.soft = 1; if (g.main) { g.say('들이받기!', 'good'); g.slams = (g.slams || 0) + 1; }
+      this.release(g, e); g.e = rest; const th = s.th; s.th = clamp(-side * Math.max(0.08, Math.abs(th) * 0.62), -0.34, 0.34); s.nose = clamp(s.nose + th - s.th, -0.9, 0.9); g.dir = 0; s.soft = 1; if (g.main) { g.say('들이받기!', 'good'); g.slams = (g.slams || 0) + 1; }
     }
     return true;
   },

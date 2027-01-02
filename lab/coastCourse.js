@@ -26,15 +26,15 @@ const on = (tag, d) => { let s = 0; for (const p of MAIN.pieces) { if (p[3]?.tag
 export const AT = on;
 const LOW = { len: 54, rise: 8.4, half: 4.4, cap: 12 }, HIGH = { len: 36, rise: 5.2, half: 4.4, cap: 16 };
 export const ROUTES = [
-  { id: 'mill', name: '풍차 언덕 길', need: true, W: 9, from: 'main', ramp: { s: on('hill', 92), x: 9, ...HIGH }, via: [['main', on('hill', 188), 9, 8], ['main', on('hill', 256), 9, 10], ['main', on('vil', 50), 0, 5.5, 0, 0, 70]] },
-  { id: 'roof', name: '지붕 길', need: true, W: 10, from: 'main', ramp: { s: on('vil', 130), x: 9, ...HIGH }, via: [['main', on('vil', 226), 9, 8], ['main', on('vil', 320), 9, 10], ['main', on('low', 70), 0, 5.5, 0, 0, 70]] },
-  { id: 'arch', name: '다리 아치 길', need: true, W: 9, from: 'main', ramp: { s: on('br1', 92), x: 9, ...HIGH }, via: [['main', on('br1', 188), 10.5, 8], ['main', on('br1', 240), 9, 12], ['main', on('br1', 372), 0, 30, 0, 0, 70], ['main', on('br1', 528), 0, 5.5, 0, 0, 70]] },
-  { id: 'reef', name: '바위섬 길', W: 11, from: 'main', ramp: { s: on('br1', 92), x: -9, ...LOW }, cut: [0.4, 0.6, 0.8], via: [['main', on('br1', 170), -13, 6], ['main', on('br1', 250), -14, 6], ['main', on('br2', 130), -170, -18, 0, 20, 70], ['main', on('mouth', 50), 0, 5.5, 0, 0, 70]] },
-  { id: 'ledge', name: '동굴 선반 길', need: true, W: 9, from: 'main', ramp: { s: on('cave', 62), x: 9, ...HIGH }, via: [['main', on('cave', 158), 9, 8], ['main', on('cave', 236), 9, 10], ['main', on('exit', 60), 0, 5.5, 0, 0, 70]] },
-  { id: 'boat', name: '돛단배 길', W: 9, from: 'main', ramp: { s: on('quay', 92), x: 9, ...LOW }, via: [['main', on('quay', 170), 9, 6], ['main', on('quay', 250), 9, 6], ['main', on('mole', 120), 0, 5.5, 0, 0, 70]] },
+  { id: 'mill', name: '풍차 언덕 길', need: true, W: 9, from: 'main', ramp: { s: on('hill', 88), x: 9, ...HIGH }, via: [['main', on('hill', 184), 9, 8], ['main', on('hill', 256), 9, 10], ['main', on('vil', 50), 0, 5.5, 0, 0, 70]] },
+  { id: 'roof', name: '지붕 길', need: true, W: 10, from: 'main', ramp: { s: on('vil', 88), x: 9, ...HIGH }, via: [['main', on('vil', 184), 9, 8], ['main', on('vil', 320), 9, 10], ['main', on('low', 70), 0, 5.5, 0, 0, 70]] },
+  { id: 'arch', name: '다리 아치 길', need: true, W: 9, from: 'main', ramp: { s: on('br1', 88), x: 9, ...HIGH }, via: [['main', on('br1', 184), 10.5, 8], ['main', on('br1', 240), 9, 12], ['main', on('br1', 372), 0, 30, 0, 0, 70], ['main', on('br1', 528), 0, 5.5, 0, 0, 70]] },
+  { id: 'reef', name: '바위섬 길', W: 11, from: 'main', ramp: { s: on('br1', 82), x: -9, ...LOW }, cut: [0.4, 0.6, 0.8], via: [['main', on('br1', 160), -13, 6], ['main', on('br1', 250), -14, 6], ['main', on('br2', 130), -170, -18, 0, 20, 70], ['main', on('mouth', 50), 0, 5.5, 0, 0, 70]] },
+  { id: 'ledge', name: '동굴 선반 길', need: true, W: 9, from: 'main', ramp: { s: on('cave', 88), x: 9, ...HIGH }, via: [['main', on('cave', 184), 9, 8], ['main', on('cave', 236), 9, 10], ['main', on('exit', 60), 0, 5.5, 0, 0, 70]] },
+  { id: 'boat', name: '돛단배 길', W: 9, from: 'main', ramp: { s: on('quay', 82), x: 9, ...LOW }, via: [['main', on('quay', 160), 9, 6], ['main', on('quay', 250), 9, 6], ['main', on('mole', 120), 0, 5.5, 0, 0, 70]] },
   // 도약대 없이 Space 점프로만 올라타는 짧은 지름길: 못 올라가면 그 아래 큰길로 그대로 달림
   { id: 'market', name: '시장 지붕 길', need: 'Space 길게 눌러 점프', W: 8, from: 'main', enter: on('mole', 236), via: [['main', on('mole', 236), -9, 6.4], ['main', on('mole', 286), -9, 6.6], ['main', on('beach', 4), 0, 5, 0, 0, 70]] },
-  { id: 'pier', name: '관람차 잔교', need: true, W: 10, from: 'main', ramp: { s: on('beach', 92), x: 9, ...HIGH }, via: [['main', on('beach', 188), 9, 8], ['main', on('beach', 262), 9, 9], ['main', on('fin', 130), 0, 5.5, 0, 0, 70]] },
+  { id: 'pier', name: '관람차 잔교', need: true, W: 10, from: 'main', ramp: { s: on('beach', 88), x: 9, ...HIGH }, via: [['main', on('beach', 184), 9, 8], ['main', on('beach', 262), 9, 9], ['main', on('fin', 130), 0, 5.5, 0, 0, 70]] },
 ];
 const GAP = 26, DROP = 3;
 

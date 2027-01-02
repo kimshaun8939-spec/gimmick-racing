@@ -219,7 +219,7 @@ export function buildPort(scene, main) {
   tick('받침');
 
   // ---------- 컨테이너: 징검다리 기둥과 배 위 쌓기 ----------
-  for (const t of roads.filter((t) => t.route?.id === 'box')) for (let s = 8; s < t.length - 5; s += 13.4) for (const x of [-5.4, 5.4]) { const y = t.height(s) - 1.5 - Math.abs(t.frame(s).r.y) * 6, p = flat(t, s, x, 0), under = over(p.x, p.z, 4, t.id)[0] < y, n = under ? 2 : Math.ceil((y - (dry(p.x, p.z) ? QUAY : SEA - 2)) / 2.88); for (let k = 0; k < n; k++) box1(p.x, y - (k + 1) * 2.88, p.z, yaw(t, s), 3.45, 12.9); }
+  for (const t of roads.filter((t) => t.route?.id === 'box')) for (let s = 8; s < t.length - 5; s += 13.4) for (const x of [-5.4, 5.4]) { const y = t.height(s) - 1.5 - Math.abs(t.frame(s).r.y) * 6, p = flat(t, s, x, 0), under = over(p.x, p.z, 4, t.id)[0] < y, n = under ? 0 : Math.ceil((y - (dry(p.x, p.z) ? QUAY : SEA - 2)) / 2.88); for (let k = 0; k < n; k++) box1(p.x, y - (k + 1) * 2.88, p.z, yaw(t, s), 3.45, 12.9); }
   const stacks = (X, Z, r, a, y0, room) => { const p = V(X, 0, Z).applyAxisAngle(Y, r).add(a), lo = over(p.x, p.z, 7)[0], n = Math.min(room, Math.floor((lo - y0 - 2.5) / 2.9)); for (let k = Math.abs(X) > 13 || Z > 60 ? 0 : Math.max(0, n - 2); k < n; k++) box1(p.x, y0 + k * 2.88, p.z, r); }; // 안쪽은 위 두 층만 (아래는 안 보임)
 
   // ---------- 배: 배 위 길 아래의 큰 배, 물가에 댄 배, 앞바다에 선 배 ----------
