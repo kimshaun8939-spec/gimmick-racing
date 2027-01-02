@@ -361,12 +361,12 @@ export class Body {
   }
   /** st: 주행 상태, pulse: 0~1 방금 빨라진 느낌 */
   pose(st, dt, time, pulse) {
-    const t = this.track, v = this.view, o = this.o;
-    if (st.over) { t.place(st.s, st.x, 0, o); st.over(o); } else if (st.air) airPoint(t, st.s, st.x, st.h, o); else { const k = Math.abs(Math.sin(st.th + st.nose)), m = t.W - Math.max(1.2, 1.15 * Math.sqrt(1 - k * k) + 2.7 * k), free = t.links?.some((l) => l.side * st.x > 0 && st.s > l.a && st.s < l.b); t.place(st.s, free ? st.x : clamp(st.x, -m, m), st.h, o); } // 꺾인 차의 앞코가 벽 속으로 들어가 보이지 않게 (보이는 자리만)
+    const t = this.track, v = this.view, o = this.o, th = st.th + (st.turn = lerp(st.turn || 0, 0, ease(8, dt))); // turn: 벽에 부딪혀 확 바뀐 방향을 눈에는 이어지게
+    if (st.over) { t.place(st.s, st.x, 0, o); st.over(o); } else if (st.air) airPoint(t, st.s, st.x, st.h, o); else { const k = Math.abs(Math.sin(th + st.nose)), m = t.W - Math.max(1.2, 1.15 * Math.sqrt(1 - k * k) + 2.7 * k), free = t.links?.some((l) => l.side * st.x > 0 && st.s > l.a && st.s < l.b); t.place(st.s, free ? st.x : clamp(st.x, -m, m), st.h, o); } // 꺾인 차의 앞코가 벽 속으로 들어가 보이지 않게 (보이는 자리만)
     v.pos.copy(o.pos); v.up.copy(o.up);
     const dir = this._x.copy(o.fwd).multiplyScalar(Math.cos(st.th)).addScaledVector(o.right, Math.sin(st.th));
     v.vel.copy(dir).multiplyScalar(st.v * (st.pace || 1)).addScaledVector(o.up, st.vh || 0);
-    const na = st.th + st.nose;
+    const na = th + st.nose;
     v.fwd.copy(o.fwd).multiplyScalar(Math.cos(na)).addScaledVector(o.right, Math.sin(na));
     if (st.pitch) { v.fwd.addScaledVector(o.up, st.pitch).normalize(); v.up.addScaledVector(v.fwd, -v.up.dot(v.fwd)).normalize(); }
     if (st.roll) v.up.applyAxisAngle(v.fwd, st.roll);
@@ -388,7 +388,7 @@ export class Player extends Body {
   update(st, dt, time, camera, pulse) {
     const v = this.view, o = this.o; this.pose(st, dt, time, pulse);
     // 카메라: 가는 방향과 길 방향의 사이
-    const want = o.fwd.clone().multiplyScalar(Math.cos(st.th * 0.75 + (st.look || 0))).addScaledVector(o.right, Math.sin(st.th * 0.75 + (st.look || 0))).normalize();
+    const seen = (st.th + st.turn) * 0.75 + (st.look || 0), want = o.fwd.clone().multiplyScalar(Math.cos(seen)).addScaledVector(o.right, Math.sin(seen)).normalize();
     if (this.first) { this.F.copy(want); this.Up.copy(o.up); } else { this.F.lerp(want, ease(9 - 5.5 * (st.soft || 0), dt)).normalize(); this.Up.lerp(o.up, ease(st.camUp || 6, dt)).normalize(); }
     const fast = clamp((st.v - 45) / 75, 0, 1), dist = 7.4 - 1.0 * fast + 1.2 * pulse + (st.calm ? 0.7 : 0) + (this.far = lerp(this.far || 0, st.camFar || 0, ease(3, dt))), hi = 2.75 + (st.calm ? 0.4 : 0) - 0.55 * fast + 0.16 * this.far;
     camera.position.copy(v.pos).addScaledVector(this.F, -dist).addScaledVector(this.Up, hi);
