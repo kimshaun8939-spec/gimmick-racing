@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Body, clamp, ease, lerp, spot } from './core.js';
 import { CARS } from './cars.js';
+import { flame } from './energyMode.js';
 import * as FX from './energy.js';
 
 const mute = Object.fromEntries(['tone', 'good', 'bad', 'tick', 'burst', 'leap', 'charge', 'sip'].map((k) => [k, () => {}]));
@@ -32,7 +33,7 @@ export class Rivals {
       const car = CARS[(CARS.indexOf(G.car) + 1 + i) % CARS.length], [paint, color] = PAINT[i], body = new Body(G.scene, G.home, car.create({ lite: true, paint }));
       const R = {
         name: NAMES[i], mode: G.mode, car: { ...car, color }, home: G.home, track: G.home, net: G.net, scene: G.scene, sound: mute, player: body, st: { s: 24 + i * 11, x: [-5, 4.5, 0][i], th: 0, h: 0, v: 57, pace: G.st.pace, vx: 0, nose: 0, roll: 0, steer: 0 },
-        t: 0, e: 0.15 + 0.1 * i, dir: 0, burn: null, load: 0, air: null, jet: 0, hold: 0, ramp: null, took: [], dist: 0, boost: 0, combo: 0, wins: 0, hits: 0, top: 0, lane: 0, dodge: 0, lv: 1, up: 0, late: [0.55, 0.3, 0.2][i], skill: [0.62, 0.78, 0.9][i],
+        t: 0, e: 0.15 + 0.1 * i, dir: 0, sub: 0, tap: 0, rise: 0, burn: null, load: 0, air: null, jet: 0, hold: 0, ramp: null, took: [], dist: 0, boost: 0, combo: 0, wins: 0, hits: 0, top: 0, lane: 0, dodge: 0, lv: 1, up: 0, late: [0.55, 0.3, 0.2][i], skill: [0.62, 0.78, 0.9][i],
         plan: routes.filter(() => rand() < 0.45), say() {}, spark() {}, sparkAt() {}, cue() {}, info() {}, gain(a) { this.st.v += a; }, hit(k) { this.hits++; this.st.v *= 1 - k * (1 - (+this.mode.guard?.(this, k) || 0)); },
       };
       R.fx = new (FX.EnergyLite || Glow)(G.scene, body, car.id, color, paint); this.list.push(R);
@@ -44,7 +45,7 @@ export class Rivals {
     this.cruise = cruise;
     for (const R of this.list) {
       if (R.end) { park(R, R.slot, dt); R.burn = null; continue; }
-      R.t += dt; const a = this.think(R, dt), act = !!a.act, v0 = R.st.v, c = { steer: clamp(a.steer || 0, -1, 1), act, actP: act && !R.pa, fireP: !!a.fire && !R.pf, upP: !!a.up, jump: !!a.jump, jumpP: !!a.jump && !R.pj }; R.pa = act; R.pf = !!a.fire; R.pj = !!a.jump;
+      R.t += dt; const a = this.think(R, dt), act = !!a.act, v0 = R.st.v, c = { steer: clamp(a.steer || 0, -1, 1), act, actP: act && !R.pa, fire: !!a.fire, fireP: !!a.fire && !R.pf, sub: !!a.sub, subP: !!a.sub && !R.ps, upP: !!a.up, jump: !!a.jump, jumpP: !!a.jump && !R.pj }; R.pa = act; R.pf = !!a.fire; R.ps = !!a.sub; R.pj = !!a.jump;
       R.st.steer = c.steer; R.mode.step(R, dt, c); cruise(R, v0, dt); if (R.track === R.home && R.st.s > R.home.length - 60) { R.end = R.t; R.slot = this.all.filter((g) => g.slot != null).length; }
     }
     this.bump(dt);
@@ -67,7 +68,7 @@ export class Rivals {
     const G = this.G; if (G.state === 'done') this.step(dt * G.st.pace, this.cruise || (() => {}));
     for (const R of this.list) {
       const b = R.player, v = b.view; b.track = R.track; b.pose(R.st, dt, G.t, R.boost); b.first = false; const d = v.pos.distanceTo(G.player.view.pos), near = d < 420 && v.pos.distanceTo(G.cam.position) > 6.5; /* 카메라 바로 앞을 막는 차는 안 그림 */ b.model.root.visible = near; if (!near) b.blob.visible = false;
-      const q = R.burn, left = q ? 1 - q.t / q.T : 0; R.fx.level = v.level = R.lv; if (near) R.fx.update(q ? q.e * left : R.e * 0.3, 0, q ? (0.45 + 0.55 * q.e) * Math.min(1, 0.35 + left) : 0, dt, G.t, left);
+      const [e, burn, left] = flame(R); R.fx.level = v.level = R.lv; if (near) R.fx.update(burn ? e : e * 0.3, 0, burn, dt, G.t, left);
     }
     const t = `${G.state === 'done' ? G.place : this.place()} / ${this.all.length}`; if (this.rank.textContent !== t) this.rank.textContent = t;
     this.list.forEach((R, i) => { this.dots[i].style.left = clamp(prog(R) / (G.home.length - 60) * 100, 0, 100) + '%'; });

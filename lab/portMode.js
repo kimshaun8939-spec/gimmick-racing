@@ -15,8 +15,8 @@ function locate(t, p) {
 }
 export const port = {
   ...energy, id: 'port', name: '네온 항구', line: '도약대마다 길이 갈라지고, 샛길에서 또 샛길로 갈아타는 코스', world: buildPort, net: () => { const n = buildNet(); n.main.net = n; return n.main; },
-  tip: '도약대를 타면 다른 길로 넘어가요. 「에너지」라고 적힌 길은 에너지를 터뜨리며 뛰어야 닿고, 못 닿으면 아래 길로 떨어져요.', arrowColor: '#ff8a5c',
-  how: [['A D', '조향 (공중에서도 돼요)'], ['Shift', '누른 채 꺾어 에너지 모으기'], ['W', '모은 에너지를 터뜨려 달리기'], ['E', '레벨 올리기 (에너지 가득)'], ['Space', '에너지로 점프 (길게 누르면 더 높이)']],
+  tip: '도약대를 타면 다른 길로 넘어가요. 「에너지」라고 적힌 길은 W로 가속하며 뛰어야 닿고, 못 닿으면 아래 길로 떨어져요.', arrowColor: '#ff8a5c',
+  how: [['A D', '조향 (공중에서도 돼요)'], ['Shift', '누른 채 꺾어 메인 에너지 모으기'], ['W', '누르는 동안 메인 에너지로 가속'], ['E', '서브로 순간 가속 (가득 차면 톡: 레벨 업)'], ['Space', '에너지로 점프 (길게 누르면 더 높이)']],
   build(G) {
     energy.build.call(this, G); G.net = G.home.net; G.e = 0.35; G.air = null; G.ramp = null; G.took = []; G.dist = 0; G.plan = ['dock', 'lift', 'box', 'ship'];
     for (const r of G.net.roads.slice(1)) arrows(G, r, this.arrowColor);
@@ -45,7 +45,7 @@ export const port = {
     const up = new THREE.Vector3(0, 1, 0); s.over = (q) => { q.pos.copy(G.air.p); q.fwd.copy(G.air.d); q.right.crossVectors(q.fwd, up); q.up.copy(up); };
   },
   fly(G, dt, c) {
-    const s = G.st, a = G.air; this.burst(G, dt, c); this.raise(G, dt, c); a.t += dt; if (c.jumpP && !G.leapt && this.spend(G)) a.vy = Math.max(a.vy, 0) + 14; a.vy += (this.thrust(G, dt, c) - GRAV) * dt; const w = -c.steer * 0.8 * dt, x = a.d.x; a.d.x = x * Math.cos(w) + a.d.z * Math.sin(w); a.d.z = a.d.z * Math.cos(w) - x * Math.sin(w);
+    const s = G.st, a = G.air; this.use(G, dt, c); a.t += dt; if (c.jumpP && !G.leapt && this.spend(G)) a.vy = Math.max(a.vy, 0) + 14; a.vy += (this.thrust(G, dt, c) - GRAV) * dt; const w = -c.steer * 0.8 * dt, x = a.d.x; a.d.x = x * Math.cos(w) + a.d.z * Math.sin(w); a.d.z = a.d.z * Math.cos(w) - x * Math.sin(w);
     a.p.addScaledVector(a.d, s.v * dt); a.p.y += a.vy * dt; s.form = G.burn ? 'accel' : 'normal'; s.latG = 0; s.h = 0; G.load = lerp(G.load, 0, ease(12, dt));
     s.nose = lerp(s.nose, c.steer * 0.1, ease(5, dt)); s.roll = lerp(s.roll, c.steer * 0.14, ease(5, dt)); s.pitch = lerp(s.pitch || 0, clamp(a.vy / s.v, -0.35, 0.35) * 0.75, ease(6, dt));
     a.under = null; let gap = 1e9, out = 1e9, ex = 0, back = 0, side = null;
@@ -65,14 +65,14 @@ export const port = {
   draw(G, dt) {
     energy.draw(G, dt); const a = G.air, m = G.aim; m.visible = !!a?.under; // 내려앉을 자리
     if (m.visible) { const o = a.under.place(a.us, a.ux, 0.1, (this.o ||= { pos: new THREE.Vector3(), up: new THREE.Vector3(), right: new THREE.Vector3(), fwd: new THREE.Vector3() })); m.position.copy(o.pos); m.quaternion.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, o.up); }
-    const st = G.st, q = !a && !G.burn && G.e >= MIN && G.track.ramps.find((q) => q.route.need && q.s - st.s > -10 && q.s - st.s < 170 && Math.abs(st.x - q.x) < q.half + 2); if (a) G.cue(''); else if (q) G.cue('W 멀리 점프'); G.info(G.took.length ? '갈아탄 길 ' + G.took.length : '');
+    const st = G.st, q = !a && !G.burn && G.e >= MIN && G.track.ramps.find((q) => q.route.need && q.s - st.s > -10 && q.s - st.s < 170 && Math.abs(st.x - q.x) < q.half + 2); if (a) G.cue(''); else if (q) G.cue('W 누른 채 점프'); G.info(G.took.length ? '갈아탄 길 ' + G.took.length : '');
   },
   auto(G) {
     const s = G.st, t = G.track, a = G.air;
     if (a) { const r = G.net.roads.filter((r) => r !== a.from).map((r) => { const q = locate(r, a.p); return { x: q.x, d: q.s > -60 && q.s < r.length - 20 && q.h > -6 ? Math.abs(q.x) + Math.max(0, -q.s) * 0.1 - (r.route && G.plan.includes(r.route.id) ? 12 : 0) : 1e9, r, s: q.s }; }).sort((a, b) => a.d - b.d)[0]; const jump = G.dodge > 0; if (!r || r.d > 60) return { steer: 0, jump }; const f = r.r.frame(r.s + 10), th = Math.atan2(a.d.dot(f.r), a.d.dot(f.t)); return { jump, steer: clamp((-r.x * 0.04 - th) * 3, -1, 1) }; }
     const q = t.ramps.filter((q) => s.s < q.s + q.len && q.s - s.s < 420), mine = q.find((q) => G.plan.includes(q.route.id));
-    const hold = t.ramps.some((r) => r.s > s.s && r.s - s.s < 800 && G.plan.includes(r.route.id) && r.route.need), ride = () => { const o = energy.auto(G); if (hold) o.fire = o.up = false; return o; }; if (!q.length) return ride();
-    const far = (mine || q[0]).s - s.s, turn = Math.max(Math.abs(t.curv(s.s)), Math.abs(t.curv(s.s + s.v * 0.25))) > 0.0045, o = far > 190 || turn ? ride() : {}; if (mine?.route.need) o.fire = far < 120 && !turn && G.e >= MIN && !G.burn;
+    const hold = t.ramps.some((r) => r.s > s.s && r.s - s.s < 450 && G.plan.includes(r.route.id) && r.route.need), ride = () => { const o = energy.auto(G); if (hold) o.fire = false; return o; }; if (!q.length) return ride();
+    const far = (mine || q[0]).s - s.s, turn = Math.max(Math.abs(t.curv(s.s)), Math.abs(t.curv(s.s + s.v * 0.25))) > 0.0045, o = far > 190 || turn ? ride() : {}; if (mine?.route.need) o.fire = far < 190 && !turn && (G.mainOn || G.e >= MIN);
     const x = mine ? mine.x : 0;
     if (!o.act) o.steer = clamp((t.curv(s.s + s.v * 0.1) * s.v + (clamp((x - s.x) * 0.05, -0.25, 0.25) - s.th) * 3.5) / Math.min(1, 66 / s.v), -1, 1); return o;
   },

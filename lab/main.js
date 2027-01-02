@@ -60,15 +60,18 @@ function touchButtons(mode) {
   const add = (cls, label, k, right) => { const b = document.createElement('button'); b.className = cls; b.textContent = label; if (right != null) b.style.right = right + 'px'; const off = () => { held.delete(k); b.classList.remove('on'); }; b.onpointerdown = (e) => { e.preventDefault(); down(k); b.classList.add('on'); }; b.onpointerup = b.onpointercancel = b.onpointerleave = off; T.append(b); };
   add('l', '◀', 'l'); add('r', '▶', 'r');
   if (mode.buttons) mode.buttons.forEach((t, i) => add('m', t, 'm' + (i + 1), 20 + (2 - i) * 76)); else if (mode.how[1]) add('a', mode.act || ACT[mode.id], 'act');
-  if (mode.fire) { T.lastChild.style.right = '150px'; add('a', mode.fire, 'fire'); } if (mode.jumpKey) { add('a j', mode.jumpKey, 'jump'); T.insertBefore(T.lastChild, T.querySelector('.a')); add('a j w', '레벨', 'up'); T.insertBefore(T.lastChild, T.querySelector('.a')); }
+  if (mode.fire) { T.lastChild.style.right = '150px'; add('a', mode.fire, 'fire'); } if (mode.jumpKey) { add('a j', mode.jumpKey, 'jump'); T.insertBefore(T.lastChild, T.querySelector('.a')); add('a j w', '순간 가속', 'up'); T.insertBefore(T.lastChild, T.querySelector('.a')); }
 }
-// 에너지 바: 모은 양과 차 레벨. 흰 선 = 터뜨릴 수 있는 최소, 위의 가는 줄 = 쓰는 중, 끝까지 차면 레벨을 올릴 수 있음
-const enBar = document.createElement('div'); enBar.id = 'en'; enBar.innerHTML = '<b></b><div></div><kbd>W</kbd><span>터뜨리기</span><kbd>E</kbd><span>레벨</span>'; hud.append(enBar); const reserve = new Reserve(enBar.children[1]);
-function bar(e, left, min, dt, t, lv) { reserve.draw(e, left, min, dt, t); const c = (e >= 0.995 ? 'full ' : '') + (e >= min - 0.005 ? 'ok' : ''), n = 'Lv.' + lv; if (enBar.className !== c) enBar.className = c; if (enBar.firstChild.textContent !== n) enBar.firstChild.textContent = n; $('#touch .a:last-child')?.classList.toggle('dim', e < min); $('#touch .w')?.classList.toggle('dim', e < 0.995 || lv > 4); }
+// 에너지 바: 아래 굵은 줄 = 메인(W), 위 가는 줄 = 서브(E). 서브가 끝까지 차면 레벨을 올릴 수 있음
+const enBar = document.createElement('div'); enBar.id = 'en'; enBar.innerHTML = '<b></b><div></div><p><kbd>E</kbd><span></span><kbd>W</kbd><span>가속</span></p>'; hud.append(enBar); const reserve = new Reserve(enBar.children[1]);
+function bar(g, min, dt) {
+  reserve.draw(g.e, g.sub, g.burn, min, dt, g.t); const grow = g.full && g.lv < 5, c = (g.full ? 'full ' : '') + (g.e >= min || g.mainOn ? 'ok ' : '') + (g.sub >= min || g.subOn ? 'sub' : ''), n = 'Lv.' + g.lv, t = grow ? '톡 레벨 업 · 꾹 가속' : '순간 가속', q = enBar.querySelector('span');
+  if (enBar.className !== c) enBar.className = c; if (enBar.firstChild.textContent !== n) enBar.firstChild.textContent = n; if (q.textContent !== t) q.textContent = t; $('#touch .a:last-child')?.classList.toggle('dim', g.e < min && !g.mainOn); const w = $('#touch .w'); if (w) { w.classList.toggle('dim', g.sub < min && !g.subOn); const l = grow ? '레벨 업' : '순간 가속'; if (w.textContent !== l) w.textContent = l; }
+}
 let steer = 0;
 function controls(dt) {
   const want = (held.has('r') ? 1 : 0) - (held.has('l') ? 1 : 0); steer += (want - steer) * ease(want ? (G.mode.hero ? lerp(14, 7, clamp((G.st.v - 50) / 60, 0, 1)) : 14) : 20, dt); // 빠를수록 톡 누른 만큼만 조금 꺾임
-  const c = { steer, act: held.has('act'), actP: pressed.has('act'), fire: held.has('fire'), fireP: pressed.has('fire'), upP: pressed.has('up'), jump: held.has('jump'), jumpP: pressed.has('jump'), m: pressed.has('m1') ? 1 : pressed.has('m2') ? 2 : pressed.has('m3') ? 3 : 0 }; pressed.clear(); return c;
+  const c = { steer, act: held.has('act'), actP: pressed.has('act'), fire: held.has('fire'), fireP: pressed.has('fire'), sub: held.has('up'), subP: pressed.has('up'), jump: held.has('jump'), jumpP: pressed.has('jump'), m: pressed.has('m1') ? 1 : pressed.has('m2') ? 2 : pressed.has('m3') ? 3 : 0 }; pressed.clear(); return c;
 }
 
 // ---------- 달리기 ----------
@@ -102,7 +105,7 @@ async function start(mode, { auto = false, pick = false, race = !auto && data.ra
   if (auto || (!pick && data.car && data[keyOf(mode)]?.best)) go(); else intro(mode);
 }
 function intro(mode) {
-  const k = coarse ? mode.how.map(([a, t], i) => [['◀ ▶', mode.act || ACT[mode.id] || '오른쪽 버튼', mode.fire || '벽', '레벨', mode.jumpKey][i], t.replace(/ \((?:(?:1 2 3|↑ )도 돼요|Space도)\)/, '')]) : mode.how;
+  const k = coarse ? mode.how.map(([a, t], i) => [['◀ ▶', mode.act || ACT[mode.id] || '오른쪽 버튼', mode.fire || '벽', '순간 가속', mode.jumpKey][i], t.replace(/ \((?:(?:1 2 3|↑ )도 돼요|Space도)\)/, '')]) : mode.how;
   panel.innerHTML = `<div class="sheet"><div class="box"><h2>${mode.name}</h2><p>${mode.tip}</p><div class="how">${k.map(([a, t]) => `<div><span>${(coarse ? [a] : a.split(' ')).map((x) => `<kbd>${x}</kbd>`).join('')}</span><span>${t}</span></div>`).join('')}</div><p style="margin:-6px 0 18px">가속은 자동이고 브레이크는 없어요. ${mode.note || ''}</p>${mode.hero ? `<div class="spec small">${spec(G.car)}</div>${picks()}` : ''}<div class="btns"><button class="main" data-a="go">달리기</button><button data-a="demo">시범 보기</button><button data-a="menu">목록</button></div></div></div>`;
 }
 function go() { if (!G) return; panel.innerHTML = ''; held.clear(); pressed.clear(); if (G.mode.hero && !G.auto) return grid(); G.state = 'run'; sound.tone(300, 600, 0.3, 0.12); if (G.auto) G.say('시범 운전'); }
@@ -165,7 +168,7 @@ function finish() {
   const old = d.best && d.best / k; if (!auto) { d.plays = (d.plays || 0) + 1; if (!d.best || G.t < d.best) d.best = +G.t.toFixed(2); save(data); }
   const g = G, L = MODES.filter((q) => !!q.hero === !!m.hero), nx = L[(L.indexOf(m) + 1) % L.length];
   setTimeout(() => { if (G !== g) return; const r = G.result;
-    panel.innerHTML = `<div class="sheet end"><div class="box"><h2>${auto ? '시범 끝' : old && r.time < old ? '최고 기록!' : '도착!'}</h2><p>${g.rivals ? `<b class="place">${g.place}등</b> / ${g.rivals.list.length + 1}대 · ` : ''}${m.name}${r.lv ? ` · 차 레벨 ${r.lv}` : ''}${!auto && old ? ` · 내 최고 ${Math.min(old, r.time).toFixed(1)}초` : ''}</p>${g.rivals ? '<ol id="board"></ol>' : ''}<div class="nums"><div><b>${r.time.toFixed(1)}초</b><span>시간</span></div><div><b>${r.avg}</b><span>평균 km/h</span></div><div><b>${r.top}</b><span>최고 km/h</span></div><div><b>${r.wins}번</b><span>${m.hero ? '터뜨린 횟수' : '빨라진 횟수'}</span></div></div>${auto || m.hero ? '' : `<div class="rate"><span>재미있었나요?</span>${[1, 2, 3, 4, 5].map((n) => `<button data-star="${n}" class="${n <= (d.star || 0) ? 'on' : ''}" aria-label="${n}점">★</button>`).join('')}</div>`}<div class="btns"><button class="main" data-a="again">${auto ? '직접 달리기' : '한 번 더'}</button><button data-a="next" data-id="${nx.id}">다음: ${nx.name}</button><button data-a="menu">목록</button></div></div></div>`; }, 900);
+    panel.innerHTML = `<div class="sheet end"><div class="box"><h2>${auto ? '시범 끝' : old && r.time < old ? '최고 기록!' : '도착!'}</h2><p>${g.rivals ? `<b class="place">${g.place}등</b> / ${g.rivals.list.length + 1}대 · ` : ''}${m.name}${r.lv ? ` · 차 레벨 ${r.lv}` : ''}${!auto && old ? ` · 내 최고 ${Math.min(old, r.time).toFixed(1)}초` : ''}</p>${g.rivals ? '<ol id="board"></ol>' : ''}<div class="nums"><div><b>${r.time.toFixed(1)}초</b><span>시간</span></div><div><b>${r.avg}</b><span>평균 km/h</span></div><div><b>${r.top}</b><span>최고 km/h</span></div><div><b>${r.wins}번</b><span>${m.hero ? '가속한 횟수' : '빨라진 횟수'}</span></div></div>${auto || m.hero ? '' : `<div class="rate"><span>재미있었나요?</span>${[1, 2, 3, 4, 5].map((n) => `<button data-star="${n}" class="${n <= (d.star || 0) ? 'on' : ''}" aria-label="${n}점">★</button>`).join('')}</div>`}<div class="btns"><button class="main" data-a="again">${auto ? '직접 달리기' : '한 번 더'}</button><button data-a="next" data-id="${nx.id}">다음: ${nx.name}</button><button data-a="menu">목록</button></div></div></div>`; }, 900);
 }
 /** 차 고르기: 메뉴에서는 차고 아래 줄, 설명 창에서는 작은 줄 */
 const picks = () => { const now = carOf(data.car).id; return `<div class="picks" role="radiogroup" aria-label="차 고르기">${CARS.map((c) => `<button class="pick" role="radio" aria-checked="${c.id === now}" data-car="${c.id}" style="--c:${c.color}"><b>${c.name}</b><span>${c.kind}</span></button>`).join('')}</div>`; };
