@@ -81,7 +81,8 @@ export function guide(G) {
 }
 /** 달리기 규칙에 갈림길을 얹음: 샛길 끝에서 이어 타기, 자동 운전이 길 고르기 */
 export function forked(mode, turnRate) {
-  const { hover, auto } = mode;
+  const { hover, auto, build } = mode;
+  mode.build = function (G) { build.call(this, G); G.took = []; G.plan = (G.home?.net?.roads || []).filter((r) => r.route).filter((r, i) => i % 2 === 0).map((r) => r.route.id); G.onTrack = null; };
   mode.hover = function (G, dt, c, s0) { const t = G.track; if (!G.air) { settle(G, s0); if (G.track === t && t.join && G.st.s > t.length - 3) cross(G, 0, true); } if (G.track !== G.onTrack) { if (G.onTrack) s0 = G.st.s; G.onTrack = G.track; } return hover.call(this, G, dt, c, s0); };
   mode.auto = function (G) {
     const s = G.st, w = !G.air && guide(G); if (!w || Math.abs(G.track.curv(s.s)) > 0.004) return auto.call(this, G);

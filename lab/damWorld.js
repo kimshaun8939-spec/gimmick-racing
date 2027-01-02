@@ -7,6 +7,10 @@ import { multi } from './coastKit.js';
 import { atlas, fir, road as roadArt } from './damArt.js';
 import { MARKS } from './damMarks.js';
 import { cornerSigns } from './guide.js';
+import { skin, walls, dashes, shared, open } from './fork.js';
+import { forkSigns } from './forkSign.js';
+
+export const TONE = { main: '#9fd8ff', ridge: '#ffb45a', arch: '#5fe9d0', forest: '#8fe07a', lake: '#8fa8ff' };
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C = (c) => new THREE.Color(c), FOG = '#1b2c48', LAKE = -14, POST = 40;
 const U = { uT: { value: 0 }, uS: { value: 0 }, uPow: { value: 0 }, uE: { value: 0 }, uFog: { value: C(FOG) }, uIn: { value: 0 } };
@@ -49,17 +53,17 @@ function heights(F, H, D, NX, NZ, X0, Z0, CELL) {
 }
 
 export function buildDam(scene, track) {
-  const root = new THREE.Group(), rand = rng(77), T = track.tags, W = track.W, L = track.length, [, falls, gap2] = track.gaps, turns = track.turns;
+  const root = new THREE.Group(), rand = rng(77), T = track.tags, W = track.W, L = track.length, [falls] = track.gaps, gap2 = T.gap, roads = track.net.roads, BASE = new Map(roads.map((t, i) => [t, i * 12000])), turns = track.turns;
   scene.add(root); scene.fog = new THREE.Fog(FOG, 240, 1900);
   // 경기가 끝나면 통째로 비움: 셰이더가 쓰는 그림도 지움
   const wipe = new THREE.PlaneGeometry(1, 1), held = new THREE.Mesh(wipe, new THREE.MeshBasicMaterial({ visible: false })); held.visible = false; scene.add(held);
   wipe.addEventListener('dispose', () => queueMicrotask(() => { const t = new Set([art.map, art.glow]); root.traverse((o) => { for (const m of [].concat(o.material || [])) for (const k in m.uniforms || {}) if (m.uniforms[k].value?.isTexture) t.add(m.uniforms[k].value); }); t.forEach((q) => q?.dispose()); root.clear(); scene.clear(); scene.onBeforeRender = () => {}; }));
   const stats = {}; let t00 = performance.now(); const tick = (n) => { const t = performance.now(); stats[n] = Math.round(t - t00); t00 = t; };
   const add = (m) => { root.add(m); return m; }, M4 = new THREE.Matrix4(), Qt = new THREE.Quaternion(), Y = V(0, 1, 0), S3 = V();
-  const inTag = (s, k, m = 0) => T[k] && s > T[k].s0 - m && s < T[k].s1 + m, inGap = (s, m = 0) => track.gaps.some((g) => s > g.s0 - m && s < g.s1 + m);
+  const inTag = (s, k, m = 0) => k === 'river' ? s > T.river.s0 - m && s < T.river.s1 + m : T[k] && s > T[k].s0 - m && s < T[k].s1 + m, inGap = (s, m = 0) => track.gaps.some((g) => s > g.s0 - m && s < g.s1 + m);
   /** 기울지 않은 길 기준 위치: x 옆(+오른쪽), y 절대 높이 */
-  const flat = (s, x, y, out = V()) => { const f = track.frame(s), l = Math.hypot(f.t.x, f.t.z); return out.set(f.p.x - f.t.z / l * x, y, f.p.z + f.t.x / l * x); };
-  const yaw = (s) => { const t = track.frame(s).t; return Math.atan2(t.x, t.z); };
+  const flat = (s, x, y, out = V(), t = track) => { const f = t.frame(s), l = Math.hypot(f.t.x, f.t.z); return out.set(f.p.x - f.t.z / l * x, y, f.p.z + f.t.x / l * x); };
+  const yaw = (s, r = track) => { const t = r.frame(s).t; return Math.atan2(t.x, t.z); };
   /** 길을 따라 밀어 낸 면. prof(s) = [[옆, 절대 높이], …] */
   const sweep = (s0, s1, prof, mat, step = 6, uLen = 24) => {
     const n = Math.max(1, Math.round((s1 - s0) / step)), pos = [], uv = [], idx = [], p = V(); let m;
@@ -82,23 +86,23 @@ export function buildDam(scene, track) {
   const sp = T.spiral, cr = T.crest, hl = T.hall, br = T.bridge, crestY = track.height((cr.s0 + cr.s1) / 2), hy = track.height(hl.s0 + 20), wx = W + 9;
   const yEnd = track.height(sp.s1), poolY = track.height(falls.s1 + 60) - 17, riverY = (s) => track.height(Math.min(s, falls.s0 - 44)) - 9, floorY = yEnd - 14;
   const sMid = (sp.s0 + sp.s1) / 2, kSp = track.curv(sMid), cen = flat(sMid, 1 / kSp, 0), Rr = Math.abs(1 / kSp), Rw = Rr + 125;
-  const vil = turns.find((t) => t.s0 > hl.s1 + 200 && (t.s1 - t.s0) > 270), smp = [], seg = [];
-  for (let s = 0; s < L; s += 8) { // 길 표본마다 왼쪽·오른쪽 바닥 깊이와 너비
-    const y = track.height(s); let a = [8, W + 11], b = [8, W + 11], sl = 0.8;
+  const vil = turns.find((t) => t.s0 >= T.vil.s0 - 1), smp = [], seg = [], spot = [];
+  for (const t of roads) for (let u = 0; u < t.length; u += 8) { // 길 표본마다 왼쪽·오른쪽 바닥 깊이와 너비 (샛길은 나란한 큰길 자리의 값을 씀)
+    const s = clamp(t.map(u), 0, L), y0 = track.height(s), y = t.height(u), own = t !== track; if (own && shared(t, u)) continue; let a = [8, W + 11], b = [8, W + 11], sl = 0.8;
     if (s < cr.s0 - 20) { a = [2.6, 74]; b = [2.6, 44]; }
     else if (inTag(s, 'crest')) { a = [34, 600]; b = [104, 150]; }
     else if (inTag(s, 'slope') && inGap(s, 40)) a = b = [18, W + 22];
     else if (inTag(s, 'slope')) { a = [5, W + 7]; b = [13, W + 26]; }
     else if (inTag(s, 'river')) a = b = [16, 62];
-    else if (s > falls.s0 && s < sp.s0) { a = b = [y - poolY + 7, 84]; sl = 2; }
-    else if (inTag(s, 'spiral')) { a = b = [y - yEnd + 16, 108]; sl = 2; }
+    else if (s > falls.s0 && s < sp.s0) { a = b = [y0 - poolY + 7, 84]; sl = 2; }
+    else if (inTag(s, 'spiral')) { a = b = [y0 - yEnd + 16, 108]; sl = 2; }
     else if (inTag(s, 'hall', 30)) { a = b = [4.4, W + 22]; sl = 1.1; }
-    else if (s > gap2.s1 - 60) { const k = inTag(s, 'bridge', 200) ? 300 : 90; a = b = [y - LAKE + 10, k]; sl = 0.6; }
-    else if (s > vil.s0 - 30 && s < vil.s1 + 30) { a = [12, W + 30]; b = [7, 118]; if (vil.sign < 0) [a, b] = [b, a]; }
+    else if (s > gap2.s1 - 60) { const k = inTag(s, 'bridge', 200) ? 300 : 90; a = b = [y0 - LAKE + 10, k]; sl = 0.6; }
+    else if (!own && s > vil.s0 - 30 && s < vil.s1 + 30) { a = [12, W + 30]; b = [7, 118]; if (vil.sign < 0) [a, b] = [b, a]; }
     else if (s > hl.s1) a = b = [12, W + 22];
-    smp.push([a[0], a[1], b[0], b[1], sl, y]); seg.push(s > falls.s0 ? 1 : 0);
+    const d = own ? y - y0 : 0; if (own && inTag(s, 'slope')) a = b = [8, W + 16]; smp.push([Math.max(4, a[0] + d), a[1], Math.max(4, b[0] + d), b[1], sl, y]); spot.push([t, u]); seg.push(BASE.get(t) + (s > falls.s0 ? 1 : 0));
   }
-  tick('앞'); const Sm = smp.map((_, i) => { const o = [0, 0, 0, 0, 0, smp[i][5]]; let n = 0; for (let j = -3; j <= 3; j++) { const e = clamp(i + j, 0, smp.length - 1), q = smp[e]; if (seg[e] !== seg[i]) continue; for (let k = 0; k < 5; k++) o[k] += q[k]; n++; } for (let k = 0; k < 5; k++) o[k] /= n; const f = track.frame(i * 8), l = Math.hypot(f.t.x, f.t.z); return [...o, f.p.x, f.p.z, f.t.x / l, f.t.z / l]; });
+  tick('앞'); const Sm = smp.map((_, i) => { const o = [0, 0, 0, 0, 0, smp[i][5]]; let n = 0; for (let j = -3; j <= 3; j++) { const e = clamp(i + j, 0, smp.length - 1), q = smp[e]; if (seg[e] !== seg[i]) continue; for (let k = 0; k < 5; k++) o[k] += q[k]; n++; } for (let k = 0; k < 5; k++) o[k] /= n; const f = spot[i][0].frame(spot[i][1]), l = Math.hypot(f.t.x, f.t.z); return [...o, f.p.x, f.p.z, f.t.x / l, f.t.z / l]; });
   const X0 = Math.min(...Sm.map((q) => q[6])) - 620, X1 = Math.max(...Sm.map((q) => q[6])) + 620, Z0 = Math.min(...Sm.map((q) => q[7])) - 620, Z1 = Math.max(...Sm.map((q) => q[7])) + 620;
   const F = new Float64Array(Sm.flat()), CELL = 15, NX = Math.ceil((X1 - X0) / CELL / 2) * 2, NZ = Math.ceil((Z1 - Z0) / CELL / 2) * 2, H = new Float32Array((NX + 1) * (NZ + 1)), D = new Float32Array(H.length), I = (i, j) => j * (NX + 1) + i;
   heights(F, H, D, NX, NZ, X0, Z0, CELL);
@@ -112,7 +116,9 @@ export function buildDam(scene, track) {
 
   // ---------- 부품 모음 ----------
   const art = atlas(), kit = new DamKit(19), heads = [], spots = [], mist = []; tick('그림');
-  const put = (s, x, y, turn = 0, k = 1, kind = 'big') => { const p = flat(s, x, 0); return kit.at(p.x, y, p.z, yaw(s) + turn, k, kind); };
+  const put = (s, x, y, turn = 0, k = 1, kind = 'big', t = track) => { const p = flat(s, x, 0, V(), t); return kit.at(p.x, y, p.z, yaw(s, t) + turn, k, kind); };
+  /** 그 자리 r m 안을 다른 길이 지나가는지 (y0~y1 높이만). t = 자기 길 */
+  const dots = roads.flatMap((t) => Array.from({ length: Math.floor(t.length / 5) }, (_, i) => { const p = t.frame(i * 5).p; return [p.x, t.height(i * 5), p.z, t, i * 5]; })), crossed = (x, z, r, y0, y1, t, s = -1e9) => dots.some(([a, b, c, q, u]) => (q !== t || Math.abs(u - s) > 90) && b > y0 && b < y1 && Math.hypot(a - x, c - z) < q.W + r);
   /** 길을 따라 부품 판을 두름: f(s) = [[옆, 높이], …], 그림은 칸마다 */
   const band = (s0, s1, step, f, tiles, c = '#ffffff', kind = 'big') => { const n = Math.max(1, Math.round((s1 - s0) / step)); for (let i = 0; i < n; i++) { const a = lerp(s0, s1, i / n), b = lerp(s0, s1, (i + 1) / n), A = f(a), B = f(b), o = flat((a + b) / 2, 0, 0); kit.at(o.x, 0, o.z, 0, 1, kind); const P = (s, [x, y]) => { const p = flat(s, x, y); return [p.x - o.x, y, p.z - o.z]; }; for (let j = 0; j < A.length - 1; j++) { const t = typeof tiles === 'string' ? tiles : tiles[j]; if (t) kit.quad(P(a, A[j]), P(b, B[j]), P(b, B[j + 1]), P(a, A[j + 1]), typeof t === 'function' ? t(i) : t, c); } } };
   const warm = (p, r, k = 1) => spots.push([p.x, p.z, r, k]);
@@ -128,7 +134,7 @@ export function buildDam(scene, track) {
   const ice = (open, seed, fx = 0, fy = 0) => shader(iceSrc, { uniforms: { uOpen: { value: open }, uSeed: { value: seed }, uFlow: { value: new THREE.Vector2(fx, fy) } }, head: 'uniform float uOpen,uSeed;uniform vec2 uFlow;' });
   const fallMat = shader(`float y=vUv.y*24.,x=vUv.x*24.;float n=n2(vec2(x*.7+.35*sin(y*.1),y*.085-uT*4.6))*.55+n2(vec2(x*2.1,y*.2-uT*8.))*.3+n2(vec2(x*.16,y*.03-uT*1.6))*.3;vec3 c=mix(vec3(.05,.15,.24),vec3(.52,.68,.82),smoothstep(.34,.84,n));c+=smoothstep(1.6,.0,y)*.12;vec3 hv=vW-cameraPosition;float hd=length(hv);float e=smoothstep(.0,.05,vC.x)*smoothstep(1.,.95,vC.x);gl_FragColor=vec4(mix(c,hazeCol(hv/hd),hazeK(hd)),e*(.80+.2*n));`, { alpha: true, colors: true });
   add(new THREE.Mesh(sweep(cr.s0 - 50, cr.s1 + 50, () => [-W - 1, -90, -220, -640].map((x) => [x, crestY - 9])), ice(0.37, 2)));
-  add(new THREE.Mesh(sweep(T.river.s0 - 30, falls.s0 + 2, (s) => [-76, -30, 0, 30, 76].map((x) => [x, riverY(s)]), null, 8), ice(0.56, 9, 2.4, 0.55)));
+  add(new THREE.Mesh(sweep(T.river.s0 - 30, falls.s0 + 2, (s) => { const k = track.curv(Math.min(s, falls.s0)), m = Math.min(76, 0.85 / Math.max(1e-4, Math.abs(k))); return [-76, -30, 0, 30, 76].map((x) => [x * k > 0 ? clamp(x, -m, m) : x, riverY(s)]); }, null, 8), ice(0.56, 9, 2.4, 0.55)));
   const sheets = [], veil = (P, nu, nv, w, h) => { const pos = [], uv = [], col = [], idx = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const p = P(i / nu, j / nv); pos.push(p.x, p.y, p.z); uv.push(i / nu * w / 24, j / nv * h / 24); col.push(i / nu, 0, 0); if (i < nu && j < nv) { const a = j * (nu + 1) + i; idx.push(a, a + nu + 1, a + 1, a + 1, a + nu + 1, a + nu + 2); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); sheets.push(g); };
   veil((u, v) => flat(falls.s0 + 2 + 10 * Math.sqrt(v), lerp(-72, 72, u), lerp(riverY(falls.s0), poolY - 1, v * v * 0.6 + v * 0.4)), 18, 7, 144, riverY(falls.s0) - poolY);
   // 폭포 아래 웅덩이: 둥근 계단 댐이 끝을 막고, 물은 그 위로 넘쳐 아래 분지로 떨어짐
@@ -142,7 +148,7 @@ export function buildDam(scene, track) {
   { const m = add(new THREE.Mesh(new THREE.PlaneGeometry(X1 - X0 + 1200, Z1 - Z0 + 1200).rotateX(-Math.PI / 2), ice(0.34, 15))); m.position.set((X0 + X1) / 2, LAKE, (Z0 + Z1) / 2); }
 
   // ---------- 길: 눈 낀 아스팔트, 얼음기가 하늘을 비춤 ----------
-  const th = { road: '#202632', line: '#dff3ff' }, xs = [-W, W];
+  const th = { road: '#202632', line: '#dff3ff' }, xs = [-W, W], LINE_U = 0.0595;
   const roadMat = new THREE.MeshLambertMaterial({ map: roadArt(), side: THREE.DoubleSide, fog: false }); tick('길 그림'); roadMat.customProgramCacheKey = () => 'damRoad'; roadMat.onBeforeCompile = (o) => {
     Object.assign(o.uniforms, U, { uHall: { value: new THREE.Vector2(hl.s0, hl.s1) } }); o.vertexShader = o.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <fog_vertex>', 'vW=(modelMatrix*vec4(transformed,1.)).xyz;');
     o.fragmentShader = o.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD.replace(/varying[^;]*;/g, '') + 'varying vec3 vW;uniform vec2 uHall;').replace('#include <map_fragment>', `vec4 rt=texture2D(map,vMapUv);float sM=vMapUv.y*24.,eU=abs(vMapUv.x-.5)*2.,ins=step(uHall.x,sM)*step(sM,uHall.y),dr=n2(vec2(vMapUv.x*7.,sM*.045))*.6+n2(vec2(vMapUv.x*18.,sM*.16))*.4,sn=(1.-ins)*max(smoothstep(.10,.50,rt.b*(.55+dr*.95)),.9*smoothstep(.80,.96,eU+.30*(n2(vec2(sM*.09,eU*3.+step(.5,vMapUv.x)*9.))-.5)+.10*(dr-.5))),ic=(1.-ins)*(1.-sn)*smoothstep(.42,.7,n2(vW.xz*.05)*.7+n2(vW.xz*.21)*.3);
@@ -157,8 +163,13 @@ export function buildDam(scene, track) {
   // 가장자리 불빛: 평소엔 은은하게, 에너지를 터뜨리면 차 앞쪽으로 밝게 달려 나감
   const edge = shader(`float d=vUv.x-uS;float w=exp(-pow((d-70.)/85.,2.))*uPow+exp(-pow(d/26.,2.))*uE*.6;vec3 c=mix(vec3(.16,.36,.46),pal(vUv.x*.006-uT*.5),clamp(w*1.2,0.,1.))*(.50+1.5*w);${FOGGED}`);
   const runs = []; { let a0 = 0; for (const g of track.gaps) { runs.push([a0, g.s0]); a0 = g.s1; } runs.push([a0, L]); }
-  { const o = { pos: V(), up: V(), right: V(), fwd: V() }, tube = (s0, s1, prof, close) => { const n = Math.round((s1 - s0) / 4), pos = [], uv = [], idx = [], m = prof.length; for (let i = 0; i <= n; i++) { const s = lerp(s0, s1, i / n); for (const [x, h] of prof) { track.place(s, x, h, o); pos.push(o.pos.x, o.pos.y, o.pos.z); uv.push(s, h); } if (i < n) for (let j = 0; j < m - 1; j += close ? 1 : 2) { const a = i * m + j; idx.push(a, a + m, a + 1, a + 1, a + m, a + m + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; };
-    const A = [], B = [], E = []; for (const [s0, s1] of runs) { A.push(ribbon(track, s0, s1, xs, 0, roadMat).geometry); const q = []; for (const k of [-1, 1]) q.push([k * (W + 0.25), -0.05], [k * (W + 0.25), 0.86], [k * (W + 0.25), 0.86], [k * (W + 0.95), 0.9], [k * (W + 0.95), 0.9], [k * (W + 0.95), -1.5]); q.push([-W - 0.95, -1.5], [W + 0.95, -1.5]); B.push(tube(s0, s1, q)); for (const k of [-1, 1]) E.push(tube(s0, s1, [[k * (W + 0.2), 0.84], [k * (W + 0.2), 1.02]])); }
+  { const o = { pos: V(), up: V(), right: V(), fwd: V() }, tube = (t, s0, s1, prof, close) => { const n = Math.max(1, Math.round((s1 - s0) / 4)), pos = [], uv = [], idx = [], m = prof.length; for (let i = 0; i <= n; i++) { const s = lerp(s0, s1, i / n); for (const [x, h] of prof) { t.place(s, x, h, o); pos.push(o.pos.x, o.pos.y, o.pos.z); uv.push(s + BASE.get(t), h); } if (i < n) for (let j = 0; j < m - 1; j += close ? 1 : 2) { const a = i * m + j; idx.push(a, a + m, a + 1, a + 1, a + m, a + m + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; };
+    const A = [], B = [], E = []; const move = (g, t) => { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setY(i, u.getY(i) + BASE.get(t) / 24); for (const k of Object.keys(g.attributes)) if (!/^(position|normal|uv)$/.test(k)) g.deleteAttribute(k); return g; };
+    for (const t of roads) for (const [s0, s1] of t === track ? runs : [[0, t.length]]) { const W = t.W; A.push(move(t === track ? ribbon(track, s0, s1, xs, 0, roadMat).geometry : skin(t, 0, t.length, 4), t));
+      for (const k of [-1, 1]) for (const [a, b] of walls(t, k, s0, s1)) { B.push(tube(t, a, b, [[k * (W + 0.25), -0.05], [k * (W + 0.25), 0.86], [k * (W + 0.25), 0.86], [k * (W + 0.95), 0.9], [k * (W + 0.95), 0.9], [k * (W + 0.95), -1.5]])); E.push(tube(t, a, b, [[k * (W + 0.2), 0.84], [k * (W + 0.2), 1.02]])); }
+      const m0 = t.links.find((l) => l.back && l.dir > 0)?.b ?? s0, m1 = t.links.find((l) => l.end)?.a ?? s1; B.push(tube(t, m0, m1, [[-W - 0.95, -1.5], [W + 0.95, -1.5]])); }
+    // 갈라지고 합쳐지는 쪽: 가장자리 선을 덮고 끊긴 선으로
+    { const P = [], U2 = [], I2 = [], q = { pos: V(), up: V(), right: V(), fwd: V() }; for (const t of roads) for (const [a, b, x0, x1, ln] of dashes(t)) { const n = P.length / 3; for (const s of [a, b]) for (const x of [x0, x1]) { t.place(s, x, ln ? 0.035 : 0.02, q); P.push(q.pos.x, q.pos.y, q.pos.z); U2.push(ln ? LINE_U + (x === x0 ? -0.001 : 0.001) : 0.3 + Math.abs(x - x0) * 0.03, s / 24); } I2.push(...(x1 > x0 ? [n, n + 1, n + 2, n + 2, n + 1, n + 3] : [n, n + 2, n + 1, n + 1, n + 2, n + 3])); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U2, 2)); g.setIndex(I2); A.push(g); }
     join(A, roadMat); join(B, wallMat); join(E, edge); }
   finishGate(root, track, [-W, -W * 0.5, 0, W * 0.5, W]);
   for (const g of track.gaps) for (let i = 0; i < 6; i++) for (const [s, h] of [[g.s0, 0]]) { const o = { pos: V(), up: V(), right: V(), fwd: V() }, P = (x, ss) => track.place(ss, x, 0.05, o).pos.clone(), a = lerp(-W, W, i / 6), b = lerp(-W, W, (i + 1) / 6), q = [P(a, s - 5), P(b, s - 5), P(b, s), P(a, s)], c = q[0]; kit.at(c.x, 0, c.z, 0, 1, 'big'); kit.wash = true; kit.quad(...q.map((p) => [p.x - c.x, p.y + h, p.z - c.z]), 'hazard', '#d8dce4'); kit.wash = false; }
@@ -222,7 +233,7 @@ export function buildDam(scene, track) {
   { const s0 = T.slope.s0 + 16, s1 = T.slope.s0 + 104; band(s0, s1, 8, (s) => { const y = track.height(s); return [[-W - 12, y + 19], [-W - 3, y + 16.5], [W - 2, y + 13.6], [W - 2, y + 14.6], [-W - 3, y + 17.8], [-W - 12, y + 20.6]]; }, ['conc', 'conc', 'concIce', 'white', 'white'], '#e6eef6'); for (let s = s0 + 2; s < s1; s += 10.5) { const y = track.height(s); put(s, 0, y); kit.bar([W + 3, -8, 0], [W + 2.4, 17, 0], 0.9, 'conc', '#d8e2ec'); kit.bar([W + 2.4, 16.4, 0], [-W + 2, 13.2, 0], 0.45, 'conc', '#b8c6d4'); kit.glow(1, () => kit.box(3, 14, 0, 1, 0.35, 2.6, 'lamp')); } }
 
   // ---------- 코너 상징물 ----------
-  const marks = []; { const free = turns.filter((t) => t !== turns[0] && t !== alc && !(t.s0 >= sp.s0 - 5 && t.s0 < sp.s1)), ord = ['iceCliff', 'mill', 'radar', 'yard', 'gondola', 'tree', 'ship', 'light']; free.forEach((t, i) => { const id = ord[i]; if (!id || id === 'tree') return; const m = MARKS[id], s = t.s0 + (t.s1 - t.s0) * 0.56; let x = -t.sign * (W + 7 + m.r * m.k), p = flat(s, x, 0), g = Math.max(gy(p.x, p.z), id === 'ship' || id === 'light' ? LAKE : inTag(s, 'river') ? riverY(s) : -99); const a = flat(t.s0 - 10, 0, 0); if (m.up) g = Math.max(g, track.height(s) - m.up); kit.at(p.x, g, p.z, id === 'ship' ? yaw(s) + 0.5 : Math.atan2(a.x - p.x, a.z - p.z), m.k, m.cool ? 'cool' : 'mark'); m.make(kit); marks.push(id + '@' + Math.round(s)); warm(p, m.r * m.k * 2, m.cool ? 0 : 1); }); }
+  const marks = []; { const free = turns.filter((t) => t !== turns[0] && t !== alc && !(t.s0 >= sp.s0 - 5 && t.s0 < sp.s1)), ord = ['iceCliff', 'mill', 'radar', 'yard', 'gondola', 'tree', 'ship', 'light']; free.forEach((t, i) => { const id = ord[i]; if (!id || id === 'tree') return; const m = MARKS[id], s = t.s0 + (t.s1 - t.s0) * 0.56; let x = -t.sign * (W + 7 + m.r * m.k), p = flat(s, x, 0); for (let n = 0; n < 12 && crossed(p.x, p.z, m.r * m.k + 3, -1e3, 1e3, track, s); n++) { x -= t.sign * 9; p = flat(s, x, 0); } if (crossed(p.x, p.z, m.r * m.k, -1e3, 1e3, track, s)) { marks.push('자리없음 ' + id); return; } let g = Math.max(gy(p.x, p.z), id === 'ship' || id === 'light' ? LAKE : inTag(s, 'river') ? riverY(s) : -99); const a = flat(t.s0 - 10, 0, 0); if (m.up) g = Math.max(g, track.height(s) - m.up); kit.at(p.x, g, p.z, id === 'ship' ? yaw(s) + 0.5 : Math.atan2(a.x - p.x, a.z - p.z), m.k, m.cool ? 'cool' : 'mark'); m.make(kit); marks.push(id + '@' + Math.round(s)); warm(p, m.r * m.k * 2, m.cool ? 0 : 1); }); }
   // 나선 길을 둘러싼 절벽: 얼어붙은 폭포들 (둥근 댐과 길 가까이는 비움)
   { const rAt = (a, h) => { let r = Rr + 40; while (r < Rr + 320 && gy(cen.x + Math.sin(a) * r, cen.z + Math.cos(a) * r) < h) r += 4; return r; };
     for (let i = 0; i < 17; i++) { const a0 = (i + 0.5) / 17 * 6.2832, r0 = rAt(a0, floorY + 30), p0 = wp(a0, r0, 0), [lx, lz] = loc(p0.x, p0.z); if (r0 > Rr + 280 || at(D, p0.x, p0.z) < W + 42 || (lz < 10 && Math.abs(lx) < 180)) continue; kit.at(p0.x, 0, p0.z, 0, 1, 'cool');
@@ -236,12 +247,16 @@ export function buildDam(scene, track) {
   for (let i = 0, n = 0; i < 3000 && n < 34; i++) { const s = lerp(hl.s1, L, rand()), x = (rand() < 0.5 ? -1 : 1) * (60 + rand() * 260), p = flat(s, x, 0), y = gy(p.x, p.z); if (y < LAKE + 2 || y > 50 || slope(p.x, p.z) > 0.42 || at(D, p.x, p.z) < 52 || spots.some((q) => q[4] && Math.hypot(q[0] - p.x, q[1] - p.z) < 17)) continue; kit.at(p.x, y + 0.2, p.z, yaw(s) + (x > 0 ? -1 : 1) * 1.57 + rand() * 0.8, 1 + rand() * 0.3); kit.chalet(9 + rand() * 4, 8, 4 + rand() * 2); spots.push([p.x, p.z, 22, 0.8, 1]); n++; }
 
   // ---------- 다리 기둥·가로등·화살표·송전탑 ----------
+  for (const t of roads.slice(1)) for (let s = 30; s < t.length - 20; s += 32) { if (shared(t, s, 6)) continue; const y = t.height(s), f = flat(s, 0, 0, V(), t), g = Math.max(gy(f.x, f.z), LAKE - 3), hh = y - 1.7 - Math.abs(t.frame(s).r.y) * t.W * 0.78 - g; if (hh < 4 || crossed(f.x, f.z, 3, g - 2, y - 2, t, s)) continue; kit.at(f.x, g, f.z, yaw(s, t)); kit.box(0, -2, 0, 8, hh, 2.6, 'concIce', '#ffffff', { m: 10 }); kit.box(0, hh - 2.2, 0, t.W * 1.5, 2.2, 3.4, 'conc', '#d8e2ec', { m: 12 }); }
   for (let s = 24; s < L - 10; s += 32) { if (inTag(s, 'hall', 10) || inGap(s, 14) || inTag(s, 'crest', 50) || inTag(s, 'spiral', 20) || s > br.s0 + 20) continue; const y = track.height(s), f = flat(s, 0, 0), g = Math.max(gy(f.x, f.z), LAKE - 3), hh = y - 1.7 - Math.abs(track.frame(s).r.y) * W * 0.78 - g; if (hh < 4) continue; kit.at(f.x, g, f.z, yaw(s)); kit.box(0, -2, 0, 9, hh, 2.6, 'concIce', '#ffffff', { m: 10 }); kit.box(0, hh - 2.2, 0, W * 1.5, 2.2, 3.4, 'conc', '#d8e2ec', { m: 12 }); }
-  for (let s = 20; s < L - 4; s += POST) { if (inTag(s, 'hall', 2) || inGap(s, 5)) continue; const y = track.height(s); for (const k of inTag(s, 'spiral', -20) ? [-Math.sign(kSp)] : inTag(s, 'crest') ? [1] : [-1, 1]) { const b = track.frame(s).r.y * k * (W + 0.6); put(s, k * (W + 0.6), y + b, k > 0 ? 0 : Math.PI); kit.post(); heads.push(flat(s, k * (W - 2.5), y + b + 9.1)); } }
-  for (const q of turns) for (let s = q.s0 + 6; s < q.s1 - 12; s += 27) { const x = -q.sign * (W + 1.5), y = track.height(s) + x * track.frame(s).r.y; put(s, x, y, Math.PI - q.sign * 0.42); kit.glow(0.75, () => kit.quad([-1.7, 1.1, 0], [1.7, 1.1, 0], [1.7, 4.2, 0], [-1.7, 4.2, 0], q.sign > 0 ? 'arrowR' : 'arrowL')); kit.quad([1.7, 1.1, -0.1], [-1.7, 1.1, -0.1], [-1.7, 4.2, -0.1], [1.7, 4.2, -0.1], 'steel', '#8a9aac'); for (const e of [-1, 1]) kit.bar([e, -1.3, -0.15], [e, 1.3, -0.15], 0.12, 'white', '#7c8ca0', 3); }
-  stats.guides = cornerSigns(kit, [track], { post: '#7c8ca0', high: 13.5, skip: (s) => track.gaps.some((g) => s > g.s0 - 25 && s < g.s1 + 130) });
+  for (const t of roads.slice(1)) for (let s = 20 + POST; s < t.length - 20; s += POST) for (const k of [-1, 1]) { const x = k * (t.W + 0.6), y = t.height(s) + t.frame(s).r.y * x, p = flat(s, x, y, V(), t); if (open(t, s, k) || crossed(p.x, p.z, 1.5, y - 12, y + 4, t, s)) continue; put(s, x, y, k > 0 ? 0 : Math.PI, 1, 'big', t); kit.post(); heads.push(flat(s, k * (t.W - 2.5), y + 9.1, V(), t)); }
+  for (let s = 20; s < L - 4; s += POST) { if (inTag(s, 'hall', 2) || inGap(s, 5)) continue; const y = track.height(s); for (const k of inTag(s, 'spiral', -20) ? [-Math.sign(kSp)] : inTag(s, 'crest') ? [1] : [-1, 1]) { const b = track.frame(s).r.y * k * (W + 0.6); { const p = flat(s, k * (W + 0.6), 0); if (open(track, s, k) || crossed(p.x, p.z, 1.5, y - 12, y + 4, track, s)) continue; } put(s, k * (W + 0.6), y + b, k > 0 ? 0 : Math.PI); kit.post(); heads.push(flat(s, k * (W - 2.5), y + b + 9.1)); } }
+  for (const t of roads) for (const q of t.turns) for (let s = q.s0 + 6; s < q.s1 - 12; s += t === track && q.R > 90 ? 27 : 20) { const x = -q.sign * (t.W + 1.5), y = t.height(s) + x * t.frame(s).r.y, p = flat(s, x, 0, V(), t); if (open(t, s, -q.sign) || crossed(p.x, p.z, 2, y - 8, y + 5, t, s)) continue; put(s, x, y, Math.PI - q.sign * 0.42, 1, 'big', t); kit.glow(0.75, () => kit.quad([-1.7, 1.1, 0], [1.7, 1.1, 0], [1.7, 4.2, 0], [-1.7, 4.2, 0], q.sign > 0 ? 'arrowR' : 'arrowL')); kit.quad([1.7, 1.1, -0.1], [-1.7, 1.1, -0.1], [-1.7, 4.2, -0.1], [1.7, 4.2, -0.1], 'steel', '#8a9aac'); for (const e of [-1, 1]) kit.bar([e, -1.3, -0.15], [e, 1.3, -0.15], 0.12, 'white', '#7c8ca0', 3); }
+  stats.guides = cornerSigns(kit, roads, { post: '#7c8ca0', high: 13.5, skip: (s) => track.gaps.some((g) => s > g.s0 - 25 && s < g.s1 + 130) });
   // 코너 바깥: 따뜻한 등불 기둥이 줄지어 휘는 쪽을 보여 줌
-  for (const t of turns) for (let s = t.s0 + 10; s < t.s1 - 6; s += 13) { if (inTag(s, 'hall', 4) || inGap(s, 12) || inTag(s, 'crest', 0)) continue; const k = -t.sign, x = k * (W + 2.3), y = track.height(s) + track.frame(s).r.y * k * W; put(s, x, y); kit.bar([0, -1.2, 0], [0, 1.9, 0], 0.13, 'steel', '#8496aa', 4); kit.glow(1, () => kit.lathe(0, 1.9, 0, [[0, 0.24], [0.35, 0.46], [1.15, 0.46], [1.5, 0.2]], 6, 'lamp')); kit.lathe(0, 3.4, 0, [[0, 0.62], [0.5, 0.1]], 6, 'white', '#e4eefa'); warm(flat(s, k * (W - 1), 0), 9, 0.5); }
+  for (const r of roads.slice(1)) for (const t of r.turns) for (let s = t.s0 + 10; s < t.s1 - 6; s += 13) { const k = -t.sign, y = r.height(s) + r.frame(s).r.y * k * r.W, p = flat(s, k * (r.W + 2.3), 0, V(), r); if (open(r, s, k) || crossed(p.x, p.z, 1, y - 8, y + 4, r, s)) continue; put(s, k * (r.W + 2.3), y, 0, 1, 'big', r); kit.bar([0, -1.2, 0], [0, 1.9, 0], 0.13, 'steel', '#8496aa', 4); kit.glow(1, () => kit.lathe(0, 1.9, 0, [[0, 0.24], [0.35, 0.46], [1.15, 0.46], [1.5, 0.2]], 6, 'lamp')); warm(flat(s, k * (r.W - 1), 0, V(), r), 9, 0.5); }
+  const miss = forkSigns(root, kit, roads, { tone: TONE, post: '#7c8ca0', clash: (x, z, r, y0, y1, t) => crossed(x, z, r, y0 - 4, y1 + 2, t) || gy(x, z) > y0 }); marks.push(...miss.map((m) => '표지판없음→' + m));
+  for (const t of turns) for (let s = t.s0 + 10; s < t.s1 - 6; s += 13) { if (inTag(s, 'hall', 4) || inGap(s, 12) || inTag(s, 'crest', 0)) continue; const k = -t.sign, x = k * (W + 2.3), y = track.height(s) + track.frame(s).r.y * k * W, p0 = flat(s, x, 0); if (crossed(p0.x, p0.z, 1, y - 8, y + 4, track, s)) continue; put(s, x, y); kit.bar([0, -1.2, 0], [0, 1.9, 0], 0.13, 'steel', '#8496aa', 4); kit.glow(1, () => kit.lathe(0, 1.9, 0, [[0, 0.24], [0.35, 0.46], [1.15, 0.46], [1.5, 0.2]], 6, 'lamp')); kit.lathe(0, 3.4, 0, [[0, 0.62], [0.5, 0.1]], 6, 'white', '#e4eefa'); warm(flat(s, k * (W - 1), 0), 9, 0.5); }
   scene.onBeforeRender = () => { scene.onBeforeRender = () => {}; for (const m of [...scene.children]) if (m.isMesh && m.material.isMeshBasicMaterial && m.material.map && m.geometry.index?.count === 12 && m.geometry.attributes.position.count === 6) { scene.remove(m); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); } }; // 모드가 세운 화살표(장당 따로 그려짐)는 위의 판으로 바꿈
   const wires = [], pyl = []; for (const [s0, s1, x] of [[T.slope.s0 + 50, T.river.s0 + 560, -(W + 56)], [hl.s1 + 60, gap2.s0 - 20, W + 52], [sp.s0 + 10, sp.s0 + 11, -170]]) { let prev = null; for (let s = s0; s < s1; s += 105) { const p = flat(s, x, 0); if (at(D, p.x, p.z) < W + 24) { prev = null; continue; } p.y = gy(p.x, p.z) - 1; const r = yaw(s), e = [[-9, 29], [9, 29], [-7, 38], [7, 38]].map(([a, h]) => V(p.x + Math.cos(r) * a, p.y + h, p.z - Math.sin(r) * a)); pyl.push(p); kit.at(p.x, p.y, p.z, r); kit.two(false, () => kit.pylon(), () => kit.pylon(true)); heads.push(V(p.x, p.y + 46.4, p.z)); if (prev) e.forEach((b, i) => { const a = prev[i]; for (let k = 0; k < 10; k++) for (const u of [k / 10, (k + 1) / 10]) wires.push(V(lerp(a.x, b.x, u), lerp(a.y, b.y, u) - 36 * u * (1 - u), lerp(a.z, b.z, u))); }); prev = e; } }
   if (wires.length) add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(wires), new THREE.LineBasicMaterial({ color: '#5c708a' })));
@@ -302,7 +317,7 @@ export function buildDam(scene, track) {
 
   let pow = 0, last = null; const cp = V(), white = C('#ffffff');
   return { root, sky, lamp, th, groundY: LAKE, gy, stats, update(G, dt) {
-    pow = lerp(pow, G.burn ? 0.4 + 0.6 * G.burn.e : 0, 1 - Math.exp(-(G.burn ? 9 : 2.2) * dt)); U.uT.value = (U.uT.value + dt) % 1000; U.uS.value = G.st.s; U.uPow.value = pow; U.uE.value = G.e; U.uIn.value = inTag(G.st.s, 'hall', 4) ? 1 : 0; cp.copy(sky.position);
+    U.uS.value = 0; pow = lerp(pow, G.burn ? 0.4 + 0.6 * G.burn.e : 0, 1 - Math.exp(-(G.burn ? 9 : 2.2) * dt)); U.uT.value = (U.uT.value + dt) % 1000; U.uS.value = G.st.s + (BASE.get(G.track) || 0); U.uPow.value = pow; U.uE.value = G.e; U.uIn.value = G.track === track && inTag(G.st.s, 'hall', 4) ? 1 : 0; cp.copy(sky.position);
     if (!last || last.distanceToSquared(cp) > 36) { last = (last || V()).copy(cp); let n = 0; for (const t of trees) { const dx = t.x - cp.x, dz = t.z - cp.z; if (dx * dx + dz * dz > 112 * 112 || n >= 170) continue; nearT.setMatrixAt(n, M4.compose(S3.set(t.x, t.y, t.z), Qt.setFromAxisAngle(Y, t.r), V(t.h, t.h, t.h))); nearT.setColorAt(n++, white.setScalar(t.k)); } nearT.count = n; nearT.instanceMatrix.needsUpdate = nearT.instanceColor.needsUpdate = true; }
   } };
 }
