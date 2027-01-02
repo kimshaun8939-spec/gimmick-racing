@@ -31,7 +31,7 @@ class Mark {
 
 export const slam = (m) => ({
   ...m, key: m.id + '_slam', slam: true, fire: null, base: m,
-  how: [['A D', '조향 (공중에서도 돼요)'], ['Shift', '누른 채 꺾어 에너지 모으기'], ['벽', '에너지를 모은 채 세게 부딪히면 튕겨 나가기'], ['Space', '에너지로 점프 (길게 누르면 더 높이)']],
+  how: [['A D', '조향 (공중에서도 돼요)'], ['Shift', '누른 채 꺾어 에너지 모으기'], ['벽', '에너지를 모은 채 세게 차면 튕겨 나가기'], ['Space', '에너지로 점프 (길게 누르면 더 높이)']],
   tip: '드리프트로 에너지를 모으고, 벽을 세게 차서 튀어 나가요. 스치기만 하거나 에너지가 모자라면 느려져요.', note: '다른 차에 부딪혀도 터져요.',
   build(G) {
     for (const t of G.home.net?.roads || [G.home]) { t.rails = []; t.gates = []; t.orbs = []; } // 곧은 길에서 줍는 것은 없음
@@ -50,7 +50,8 @@ export const slam = (m) => ({
     const s = G.st, u = s.v * bite; if (G.t < (G.calm || 0)) { s.th = -sg * 0.05; return true; } if (u < HARD || G.e < MIN || G.air) return false;
     const full = need(u), e = Math.min(G.e, full), rest = G.e - e, q = e / full, th = s.th; this.release(G, e); G.e = rest;
     s.th = -sg * Math.min(0.34, Math.asin(bite) * 0.62) * (0.35 + 0.65 * q); s.nose = clamp(s.nose + th - s.th, -0.9, 0.9); s.v *= 1 - 0.4 * (1 - q); G.dir = 0; s.soft = 1; G.slams = (G.slams || 0) + 1; G.calm = G.t + 0.45; G.wallT = G.t + 0.3;
-    G.mark?.hit(G, sg, e); G.sound.tone(150, 52, 0.26, 0.2, 'triangle'); G.spark(G.car.color, Math.round(8 + 14 * e), sg); return true;
+    G.mark?.hit(G, sg, e); G.sound.tone(96, 64, 0.16, 0.2); G.sound.tone(190, 640, 0.34, 0.08, 'triangle'); // 둔탁한 사고 소리 말고 튕기는 소리
+    G.spark(G.car.color, Math.round(8 + 14 * e), sg); return true;
   },
   /** 두 차가 옆으로 세게 부딪힘: 에너지가 있는 차는 터지며 튕기고, 없는 차는 밀려남 */
   clash(a, b, dx) {
@@ -63,8 +64,9 @@ export const slam = (m) => ({
   },
   draw(G, dt) {
     const cue = G.cue, s = G.st; G.cue = () => {}; m.draw.call(this, G, dt); G.cue = cue; G.mark.draw(G, dt); s.soft = Math.max(0, (s.soft || 0) - dt * 2.2);
-    const t = G.track.turns.find((t) => t.s0 > s.s - 5 && t.s0 - s.s < 75), r = G.track.ramps?.find((q) => q.route?.need && q.s - s.s > 0 && q.s - s.s < 110 && Math.abs(s.x - q.x) < q.half + 2);
-    cue.call(G, G.air || G.dir ? '' : r && G.e >= JUMP ? 'Space 길게 점프' : G.t > 40 || G.slams > 2 ? '' : G.e >= 0.5 && !G.burn ? '벽차기!' : t && G.e < 0.5 ? `Shift + ${t.sign > 0 ? 'D ▶' : '◀ A'}` : '');
+    const t = G.track.turns.find((t) => t.s0 > s.s - 5 && t.s0 - s.s < 75), r = G.track.ramps?.find((q) => q.route?.need && q.s - s.s > 0 && q.s - s.s < 60 && Math.abs(s.x - q.x) < q.half + 2);
+    const side = -Math.sign(s.x) || 1, f = G.track.ramps?.find((q) => q.s - s.s > 75 && q.s - s.s < 230 && Math.sign(q.x) === side); // 이 벽을 차면 들어가는 길
+    cue.call(G, G.air || G.dir ? '' : r && G.e >= JUMP ? 'Space 길게 점프' : G.slams > 5 ? '' : f && G.e >= 0.4 && !G.burn ? (side > 0 ? `왼쪽 벽을 차면 ${f.route.name}` : `오른쪽 벽을 차면 ${f.route.name}`) : G.t > 40 || G.slams > 2 ? '' : G.e >= 0.7 && !G.burn && !t ? (s.x > 0 ? '오른쪽 벽 차기 ▶' : '◀ 왼쪽 벽 차기') : t && G.e < 0.5 ? `Shift + ${t.sign > 0 ? 'D ▶' : '◀ A'}` : '');
   },
   /** 자동 운전: 코너마다 돌면서 모을지, 바깥 벽에 부딪혀 꺾을지 고름. 곧은 길이 길면 가까운 벽을 씀 */
   auto(G) {
