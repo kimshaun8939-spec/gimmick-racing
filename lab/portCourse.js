@@ -22,7 +22,7 @@ export const MAIN = {
     // 넷째: 연속 코너와 배 위 길
     [300, 0, 0, { tag: 'j4' }], bend(-120, 40, -6, { tight: 0.3 }), [60], bend(75, 46), [20], bend(-80, 44), [70], bend(125, 36),
     // 마지막 물가: 네모 코너, 접힌 헤어핀, 결승 다리
-    [260, 0, 0, { tag: 'j6' }], bend(88, 42), [90], bend(-172, 36), [120], bend(84, 44),
+    [196, 0, 0, { tag: 'j6' }], bend(88, 48, 0, { f: 0.2 }), [84], bend(-172, 36), [120], bend(84, 44),
     [360, 0, 0, { tag: 'bridge' }],
   ],
 };
@@ -35,8 +35,8 @@ export const ROUTES = [
   { id: 'sign', name: '전광판 골목', other: { id: 'main', name: '네모 길' }, W: 9, from: 'main', fork: [on('j2', 125), -1], via: [['main', on('j2', 240), -110, 3, 20, -92, 34], ['main', on('j2', 240), -272, 5, 84, 0, 37], ['main', on('j2', 240), -120, 6, 148, 92, 37]], join: ['main', on('yard', 110), -1], R: 38 },
   { id: 'alley', name: '창고 골목', other: { id: 'main', name: '부두 큰길' }, W: 9, from: 'main', fork: [on('j5', 110), 1], via: [['main', on('j5', 240), 150, -2, 0, 90, 44], ['main', on('j3', 0), 304, -2, -190, 0, 44], ['main', on('j3', 0), 160, -2, -104, -96, 42]], join: ['main', on('j3', 125), 1], R: 44 },
   { id: 'canal', name: '운하 길', other: { id: 'main', name: '언덕 길' }, W: 10, from: 'main', fork: [on('j3', 160), 1], via: [['main', on('j3', 300), 180, -30, 60, 0, 50], ['main', on('j4', -60), 150, -26, 0, -70, 50]], join: ['main', on('j4', 105), 1], R: 50 },
-  { id: 'ship', name: '배 위 길', other: { id: 'main', name: '연속 코너 길' }, W: 10, from: 'main', fork: [on('j4', 185), 1], via: [['main', on('j4', 300), 150, -5, 64, 0, 52], ['main', on('j4', 300), -40, -6, 134, -92, 36], ['main', on('j4', 300), -124, -6, 126, -92, 40]], join: ['main', on('j6', 196), 1], R: 70 },
-  { id: 'lift', name: '송전탑 길', need: true, W: 9, from: 'main', ramp: { s: on('mid', 60), x: 7, ...HIGH }, via: [['main', on('mid', 156), 7, 8], ['main', on('mid', 226), 7, 10], ['main', on('j4', -140), 0, 5.5, 0, 0, 72]] },
+  { id: 'ship', name: '배 위 길', other: { id: 'main', name: '연속 코너 길' }, W: 10, from: 'main', fork: [on('j4', 185), 1], via: [['main', on('j4', 300), 150, -5, 64, 0, 52], ['main', on('j4', 300), -40, -6, 134, -92, 36], ['main', on('j4', 300), -124, -6, 126, -92, 40]], join: ['main', on('j6', 176), 1], R: 70 },
+  { id: 'lift', name: '송전탑 길', need: true, W: 9, from: 'main', ramp: { s: on('mid', 60), x: 7, ...HIGH }, via: [['main', on('mid', 156), 7, 8], ['main', on('mid', 236), 7, 10], ['main', on('j4', -140), 0, 5.5, 0, 0, 80]] },
 ];
 export const rampH = (r, u) => r.rise * u ** 1.5;
 export const buildNet = () => weave(makeTrack(MAIN), ROUTES);
