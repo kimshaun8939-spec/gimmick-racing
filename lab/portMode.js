@@ -55,11 +55,12 @@ export const port = {
       const q = locate(r, a.p), in_ = Math.abs(q.x) < r.W + 1.2 && q.s > 0 && q.s < r.length - 1, lip = r !== a.from && q.s < 9 && q.h > -2.2 && a.vy < 8; // 길 앞 끝에 살짝 모자라면 올려 줌
       if (in_ && q.h <= 0 && (a.h0.get(r) > 0 || lip)) return this.land(G, r, q); if (r === G.track) { s.s = clamp(q.s, 0, r.length); s.x = q.x; } if (in_ && a.h0.get(r) < -2.2 && q.h > -2.2 && a.vy > 0 && q.s > 9) { a.vy = 0; a.p.y -= q.h + 2.2; q.h = -2.2; } a.h0.set(r, q.h); if (q.s > -70 && q.s < r.length && q.h > -3 && q.h < 45) { const e = Math.abs(q.x) - r.W + 1.5, k = Math.max(0, e) + Math.max(0, -q.s) * 0.04 + (q.h < 0 ? 20 : 0); /* 나보다 높은 길은 나중에 */ if (k < out) { out = k; ex = e; back = -Math.sign(q.x); side = r.frame(Math.max(0, q.s)).r; } } if (in_ && q.h > 0 && q.h < gap) { gap = q.h; a.under = r; a.us = q.s; a.ux = q.x; }
     }
-    if (side && ex > 0) { D.set(side.x, 0, side.z).normalize(); a.p.addScaledVector(D, back * Math.min(ex, 25) * ease(25, dt)); const w = a.d.dot(D) * back; if (w < 0) a.d.addScaledVector(D, -back * w * ease(16, dt)).normalize(); } // 길 바깥 허공으로는 나가지 않게
+    if (side && ex > 0) { D.set(side.x, 0, side.z).normalize(); a.p.addScaledVector(D, back * Math.min(ex * ease(25, dt), 20 * dt)); // 확 끌려가 보이지 않게 천천히
+       const w = a.d.dot(D) * back; if (w < 0) a.d.addScaledVector(D, -back * w * ease(16, dt)).normalize(); } // 길 바깥 허공으로는 나가지 않게
         if (a.p.y < SEA + 1.5 || a.t > 5) { this.board(G, G.home); G.air = null; s.over = null; s.s = clamp(a.s + 30, 20, G.home.length - 300); for (const q of G.home.ramps) if (s.s > q.s - 20 && s.s < q.s + q.len + 10) s.s = q.s + q.len + 12; s.x = s.th = s.nose = s.roll = s.pitch = 0; s.v = 56; G.burn = null; G.leapt = false; G.falls = (G.falls || 0) + 1; G.sound.bad(); G.say('큰길로 돌아왔어요', ''); }
   },
   land(G, r, q) {
-    const s = G.st, a = G.air, hit = a.vy, f = r.frame(q.s); s.s = q.s; s.x = clamp(q.x, -r.W + 1.2, r.W - 1.2); s.th = clamp(Math.atan2(a.d.dot(f.r), a.d.dot(f.t)), -0.5, 0.5); s.h = 0; s.over = null; G.air = null; this.board(G, r);
+    const s = G.st, a = G.air, hit = a.vy, f = r.frame(q.s); s.s = q.s; s.x = clamp(q.x, -r.W + 1.2, r.W - 1.2); const th = Math.atan2(a.d.dot(f.r), a.d.dot(f.t)); s.th = clamp(th, -0.5, 0.5); s.turn = (s.turn || 0) + th - s.th; s.h = 0; s.over = null; G.air = null; this.board(G, r);
     if (r.route && !G.took.includes(r.route.id)) { G.took.push(r.route.id); G.wins++; G.say(r.name, 'good'); G.sound.good(G.took.length); }
     this.touch(G, hit);
   },
