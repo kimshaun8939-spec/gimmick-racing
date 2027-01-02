@@ -19,7 +19,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 export const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 4000);
 window.__cam = camera;
 const best = () => Math.min(devicePixelRatio, coarse ? 1.5 : 1.75) * ({ low: 0.6, mid: 0.8 }[prefs.quality] || 1);
-let ENV, pr = best(), raf = 0, last = 0, cfg, paused = false, shown = 0;
+let ENV, pr = best(), raf = 0, last = 0, cfg, paused = false, seen = 0, beat = 16.7, skip = 0;
 export let G = null;
 const size = () => { renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
 addEventListener('resize', size); size();
@@ -106,8 +106,13 @@ export async function start(mode, o = {}) {
   mode.build(G); if (mode.hero && race) G.rivals = new Rivals(G, rivals); $('#hName').textContent = mode.name; $('#pill').className = ''; G.cue(''); G.info('');
   $('#keys').innerHTML = mode.how.map(([k, t]) => `<div>${k.split(' ').map((x) => `<kbd>${label(x)}</kbd>`).join('')}${label(t)}</div>`).join('') + '<div><kbd>R</kbd>처음부터 <kbd style="margin-left:8px">Esc</kbd>메뉴</div>';
   touchButtons(mode); enBar.hidden = !mode.fire; enBar.querySelectorAll('kbd').forEach((k, i) => { k.textContent = keyName(['up', 'fire'][i]); }); { const c = FX.barColors(car.id); reserve.colors = [c[0][0], c.at(-1)[0], c.at(-1)[1]]; enBar.style.setProperty('--c', car.color); } hud.hidden = false;
-  const g = G; scene.onBeforeRender(renderer); try { await renderer.compileAsync(scene, camera); } catch {} if (G !== g) return; frame(0.001); { const gl = renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); } // 셰이더를 먼저 나눠 만들고 첫 장이 다 그려질 때까지 '만드는 중'에 머묾 (출발할 때 안 멈칫하게)
+  const g = G; scene.onBeforeRender(renderer); try { await renderer.compileAsync(scene, camera); } catch {} if (G !== g) return; warm(scene); frame(0.001); { const gl = renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); } // 셰이더를 먼저 나눠 만들고 첫 장이 다 그려질 때까지 '만드는 중'에 머묾 (출발할 때 안 멈칫하게)
   last = performance.now(); raf = requestAnimationFrame(loop); hooks.ready(mode, o);
+}
+/** 숨어 있거나 멀리 있는 것까지 한 번 미리 그려 둠: 처음 가속하거나 새 풍경이 나올 때 멈칫하지 않게 */
+function warm(scene) {
+  const back = []; scene.traverse((o) => { if (o.isLight || (o.visible && !o.frustumCulled)) return; back.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+  G.post.render(); for (const [o, v, f] of back) { o.visible = v; o.frustumCulled = f; }
 }
 export function go() { if (!G) return; hooks.run(); held.clear(); pressed.clear(); if (G.mode.hero && !G.auto) return grid(); G.state = 'run'; sound.tone(300, 600, 0.3, 0.12); if (G.auto) G.say('시범 운전'); }
 /** 출발 신호: 세 개의 불이 켜졌다 꺼지면 출발. 기다리는 동안 드리프트 버튼으로 에너지를 모으고, 꺼지기 전에 놓아야 그대로 남음 */
@@ -144,9 +149,8 @@ function finale(t) {
   eye.crossVectors(v.fwd, v.up).multiplyScalar(-Math.sin(a) * 7.4).addScaledVector(v.fwd, Math.cos(a) * 7.4).addScaledVector(v.up, 2.1 - 0.5 * k).add(v.pos); gaze.subVectors(v.pos, eye).cross(v.up).normalize().multiplyScalar(r).add(v.pos).addScaledVector(v.up, 0.7);
   turnTo.setFromRotationMatrix(look.lookAt(eye, gaze, v.up)); const on = clamp(k * 3, 0, 1); camera.position.lerp(eye, on); camera.quaternion.slerp(turnTo, on); camera.fov = lerp(camera.fov, 52, k); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 }
-let acc = 0;
 export function frame(dt) {
-  if (G.state === 'run') { acc += dt * G.st.pace; while (acc >= H && G.state === 'run') { step(H); acc -= H; } }
+  if (G.state === 'run') { const T = dt * G.st.pace, n = Math.ceil(T / H - 0.01); for (let i = 0; i < n && G.state === 'run'; i++) step(T / n); } // 화면 한 장만큼을 똑같이 나눠 계산: 남는 시간 없이 늘 지나간 시간만큼 움직임
   else if (G.state === 'grid') gridStep(dt);
   else if (G.state === 'done') { G.t += dt; park(G, G.slot, dt * G.st.pace); }
   G.fleet?.update(G.state === 'run' ? dt : 0, G.st.s);
@@ -160,7 +164,9 @@ export function frame(dt) {
   hooks.frame(G, dt);
 }
 function loop(now) {
-  raf = requestAnimationFrame(loop); if (!G || paused || (prefs.fps && now - shown < 1000 / prefs.fps - 2)) return; shown = now; const dt = clamp((now - last) / 1000, 0, 0.05); last = now; if (document.hidden) return;
+  raf = requestAnimationFrame(loop); if (now > seen) beat = Math.min(50, now - seen, beat * 1.01); seen = now; if (!G || paused) return;
+  if (prefs.fps && ++skip < Math.round(1000 / prefs.fps / beat)) return; skip = 0; // 화면이 바뀌는 박자의 몇 번째마다 그릴지로 맞춤 (144Hz에서 들쭉날쭉하지 않게)
+  const dt = clamp((now - last) / 1000, 0, 0.05); last = now; if (document.hidden) return;
   // 느린 컴퓨터면 해상도를 조금 낮춤
   if (G.state === 'run') { G.frames.push(dt); if (G.frames.length > 90) { const m = [...G.frames].sort((a, b) => a - b)[45]; G.frames = []; if (prefs.quality === 'auto' && m > Math.max(0.021, 1.2 / (prefs.fps || 99)) && pr > 0.8) { pr = Math.max(0.8, pr * 0.85); size(); } } }
   frame(dt);

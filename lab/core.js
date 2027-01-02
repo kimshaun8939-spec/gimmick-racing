@@ -362,7 +362,7 @@ export class Body {
   /** st: 주행 상태, pulse: 0~1 방금 빨라진 느낌 */
   pose(st, dt, time, pulse) {
     const t = this.track, v = this.view, o = this.o;
-    if (st.over) { t.place(st.s, st.x, 0, o); st.over(o); } else if (st.air) airPoint(t, st.s, st.x, st.h, o); else { const k = Math.abs(Math.sin(st.th + st.nose)), m = t.W - Math.max(1.2, 1.15 * Math.sqrt(1 - k * k) + 2.7 * k); t.place(st.s, clamp(st.x, -m, m), st.h, o); } // 꺾인 차의 앞코가 벽 속으로 들어가 보이지 않게 (보이는 자리만)
+    if (st.over) { t.place(st.s, st.x, 0, o); st.over(o); } else if (st.air) airPoint(t, st.s, st.x, st.h, o); else { const k = Math.abs(Math.sin(st.th + st.nose)), m = t.W - Math.max(1.2, 1.15 * Math.sqrt(1 - k * k) + 2.7 * k), free = t.links?.some((l) => l.side * st.x > 0 && st.s > l.a && st.s < l.b); t.place(st.s, free ? st.x : clamp(st.x, -m, m), st.h, o); } // 꺾인 차의 앞코가 벽 속으로 들어가 보이지 않게 (보이는 자리만)
     v.pos.copy(o.pos); v.up.copy(o.up);
     const dir = this._x.copy(o.fwd).multiplyScalar(Math.cos(st.th)).addScaledVector(o.right, Math.sin(st.th));
     v.vel.copy(dir).multiplyScalar(st.v * (st.pace || 1)).addScaledVector(o.up, st.vh || 0);

@@ -71,7 +71,7 @@ export const shared = (t, s, m = 0) => t !== undefined && (t.links || []).some((
 /** 분리대 코: 두 길 사이가 벌어지기 시작하는 곳. {p, a 방향, y} */
 export function noses(t) { return (t.links || []).filter((l) => !l.back).map((l) => { const s = l.dir > 0 ? l.b : l.a, x = l.side * (t.W + 0.35), f = t.frame(s), p = f.p.clone().addScaledVector(f.r, x); return { l, s, x, p, a: Math.atan2(f.t.x, f.t.z) }; }); }
 /** 갈림길 표지판을 세울 자리. ok(거리) = 그 자리가 비었는지 */
-export const signAt = (f, ok) => [118, 104, 132, 90, 146, 78, 160, 66].map((d) => f.s - d).find((s) => s > 12 && ok(s)) ?? null;
+export const signAt = (f, ok) => [118, 104, 132, 90, 146, 78, 160, 66, 52, 40, 30].map((d) => f.s - d).find((s) => s > 12 && ok(s)) ?? null;
 
 /** 자동 운전: 갈림길이 앞에 있으면 {x 갈 자리, a 그 자리의 방향, mine 탈 길인지} */
 export function guide(G) {

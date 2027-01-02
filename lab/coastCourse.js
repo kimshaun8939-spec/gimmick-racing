@@ -1,54 +1,36 @@
-// 노을 해안: 큰길 하나 + 점프로 갈아타는 샛길들 (적는 법은 portCourse.js와 같음)
-// 처음 가는 쪽이 북쪽. 서쪽(왼쪽)에 바다와 해가 있고, 다리와 결승 길은 해를 보고 달림
-import * as THREE from 'three';
-import { makeTrack, trackThrough, pathThrough } from './core.js';
+// 노을 해안: 큰길 하나 + 옆으로 갈라졌다 다시 합쳐지는 샛길들 (갈림길이 만들어지는 방식은 fork.js)
+// 처음 가는 쪽이 북쪽. 서쪽(오른쪽)에 바다와 해가 있고, 다리와 결승 길은 해를 보고 달림
+import { makeTrack } from './core.js';
+import { weave } from './fork.js';
+import { bend as turn } from './portCourse.js';
 
-const bend = (deg, dy = 0, tag, R = 70) => [Math.round(Math.abs(deg) * Math.PI / 180 * R / 0.8 / 2) * 2, deg, dy, { f: 0.2, tag }];
+const t = (tag, o) => ({ tag, ...o }), bend = (deg, R, dy = 0, tag, o = {}) => turn(deg, R, dy, { ...o, ...(tag && { tag }) });
 export const MAIN = {
-  W: 15, bankK: 9, plain: true, y0: 64,
+  W: 12, bankK: 7, plain: true, y0: 68,
   pieces: [
     // 등대 언덕
-    [320, 0, 0, { tag: 'start' }], bend(105, -3), [270, 0, -3, { tag: 'hill' }], bend(-85, -3), [50], bend(150, -5),
-    // 계단식 흰 마을
-    [420, 0, -8, { tag: 'vil' }], bend(95, -4), [230, 0, -4, { tag: 'vis' }], bend(-150, -5), [50], bend(75, -2), [300, 0, -3, { tag: 'low' }], bend(75, 0),
-    // 바다 위 다리
-    [560, 0, 4, { tag: 'br1' }], bend(-95), [330, 0, 0, { tag: 'br2' }], bend(-75, -2),
+    [260, 0, 0, t('start')], bend(105, 44, -3), [300, 0, -4, t('hill')], bend(-85, 42, -3), [96], bend(150, 42, -6, '', { f: 0.2 }),
+    // 계단식 흰 마을: 큰길은 광장을 감싸는 헤어핀, 왼쪽은 골목
+    [172, 0, -3, t('vil')], bend(88, 42, -1), [56], bend(-172, 44, -2), [76], bend(84, 42, -1), [176, 0, -3, t('vil2')],
+    bend(95, 46, -4), [300, 0, -4, t('vis')], bend(-150, 38, -5), [104], bend(75, 50, -2), [350, 0, -3, t('low')], bend(75, 44),
+    // 바다 위 다리: 왼쪽은 바위섬을 징검다리로 건너뜀
+    [480, 0, 4, t('br1')], bend(-95, 100), [330, 0, 0, t('br2')], bend(-75, 46, -2),
     // 해식 동굴
-    [210, 0, -12, { tag: 'mouth' }], bend(85, -4, 'in'), [60, 0, 0, { tag: 'in' }], bend(-110, 0, 'in'), [300, 0, 0, { tag: 'cave' }], bend(130, 0, 'out'), [190, 0, -3, { tag: 'exit' }],
+    [250, 0, -12, t('mouth')], bend(85, 44, -4, 'in'), [116, 0, 0, t('in')], bend(-110, 50, 0, 'in', { f: 0.2 }), [330, 0, 0, t('cave')], bend(130, 41, 0, 'out'), [300, 0, -3, t('exit')],
     // 항구와 방파제
-    bend(-100, -1), [400, 0, 0, { tag: 'quay' }], bend(150, 0), [300, 0, 0, { tag: 'mole' }], bend(-65), [60], bend(80),
+    bend(-100, 44, -1), [176, 0, 0, t('quay')], bend(-60, 44, 0, '', { f: 0.2 }), [24], bend(120, 42, 0, '', { f: 0.2 }), [24], bend(-60, 48, 0, '', { f: 0.22 }), [200, 0, 0, t('quay2')], bend(150, 43, 0, '', { f: 0.2 }), [380, 0, 0, t('mole')], bend(-65, 48), [56], bend(80, 50, 0, '', { f: 0.22 }),
     // 해변 대로
-    [300, 0, 0, { tag: 'beach' }], [280, 24, 0], [420, 0, 0, { tag: 'fin' }],
+    [176, 0, 0, t('beach')], bend(-60, 42), [30], bend(120, 42), [30], bend(-60, 42), [176, 0, 0, t('beach2')], bend(24, 110), [400, 0, 0, t('fin')],
   ],
 };
-const on = (tag, d) => { let s = 0; for (const p of MAIN.pieces) { if (p[3]?.tag === tag) return s + d; s += p[0]; } };
 /** 이름 붙은 곳의 시작 거리 (풍경도 이것을 씀) */
-export const AT = on;
-const LOW = { len: 54, rise: 8.4, half: 4.4, cap: 12 }, HIGH = { len: 36, rise: 5.2, half: 4.4, cap: 16 };
+export const AT = (tag, d) => { let s = 0; for (const p of MAIN.pieces) { if (p[3]?.tag === tag) return s + d; s += p[0]; } };
+const on = AT;
 export const ROUTES = [
-  { id: 'mill', name: '풍차 언덕 길', need: true, W: 9, from: 'main', ramp: { s: on('hill', 88), x: 9, ...HIGH }, via: [['main', on('hill', 184), 9, 8], ['main', on('hill', 256), 9, 10], ['main', on('vil', 50), 0, 5.5, 0, 0, 70]] },
-  { id: 'roof', name: '지붕 길', need: true, W: 10, from: 'main', ramp: { s: on('vil', 88), x: 9, ...HIGH }, via: [['main', on('vil', 184), 9, 8], ['main', on('vil', 320), 9, 10], ['main', on('low', 70), 0, 5.5, 0, 0, 70]] },
-  { id: 'arch', name: '다리 아치 길', need: true, W: 9, from: 'main', ramp: { s: on('br1', 88), x: 9, ...HIGH }, via: [['main', on('br1', 184), 10.5, 8], ['main', on('br1', 240), 9, 12], ['main', on('br1', 372), 0, 30, 0, 0, 70], ['main', on('br1', 528), 0, 5.5, 0, 0, 70]] },
-  { id: 'reef', name: '바위섬 길', W: 11, from: 'main', ramp: { s: on('br1', 82), x: -9, ...LOW }, cut: [0.4, 0.6, 0.8], via: [['main', on('br1', 160), -13, 6], ['main', on('br1', 250), -14, 6], ['main', on('br2', 130), -170, -18, 0, 20, 70], ['main', on('mouth', 50), 0, 5.5, 0, 0, 70]] },
-  { id: 'ledge', name: '동굴 선반 길', need: true, W: 9, from: 'main', ramp: { s: on('cave', 88), x: 9, ...HIGH }, via: [['main', on('cave', 184), 9, 8], ['main', on('cave', 236), 9, 10], ['main', on('exit', 60), 0, 5.5, 0, 0, 70]] },
-  { id: 'boat', name: '돛단배 길', W: 9, from: 'main', ramp: { s: on('quay', 82), x: 9, ...LOW }, via: [['main', on('quay', 160), 9, 6], ['main', on('quay', 250), 9, 6], ['main', on('mole', 120), 0, 5.5, 0, 0, 70]] },
-  // 도약대 없이 Space 점프로만 올라타는 짧은 지름길: 못 올라가면 그 아래 큰길로 그대로 달림
-  { id: 'market', name: '시장 지붕 길', need: 'Space 길게 눌러 점프', W: 8, from: 'main', enter: on('mole', 236), via: [['main', on('mole', 236), -9, 6.4], ['main', on('mole', 286), -9, 6.6], ['main', on('beach', 4), 0, 5, 0, 0, 70]] },
-  { id: 'pier', name: '관람차 잔교', need: true, W: 10, from: 'main', ramp: { s: on('beach', 88), x: 9, ...HIGH }, via: [['main', on('beach', 184), 9, 8], ['main', on('beach', 262), 9, 9], ['main', on('fin', 130), 0, 5.5, 0, 0, 70]] },
+  { id: 'roof', name: '하얀 골목', other: { id: 'main', name: '광장 길' }, W: 9, from: 'main', fork: [on('vil', 46), -1], via: [['main', on('vil', 172), -168, 3, 62, 0, 44], ['main', on('vil2', 0), -104, 2, -30, 90, 36]], join: ['main', on('vil2', 132), -1], R: 40 },
+  { id: 'reef', name: '바위섬 징검다리', other: { id: 'main', name: '바다 다리' }, W: 10, from: 'main', fork: [on('br1', 120), -1], cut: [0.42, 0.56, 0.7], via: [['main', on('br1', 300), -118, -9, 0, -24, 54]], join: ['main', on('br2', 280), -1], R: 60 },
+  { id: 'ledge', name: '수정 선반 길', other: { id: 'main', name: '큰 동굴 길' }, W: 9, from: 'main', fork: [on('cave', 60), -1], via: [['main', on('cave', 330), -46, 5, 62, 46, 76]], join: ['main', on('exit', 200), -1], R: 76 },
+  { id: 'boat', name: '나무 부두 길', other: { id: 'main', name: '시장 길' }, W: 10, from: 'main', fork: [on('quay', 46), 1], via: [['main', on('quay', 176), 78, 0, 90, 0, 60]], join: ['main', on('quay2', 130), 1], R: 60 },
+  { id: 'pier', name: '관람차 잔교', other: { id: 'main', name: '해변 길' }, W: 10, from: 'main', fork: [on('beach', 46), 1], via: [['main', on('beach', 176), 92, 3, 90, 0, 54]], join: ['main', on('beach2', 130), 1], R: 54 },
 ];
-const GAP = 26, DROP = 3;
-
-/** 큰길과 샛길을 이어 붙임 (portMode.js가 읽는 모양) */
-export function buildNet() {
-  const main = makeTrack(MAIN), roads = [main], by = { main }; Object.assign(main, { id: 'main', map: (s) => s, ramps: [] });
-  const pose = ([id, s, x, dy, ahead = 0, deg = 0, R = 70, up = 1]) => { const t = by[id], f = t.frame(s), l = Math.hypot(f.t.x, f.t.z), tx = f.t.x / l, tz = f.t.z / l; return { p: new THREE.Vector3(f.p.x - tz * x + tx * ahead, t.height(s) + dy, f.p.z + tx * x + tz * ahead), a: Math.atan2(tx, tz) - deg * Math.PI / 180, R, up }; };
-  for (const r of ROUTES) {
-    if (r.ramp) by[r.from].ramps.push({ ...r.ramp, route: r });
-    const pts = pathThrough(r.via.map(pose)), n = pts.length - 1, e = r.via.at(-1), s0 = by[r.from].map(r.enter ?? r.ramp.s + r.ramp.len), s1 = by[e[0]].map(e[1]), cuts = r.cut || [], g = GAP / 4; r.to = e[0];
-    [0, ...cuts].forEach((c, i) => {
-      const a = i ? Math.round(c * n + g) : 0, b = i < cuts.length ? Math.round(cuts[i] * n - g) : n, t = trackThrough(pts.slice(a, b + 1).map((p, j) => p.clone().setY(p.y + (i < cuts.length ? DROP * j / (b - a) : 0))), { W: r.W });
-      Object.assign(t, { id: r.id + (i || ''), route: r, name: r.name, last: i === cuts.length, ramps: [], map: (s) => s0 + (s1 - s0) * (a + (b - a) * s / t.length) / n }); t.span = [t.map(0), t.map(t.length)]; roads.push(t); by[t.id] = t;
-    });
-  }
-  return { main, roads, by };
-}
+export const buildNet = () => weave(makeTrack(MAIN), ROUTES);
