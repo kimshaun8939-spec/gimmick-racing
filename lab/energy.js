@@ -10,6 +10,7 @@ import { Jump } from './fxJump.js';
 import { Burst } from './fxBurst.js';
 import { plasma } from './fxPlasma.js';
 import { Pulse } from './fxPulse.js';
+import { Lance } from './fxLance.js';
 import { MechKit } from './mechKit.js';
 import { motes } from './fxMotes.js';
 
@@ -27,7 +28,7 @@ export class Energy {
     if (!KIND[carId]) carId = 'volt'; const alt = KINDS.find((k) => k.id === (fxId || EFFECTS[0].id)); let K = KIND[carId]; if (alt) { const st = alt.style(carId); K = { st, pal: st.pal, Fx: alt.Fx, smooth: true }; } this.K = K; const U = this.U = uniforms(); this.id = K.st.id; this.p = player; this.root = player.model.root; this.flash = 0; this.burn = 0; this.e = 0; this.lv = 0; this.lvs = 0; this.full = 0; this.hold = 0; this.sip = 0; this.got = 0; this.up = null; this.n = 0;
     this.pal = K.pal.map((l) => l.map((c) => new THREE.Color(c))); this.tc = new THREE.Color(); this.col = new THREE.Color(); this.side = V(); this.fwd = V(0, 0, 1); this.tmp = V();
     this.root.traverse((o) => { for (const m of [].concat(o.material || [])) patch(m, U, K.st); });
-    player.model.sync(player.view, 1, 0); const g = skin(this.root, 0.04); this.fx = new K.Fx(scene, this.root, g, U, carId, K.st); this.jp = new Jump(scene, this.root, U, K.st); this.lift = 0; if (K.smooth) this.out = new Burst(this.root, U, K.st, carId); g.dispose(); this.draw = new Draw(this.root, U, K.st); this.pulse = new Pulse(this.root, U, K.st); this.level = 1; this.kit = new MechKit(this.root, U, carId, carId === 'ember' ? '#b3200c' : '#2336c8', K.st.ecol);
+    player.model.sync(player.view, 1, 0); const g = skin(this.root, 0.04); this.fx = new K.Fx(scene, this.root, g, U, carId, K.st); this.jp = new Jump(scene, this.root, U, K.st); this.lift = 0; if (K.smooth) this.out = new Burst(this.root, U, K.st, carId); g.dispose(); this.draw = new Draw(this.root, U, K.st); this.pulse = new Pulse(this.root, U, K.st); this.level = 1; this.sub = false; this.lance = new Lance(this.root, U, carId, carId === 'ember' ? '#ffc23a' : '#58f0ff'); this.kit = new MechKit(this.root, U, carId, carId === 'ember' ? '#b3200c' : '#2336c8', K.st);
     const mat = (frag) => new THREE.ShaderMaterial({ ...BLEND, uniforms: { ...U, k: { value: 0 } }, vertexShader: 'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 vP;uniform float k;' + NOISE + K.st.ecol + 'void main(){' + frag + '}' });
     if (!K.smooth) {
     // 터지는 고리: 볼트는 뒤쪽에 선 각진 별, 엠버는 길바닥에 번지는 불길
@@ -51,7 +52,8 @@ export class Energy {
   /** 퍼지는 고리 */
   wave(k) { if (this.K.smooth) return; const v = this.p.view, R = this.ring; R.t = 0; R.k0 = k; R.position.copy(v.pos); if (this.K.ring) R.position.addScaledVector(v.up, 0.7).addScaledVector(v.fwd, -1.2); else R.position.addScaledVector(v.up, 0.1); R.quaternion.copy(this.root.quaternion); if (!this.K.ring) R.rotateX(-Math.PI / 2); R.v.copy(v.vel).multiplyScalar(0.94); }
   /** e 모인 양 0~1, drift 모으는 세기 0~1, burn 쓰는 세기 0~1, left 쓰고 남은 비율 1→0. 밖에서 넣는 값: hold(0~1) 길게 미끄러질수록 세짐, sip(0~1) 전류선을 타는 세기, lift(0~1) 점프 추진을 누르는 중. 내보내는 값: got 이번 프레임에 차가 빨아들인 알갱이 수 */
-  update(e, drift, burn, dt, t, left = 1) {
+  update(e, drift, force, dt, t, left = 1) {
+    const burn = this.sub ? 0 : force; this.lance.update(this.sub && force > 0, dt); // 순간 가속은 플라즈마 대신 창(fxLance.js)만
     const U = this.U, S = this.S, v = this.p.view, warm = this.n++ < 2;
     this.e += (e - this.e) * ease(burn > 0 ? 12 : 9, dt); this.burn += (burn - this.burn) * ease(burn > 0 ? 11 : 6, dt); this.flash = Math.max(0, this.flash - dt * 3.2); this.hs = (this.hs || 0) + (Math.min(1, this.hold || 0) * (drift > 0.02 ? 1 : 0) - (this.hs || 0)) * ease(5, dt);
     const E = this.e, lv = this.lv = Math.ceil((this.level + 1) / 2); this.lvs += (0.5 + 0.5 * this.level - this.lvs) * ease(6, dt); // 색과 결의 진하기는 차 레벨, 차에 물드는 넓이는 모은 양
@@ -65,7 +67,7 @@ export class Energy {
       const sp = v.vel.length(), p = U.uPath.value, d = this.tmp; if (sp > 3) { d.copy(v.vel).divideScalar(sp); const k = this.dir ? (d.dot(this.side) - this.dir.dot(this.side)) / (sp * dt) : 0; (this.dir ||= V()).copy(d); d.transformDirection(U.uCarInv.value); p.x += (Math.max(-1, Math.min(1, d.x / Math.max(0.3, d.z))) - p.x) * ease(18, dt); p.y += (Math.max(-0.035, Math.min(0.035, k)) - p.y) * ease(9, dt); } else p.multiplyScalar(1 - ease(6, dt));
     }
     Object.assign(S, { E, lv, drift: burn > 0 ? 0 : drift, dir: drift, burn, b: this.burn, hold: this.hs, full: this.full, t, warm }); this.fx.update(S, dt); this.out?.update(S); this.draw.update(S, dt, 0); this.got = this.draw.got; this.pulse.update(dt); this.jp.update(S, dt, Math.min(1, this.lift || 0));
-    this.col.copy(this.tint(t * 0.6)); this.light.color.copy(this.K.smooth ? this.tc.copy(this.pal[Math.min(2, this.lv)][1]) : this.col); this.p.model.fire?.(this.tint(0.3)); const on = (E > 0.03 || this.level > 1) && burn <= 0; this.kit.update(this.level, dt, burn);
+    this.col.copy(this.tint(t * 0.6)); this.light.color.copy(this.K.smooth ? this.tc.copy(this.pal[Math.min(2, this.lv)][1]) : this.col); this.p.model.fire?.(this.tint(0.3)); const on = (E > 0.03 || this.level > 1) && burn <= 0; this.kit.update(this.level, dt, force);
     this.lk = (this.lk || 0) + ((on ? pw : 0) - (this.lk || 0)) * (this.K.smooth ? ease(9, dt) : 1); this.light.position.z = -0.4 - 3 * Math.min(1, this.burn * 1.3); this.light.intensity = this.lk * (this.K.smooth ? 8 : 16) * beat + (this.K.smooth ? this.burn * 4 + this.flash * 12 : this.burn * 6 + this.flash * 50);
     this.pool.material.uniforms.k.value = this.lk * 0.85 * beat + this.burn * 0.3 + this.flash * 0.5; this.pool.visible = warm || this.pool.material.uniforms.k.value > 0.01;
     if (this.K.smooth) return; this.jet.visible = warm || this.burn > 0.03; this.jet.material.uniforms.k.value = this.burn * 0.8; this.jet.scale.set(1.1, 0.6, 2.6 + 3.2 * this.burn);

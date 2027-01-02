@@ -68,7 +68,7 @@ export class Rivals {
     const G = this.G; if (G.state === 'done') this.step(dt * G.st.pace, this.cruise || (() => {}));
     for (const R of this.list) {
       const b = R.player, v = b.view; b.track = R.track; b.pose(R.st, dt, G.t, R.boost); b.first = false; const d = v.pos.distanceTo(G.player.view.pos), near = d < 420 && v.pos.distanceTo(G.cam.position) > 6.5; /* 카메라 바로 앞을 막는 차는 안 그림 */ b.model.root.visible = near; if (!near) b.blob.visible = false;
-      const [e, burn, left] = flame(R); R.fx.level = v.level = R.lv; if (near) R.fx.update(burn ? e : e * 0.3, 0, burn, dt, G.t, left);
+      const [e, burn, left] = flame(R); R.fx.level = v.level = R.lv; R.fx.sub = !!R.burn?.sub; if (near) R.fx.update(burn ? e : e * 0.3, 0, burn, dt, G.t, left);
     }
     const t = `${G.state === 'done' ? G.place : this.place()} / ${this.all.length}`; if (this.rank.textContent !== t) this.rank.textContent = t;
     this.list.forEach((R, i) => { this.dots[i].style.left = clamp(prog(R) / (G.home.length - 60) * 100, 0, 100) + '%'; });

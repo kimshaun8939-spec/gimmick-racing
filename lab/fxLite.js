@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { V, ease, uniforms, NOISE, BLEND, patch, skin, sizer } from './fxKit.js';
 import { plasma } from './fxPlasma.js';
 import { Pulse } from './fxPulse.js';
+import { Lance } from './fxLance.js';
 import { MechKit } from './mechKit.js';
 
 const SKIN = new Map(); // 같은 차는 겉면을 한 번만 잼
@@ -30,18 +31,19 @@ export class EnergyLite {
         else if(vK<.5){float x=vU.x,n=en(vec3(vU.y*3.,x*6.-uT*9.,3.)),l=pow(1.-x,mix(2.6,.9,smoothstep(.1,.8,uE)))*uBurn*(.5+.7*smoothstep(.05,.8,uE)),g=0.;for(int i=0;i<4;i++){float fi=float(i),y=vU.y-(.18+.42*x)*sin(x*(8.+2.5*fi)-uT*(11.+2.*fi)+fi*2.1)-(.16*fi-.24)*(.5+x),w=.1+.07*x;g+=exp(-y*y/(w*w));} /* 서로 감기는 띠 넷 */
           v=(g*.75+.22*n)*l*smoothstep(1.,.55,r)*vN;gl_FragColor=vec4(c*v*1.25+HOT*min(1.,g*g*.3)*l*l*.35*vN,min(.85,v*.75));}
         else if(vK<1.5){float sz=mix(.5,1.1,uE);vec2 q=vec2(vU.y,(vU.x*2.-1.)-.5*(1.-uE))/sz;float k=max(smoothstep(.1,1.,uE)*(1.-uBurn)*(.4+.25*uLv+.35*uFull),max(uBurn*.5,uFlash));v=pow(max(0.,1.-length(q)),1.5)*k*(.8+.2*en(vP*1.3+uT));gl_FragColor=vec4(c*v*1.6,v*.5);}
-        else{v=smoothstep(1.,0.,r)*pow(1.-vU.x,.8)*max(uJump,uLift);gl_FragColor=vec4(c*v*1.6+HOT*v*v*.6,v*.4);}}` })); sizer(this.m, U); this.m.frustumCulled = false; this.m.renderOrder = 4; this.root.add(this.m); this.pulse = new Pulse(this.root, U, st); this.pulse.quiet = true; this.level = 1; this.kit = new MechKit(this.root, U, carId, paint, ecol, color); this.S = { root: this.root, view: player.view };
+        else{v=smoothstep(1.,0.,r)*pow(1.-vU.x,.8)*max(uJump,uLift);gl_FragColor=vec4(c*v*1.6+HOT*v*v*.6,v*.4);}}` })); sizer(this.m, U); this.m.frustumCulled = false; this.m.renderOrder = 4; this.root.add(this.m); this.pulse = new Pulse(this.root, U, st); this.pulse.quiet = true; this.level = 1; this.sub = false; this.lance = new Lance(this.root, U, carId, new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.35)); this.kit = new MechKit(this.root, U, carId, paint, st, color); this.S = { root: this.root, view: player.view };
   }
   fire(e) { this.ft = 0; this.fired = stage(e); this.flash = 0.25 + 0.25 * e; }
   jump(k = 0.6) { this.j = 0.5 + 0.5 * k; }
   land(k = 0.5) { this.j = 0.4 * k; this.flash = Math.max(this.flash, 0.25 * k); }
   wave() {}
   /** Energy.update 와 같은 값 */
-  update(e, drift, burn, dt, t, left = 1) {
+  update(e, drift, force, dt, t, left = 1) {
+    const burn = this.sub ? 0 : force; this.lance.update(this.sub && force > 0, dt);
     const U = this.U, v = this.p.view, warm = this.n++ < 2; this.e += (e - this.e) * ease(burn > 0 ? 12 : 9, dt); this.burn += (burn - this.burn) * ease(burn > 0 ? 14 : 6, dt); this.flash = Math.max(0, this.flash - dt * 2.5); this.j *= Math.exp(-5 * dt); this.lvs += ((burn > 0 ? Math.min(this.fired || 1, Math.max(0.9, this.e * 3.3)) : stage(e)) - this.lvs) * ease(14, dt); this.full += ((e >= 0.97 && burn <= 0 ? 1 : 0) - this.full) * ease(7, dt); this.flow = (this.flow || 0) + dt * (burn > 0 ? -3.2 : 1);
     if (dt > 0) { this.side.crossVectors(v.up, v.fwd).normalize(); const k = this.tmp.subVectors(v.fwd, this.fwd).dot(this.side) / Math.max(0.2, v.vel.length() * dt), m = ease(6, dt), p = U.uPath.value; this.fwd.copy(v.fwd); p.x += (Math.max(-0.7, Math.min(0.7, v.vel.dot(this.side) / Math.max(20, v.vel.dot(v.fwd)))) - p.x) * m; p.y += (Math.max(-0.02, Math.min(0.02, k)) - p.y) * m; }
     U.uLv.value = this.lvs; U.uE.value = this.e; U.uBurn.value = this.burn; U.uLeft.value = burn > 0 ? left : 0; U.uFull.value = this.full; U.uFlash.value = this.flash; U.uFlow.value = this.flow % 1000; U.uT.value = t % 1000; U.uJump.value = this.j; this.dr = (this.dr || 0) + ((burn > 0 ? 0 : Math.min(1, drift * 1.3)) - (this.dr || 0)) * ease(6, dt); U.uDraw.value = this.dr; U.uLift.value = Math.min(1, this.lift || 0); U.uLen.value = 1; U.uRun.value = (U.uRun.value + dt * (burn > 0 ? 3 : 1.4)) % 1000; U.uFire.value = this.ft = (this.ft ?? 9) + dt; this.hs += ((drift > 0.02 ? Math.min(1, this.hold) : 0) - this.hs) * ease(5, dt); U.uHold.value = this.hs; this.root.updateMatrixWorld(); U.uCarInv.value.copy(this.root.matrixWorld).invert();
-    Object.assign(this.S, { E: this.e, b: this.burn, warm }); this.fx.update(this.S, dt); this.pulse.update(dt); this.kit.update(this.level, dt, burn); this.m.visible = warm || this.e > 0.1 || this.burn > 0.02 || this.j > 0.02 || this.dr > 0.02 || this.flash > 0.02 || this.lift > 0.02; this.p.model.fire?.(this.hot);
+    Object.assign(this.S, { E: this.e, b: this.burn, warm }); this.fx.update(this.S, dt); this.pulse.update(dt); this.kit.update(this.level, dt, force); this.m.visible = warm || this.e > 0.1 || this.burn > 0.02 || this.j > 0.02 || this.dr > 0.02 || this.flash > 0.02 || this.lift > 0.02; this.p.model.fire?.(this.hot);
   }
-  dispose() { this.pulse.dispose(); this.kit.dispose(); for (const m of [this.m, this.fx.m]) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); } }
+  dispose() { this.pulse.dispose(); this.kit.dispose(); this.lance.dispose(); for (const m of [this.m, this.fx.m]) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); } }
 }

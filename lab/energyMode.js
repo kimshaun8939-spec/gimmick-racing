@@ -10,9 +10,9 @@ export const MIN = 0.1; // 이만큼은 모여야 쓰기 시작할 수 있음 (�
 const MAIN = 2.8, SUB = 1.1, GIVE = 0.85; // 가득 찬 메인·서브를 다 쓰는 데 걸리는 초, 쓴 메인이 서브로 바뀌는 비율
 const TAP = 0.2; // 서브가 가득일 때 이보다 짧게 누르면 레벨, 길게 누르면 가속
 /** 쓰는 중인 세기를 이펙트 값으로: [차에 두른 양, 세기, 남은 정도] */
-export const flame = (G) => { const b = G.burn; if (!b) return [G.e, 0, 0]; const left = b.sub ? 1 : Math.min(1, 0.3 + G.e); return [b.sub ? 1 : 0.35 + 0.65 * G.e, 0.5 + 0.5 * b.e, left]; };
-/** 레벨: 가득 찬 서브를 다 써서 올림. 오를 때마다 평소 속도가 STEP씩 빨라지고 차 모습이 바뀜 → 일찍 올릴수록 이득, 끝이 가까우면 순간 가속이 이득 */
-export const TOP = 5; const STEP = 3;
+export const flame = (G) => { const b = G.burn; if (!b) return [G.e, 0, 0]; const left = b.sub ? 1 : Math.min(1, 0.3 + G.e); return [b.sub ? G.e : 0.35 + 0.65 * G.e, 0.5 + 0.5 * b.e, left]; };
+/** 레벨: 가득 찬 서브를 다 써서 올림. 오를 때마다 평소 속도가 STEP씩, 가속 힘이 PUSH씩 세지고 차 모습이 바뀜 → 일찍 올릴수록 이득, 끝이 가까우면 순간 가속이 이득 */
+export const TOP = 5; const STEP = 6, PUSH = 0.12;
 export const BLOCK = 0.25; // 벽에 부딪힐 때 막는 데 쓰는 에너지 (스치면 덜 씀)
 /** 에너지가 방출되며 막는 모습과 소리. k 쓴 정도 0~1 */
 export function release(G, k) { G.fx.pulse?.fire(k, Math.abs(G.st.x) > G.track.W - 2 ? -Math.sign(G.st.x) : 0); G.fx.flash = 0.25 + 0.3 * k; G.sound.tone(130, 44, 0.34, 0.1 + 0.12 * k); G.sound.tone(360, 1250, 0.2, 0.03 + 0.05 * k, 'triangle'); }
@@ -83,28 +83,28 @@ export const energy = {
     G.sound.tone(120, 46, 0.3, clamp(-hit / 90, 0.06, 0.28)); if (hit < -8) { G.fx.land?.(clamp(-hit / 30, 0.2, 1)); for (const sd of [-1, 1]) G.spark(G.car.color, 6, sd); } },
   /** 누르는 동안만 쓰고 떼면 바로 멈춤. W = 메인, E = 서브. 둘을 같이 쓰면 더 빠름 */
   use(G, dt, c) {
-    const s = G.st, T = G.car.tune, was = G.burn, pow = was?.e || 0; let sub = !!c.sub && G.subOn;
+    const s = G.st, T = G.car.tune, lk = 1 + PUSH * (G.lv - 1), was = G.burn, pow = was?.e || 0; let sub = !!c.sub && G.subOn;
     G.main = c.fire && (c.fireP ? G.e >= MIN : G.mainOn) && G.e > 0; if (c.fireP && !G.main) G.say('드리프트로 메인 에너지를 모아요', '');
     if (c.subP) { if (G.sub >= 0.995 && G.lv < TOP) G.tap = TAP; else if (G.sub >= MIN) sub = true; else G.say('W로 메인 에너지를 쓰면 서브가 차요', ''); }
     if (G.tap > 0) { if (!c.sub) { G.tap = 0; this.levelUp(G); } else if ((G.tap -= dt) <= 0) sub = true; }
     sub = sub && G.sub > 0; if (c.upP) this.levelUp(G);
-    if ((G.main && !G.mainOn) || (sub && !G.subOn)) if (G.t - (G.lit ?? -9) > (sub && !G.subOn ? 0.5 : 1)) { G.lit = G.t; G.wins++; G.fx.fire(sub ? 0.9 : 0.5); G.sound.burst(sub ? 0.6 : 0.3); } // 톡톡 눌러도 이득은 없고, 번쩍임도 반복하지 않음
+    if ((G.main && !G.mainOn) || (sub && !G.subOn)) if (G.t - (G.lit ?? -9) > (sub && !G.subOn ? 0.5 : 1)) { G.lit = G.t; G.wins++; if (sub) { G.sound.tone(2600, 420, 0.16, 0.07, 'sawtooth'); G.sound.tone(160, 48, 0.28, 0.22); G.sound.tone(900, 1900, 0.7, 0.035, 'sine'); } else { G.fx.fire(0.5); G.sound.burst(0.3); } } // 톡톡 눌러도 이득은 없고, 번쩍임도 반복하지 않음
     G.mainOn = G.main; G.subOn = sub;
     if (G.main) { const d = Math.min(G.e, dt / (MAIN * T.last)); G.e -= d; G.sub = Math.min(1, G.sub + d * GIVE); if (G.sub >= 1 && !G.full) G.sound.tone(660, 1320, 0.3, 0.07, 'sine'); }
     if (sub) G.sub = Math.max(0, G.sub - dt / SUB); G.full = G.sub >= 1;
     if (G.main || sub) { // 메인은 이어 쓸수록 세지고(0.9초), 서브는 처음부터 셈
       const e = Math.min(1, Math.max(pow, 0.2) + dt / 0.9), top = T.base + G.up + (G.main ? (28 + 16 * e) * T.top : 0) + (sub ? 30 * T.top : 0);
-      if (s.v < top) s.v += (top - s.v) * (sub ? 5.5 : 3.2) * dt; else s.v -= (s.v - top) * 0.3 * dt; G.burn = { e: sub ? 1 : e, sub }; G.boost = Math.max(G.boost, sub ? 0.85 : 0.35 + 0.3 * e);
+      if (s.v < top) s.v += (top - s.v) * (sub ? 5.5 : 3.2) * lk * dt; else s.v -= (s.v - top) * 0.3 * dt; G.burn = { e: sub ? 1 : e, sub }; G.boost = Math.max(G.boost, sub ? 0.85 : 0.35 + 0.3 * e);
     } else { G.burn = null; if (!G.air) s.v -= Math.max(0, s.v - T.base - G.up) * 0.3 * dt; } // 떼면 평소 속도로 돌아옴
-    G.up = lerp(G.up, STEP * (G.lv - 1), ease(4, dt)); if (G.rise > 0 && (G.rise -= dt) <= 0) { s.v += 9; G.fx.fire(0.5); G.boost = 1; G.sound.burst(0.4); } // 부품이 다 잠기면 튀어 나감
+    G.up = lerp(G.up, STEP * (G.lv - 1), ease(4, dt)); if (G.rise > 0 && (G.rise -= dt) <= 0) { s.v += 16; G.fx.fire(0.5); G.boost = 1; G.sound.burst(0.4); } // 부품이 다 잠기면 튀어 나감
   },
   levelUp(G) {
-    if (G.sub < 0.995 || G.lv >= TOP) return; G.sub = 0; G.lv++; G.rise = 1.7; G.say('레벨 ' + G.lv, 'good');
+    if (G.sub < 0.995 || G.lv >= TOP) return; G.sub = 0; G.lv++; G.rise = 1.5; G.say(`레벨 ${G.lv} · 평소 속도 ${[2, 1].map((k) => Math.round((G.car.tune.base + STEP * (G.lv - k)) * 3.6 * G.st.pace)).join(' → ')} km/h`, 'good');
     const f = 330 * 2 ** ((G.lv - 2) / 6); [1, 1.26, 1.5].forEach((k, i) => G.sound.tone(f * k, f * k * (1.02 + 0.3 * (i === 2)), 0.22 + 0.16 * i, 0.07, 'triangle'));
   },
   draw(G, dt) {
     const b = G.burn, [level, burn, left] = flame(G);
-    G.fx.level = G.player.view.level = G.lv; G.fx.hold = G.hold; G.fx.lift = G.player.view.lift = G.lift || 0;
+    G.fx.level = G.player.view.level = G.lv; G.fx.sub = !!b?.sub; G.fx.hold = G.hold; G.fx.lift = G.player.view.lift = G.lift || 0;
     G.fx.update(level, G.dir ? G.load : 0, burn, dt, G.t, left); if (G.fx.got > 0) G.sound.sip(level);
     const hit = G.fx.kit?.hit; if (hit) { G.sound.tone(hit > 1 ? 150 : 230, 70, 0.09, hit > 1 ? 0.13 : 0.08, 'square'); G.sound.tone(hit > 1 ? 1900 : 2500, 1300, 0.05, 0.03, 'triangle'); } // 철컥
     G.bar(G, MIN, dt); G.sound.charge(G.e, b ? 0.5 : G.dir ? G.load : 0);

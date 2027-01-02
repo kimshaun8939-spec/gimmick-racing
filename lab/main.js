@@ -133,7 +133,7 @@ function step(dt) {
 /** 저절로 붙는 속도: 잘하면 쌓이고 쉬면 천천히 식음 (상대 차도 같음) */
 function cruise(G, v0, dt) {
   const s = G.st, base = G.mode.hero ? G.car.tune.base + (G.up || 0) : BASE; if (s.v > base) s.v -= (0.5 + (s.v - base) * 0.04) * dt; else if (!G.dir) s.v += (G.mode.hero ? 9 + (base - s.v) * 0.5 : 9) * dt;
-  s.v = clamp(s.v, Math.min(42, G.t * 90), 140); G.boost = Math.max(0, G.boost - dt * 1.1); G.acc = lerp(G.acc || 0, (s.v - v0) / dt, 0.05);
+  s.v = clamp(s.v, Math.min(42, G.t * 90), G.mode.hero ? 160 : 140); G.boost = Math.max(0, G.boost - dt * 1.1); G.acc = lerp(G.acc || 0, (s.v - v0) / dt, 0.05);
 }
 function autoControls() { const a = G.mode.auto(G), act = !!a.act, c = { steer: a.steer || 0, act, actP: act && !G.pa, fire: !!a.fire, fireP: !!a.fire && !G.pf, sub: !!a.sub, subP: !!a.sub && !G.ps, upP: !!a.up, jump: !!a.jump, jumpP: !!a.jump && !G.pj, m: a.m || 0 }; G.pa = act; G.pf = !!a.fire; G.ps = !!a.sub; G.pj = !!a.jump; return c; }
 /** 도착한 뒤: 뒤에서 옆을 돌아 앞쪽으로 가서 차를 보여 줌. 넓은 화면에서는 결과 창이 오른쪽이라 차를 왼쪽에 둠 */
