@@ -26,7 +26,8 @@ export function free(G, dt, omega, soft = 0) { // soft: 살짝만 느려지는 �
   const lim = t.W - 1.2;
   if (Math.abs(s.x) > lim) {
     const sg = Math.sign(s.x), bite = Math.max(0, Math.sin(s.th) * sg);
-    s.x = sg * lim;
+    s.x = sg * lim; if (G.air) { if (bite > 0) s.th = -sg * 0.02; return; } // 떠 있을 때는 길 위로만 붙잡고 아프지 않음
+    if (bite > 0.05 && G.mode.wall?.(G, sg, bite)) return;
     if (bite > 0.12 && G.t > (G.wallT || 0)) { G.wallT = G.t + 0.5; sg === soft ? G.hit(0.04, '긁혔어요') : G.hit(Math.min(0.22, 0.05 + bite * 0.4), '벽!'); }
     if (bite > 0) { s.th = -sg * Math.min(0.1, bite * 0.25); s.v -= 9 * dt; G.spark('#ffd08a', 2, sg); }
   }

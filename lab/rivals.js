@@ -68,7 +68,7 @@ export class Rivals {
     n.m = new THREE.Matrix4().makeBasis(this.o.right.clone().multiplyScalar(2.6), this.o.up.clone(), f).setPosition(at.clone().addScaledVector(f, -0.5)); }
   /** 충격파 쏘기 */
   wave(g) {
-    if (g.e < WAVE) { g.say('충격파에는 에너지가 조금 더 필요해요', ''); return false; } if (high(g) > 1.5 || this.waves.length > 7) return false;
+    if (g.mode.slam) return false; if (g.e < WAVE) { g.say('충격파에는 에너지가 조금 더 필요해요', ''); return false; } if (high(g) > 1.5 || this.waves.length > 7) return false;
     g.e -= WAVE; this.waves.push({ track: g.track, s: g.st.s + 4, x: g.st.x, v: g.st.v + 78, d: 0, own: g, col: new THREE.Color(g.car.color), hit: new Set([g]) }); if (g.main) { this.used++; g.sound.tone(520, 90, 0.35, 0.16, 'sawtooth'); g.sound.tone(120, 48, 0.3, 0.2); } return true;
   }
   struck(g, w) {
@@ -97,8 +97,8 @@ export class Rivals {
   bump(dt) {
     const L = this.all; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
       const a = L[i], b = L[j]; if (a.track !== b.track || Math.abs(high(a) - high(b)) > 1.2) continue; const ds = b.st.s - a.st.s, dx = b.st.x - a.st.x; if (Math.abs(ds) > 4.5 || Math.abs(dx) > 2.05) continue;
-      const over = 2.05 - Math.abs(dx), k = (Math.sign(dx) || 1) * Math.min(over * 0.5, 5 * dt), W = a.track.W - 1.2; a.st.x = clamp(a.st.x - k, -W, W); b.st.x = clamp(b.st.x + k, -W, W);
-      if (Math.abs(dx) < 1.3 && Math.abs(ds) > 3) { const [back, front] = ds > 0 ? [a, b] : [b, a], d = back.st.v - front.st.v; if (d > 0) { back.st.v -= d * 0.6; front.st.v += d * 0.3; if (d > 3 && (a.main || b.main)) { this.G.sound.tone(130, 60, 0.14, 0.14, 'triangle'); this.G.sparkAt(this.G.player.view.pos, '#ffd6a0', 8); } } }
+      const hit = this.G.mode.clash?.(a, b, dx), over = 2.05 - Math.abs(dx), k = (Math.sign(dx) || 1) * Math.min(over * 0.5, 5 * dt), W = a.track.W - 1.2; a.st.x = clamp(a.st.x - k, -W, W); b.st.x = clamp(b.st.x + k, -W, W);
+      if (!hit && Math.abs(dx) < 1.3 && Math.abs(ds) > 3) { const [back, front] = ds > 0 ? [a, b] : [b, a], d = back.st.v - front.st.v; if (d > 0) { back.st.v -= d * 0.6; front.st.v += d * 0.3; if (d > 3 && (a.main || b.main)) { this.G.sound.tone(130, 60, 0.14, 0.14, 'triangle'); this.G.sparkAt(this.G.player.view.pos, '#ffd6a0', 8); } } }
     }
   }
   think(R, dt) {
@@ -122,7 +122,7 @@ export class Rivals {
     const t = `${G.state === 'done' ? G.place : this.place()} / ${this.all.length}`; if (this.rank.textContent !== t) this.rank.textContent = t;
     this.list.forEach((R, i) => { this.dots[i].style.left = clamp(prog(R) / (G.home.length - 60) * 100, 0, 100) + '%'; });
     if (G.state === 'done') this.board(); if (G.state !== 'run') return; const s = G.st, foe = this.waves.some((w) => !w.hit.has(G) && w.track === G.track && w.s < s.s && (s.s - w.s) / Math.max(1, w.v - s.v) < 0.9 && Math.abs(w.x - s.x) < 5);
-    if (foe) G.cue('Space 뛰어서 피하기'); else if (this.used < 2 && G.t > 3 && G.e >= WAVE && !G.dir && this.list.some((R) => R.track === G.track && R.st.s - s.s > 10 && R.st.s - s.s < 90 && Math.abs(R.st.x - s.x) < 4)) G.cue('E 충격파');
+    if (foe) G.cue('Space 뛰어서 피하기'); else if (!G.mode.slam && this.used < 2 && G.t > 3 && G.e >= WAVE && !G.dir && this.list.some((R) => R.track === G.track && R.st.s - s.s > 10 && R.st.s - s.s < 90 && Math.abs(R.st.x - s.x) < 4)) G.cue('E 충격파');
   }
   /** 결과 순위표: 아직 달리는 차는 들어오는 대로 시간이 적힘 */
   board() {

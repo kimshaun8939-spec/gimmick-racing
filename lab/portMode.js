@@ -36,7 +36,7 @@ export const port = {
     }
     s.pitch = lerp(s.pitch || 0, slope, ease(14, dt)); if (t !== G.home && s.s > t.length - 2) this.launch(G, 0.06, 0, 5, true);
   },
-  leap(G) { this.launch(G, 0, 0.1); G.air.vy = Math.max(0, G.air.vy) + 14; G.ramp = null; },
+  leap(G) { const q = G.ramp; this.launch(G, 0, q ? Math.max(0.1, rampH(q, clamp((G.st.s - q.s) / q.len, 0, 1))) : 0.1); G.air.vy = Math.max(0, G.air.vy) + 14; G.ramp = null; },
   hover() {}, // 공중은 fly가 맡음
   launch(G, slope, h, cap = 12, end = false) {
     const s = G.st, t = G.track, o = t.place(s.s, s.x, h, { pos: new THREE.Vector3(), up: new THREE.Vector3(), right: new THREE.Vector3(), fwd: new THREE.Vector3() });
