@@ -6,7 +6,7 @@ import { buildCoast } from './coastWorld.js';
 const NEED = 0.27, shelf = (G) => G.track === G.home ? G.net.roads.find((r) => r.route?.enter).span[0] - G.st.s : 1e9; // 점프로 올라타는 길까지 남은 거리
 export const coast = {
   ...port, id: 'coast', name: '노을 해안', line: '등대 언덕에서 흰 마을, 바다 위 다리, 해식 동굴, 항구를 지나 해변까지 달리는 코스', world: buildCoast, net: () => { const n = buildNet(); n.main.net = n; return n.main; }, post: 'glacier', arrowColor: '#ffb26a',
-  tip: '도약대를 타면 다른 길로 넘어가요. 「에너지로 점프」라고 적힌 길은 도약대 바로 앞에서 순간 가속해야 닿아요. 바위섬 길은 섬 사이를 이어서 뛰어넘어요.',
+  tip: '도약대를 타면 다른 길로 넘어가요. 「에너지로 점프」라고 적힌 길은 에너지를 터뜨리며 뛰어야 닿아요. 바위섬 길은 섬 사이를 이어서 뛰어넘어요.',
   build(G) {
     const turns = G.home.net.roads.map((r) => { const t = r.turns; r.turns = []; return t; }); // 코너 화살표 판은 풍경에 이미 있음
     port.build.call(this, G); G.home.net.roads.forEach((r, i) => { r.turns = turns[i]; }); G.plan = ['roof', 'reef', 'ledge', 'market', 'pier'];

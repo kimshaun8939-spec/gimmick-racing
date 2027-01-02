@@ -1,4 +1,4 @@
-// 에너지 드리프트: 미끄러지면 에너지가 모이고, 모은 것을 순간 가속(W)이나 차 레벨 올리기(E)에 골라 씀
+// 에너지 드리프트: 미끄러지면 에너지가 모이고, 모은 것을 터뜨려 달리거나(W) 차 레벨 올리기(E)에 골라 씀
 import { clamp, lerp, ease, ribbon } from './core.js';
 import { free, arrowTex, unlit } from './modes.js';
 import { Energy } from './energy.js';
@@ -6,8 +6,8 @@ import { buildCity } from './cityWorld.js';
 
 export const GRAV = 34, JUMP = 0.12; // 점프에 드는 에너지 (길게 누르면 JET초 동안 더 씀)
 const JET = 0.5;
-export const KICK = 0.5; // 순간 가속에 드는 에너지 (막대의 흰 선)
-/** 레벨: 가득 모은 에너지를 다 써서 올림. 오를 때마다 평소 속도가 STEP씩 빨라지고 차 모습이 바뀜 → 일찍 올릴수록 이득, 끝이 가까우면 순간 가속이 이득 */
+export const MIN = 0.2; // 이만큼은 모여야 터뜨릴 수 있음 (막대의 흰 선)
+/** 레벨: 가득 모은 에너지를 다 써서 올림. 오를 때마다 평소 속도가 STEP씩 빨라지고 차 모습이 바뀜 → 일찍 올릴수록 이득, 끝이 가까우면 터뜨리는 것이 이득 */
 export const TOP = 5; const STEP = 3;
 export const BLOCK = 0.25; // 벽에 부딪힐 때 막는 데 쓰는 에너지 (스치면 덜 씀)
 /** 에너지가 방출되며 막는 모습과 소리. k 쓴 정도 0~1 */
@@ -22,9 +22,9 @@ export function arrows(G, track, color) {
 
 export const energy = {
   id: 'energy', name: '밤 도시', line: '건물 사이를 미끄러져 달리는 연습하기 좋은 코스', hero: true, theme: 'dusk',
-  how: [['A D', '조향'], ['Shift', '누른 채 꺾어 에너지 모으기'], ['W', '순간 가속 (에너지 절반)'], ['E', '레벨 올리기 (에너지 가득)'], ['Space', '에너지로 점프 (길게 누르면 더 높이)']],
-  tip: '드리프트로 에너지를 모아요. 절반이 차면 순간 가속, 가득 차면 차 레벨을 올려 끝까지 더 빠르게 달릴 수 있어요.',
-  note: '레벨은 일찍 올릴수록 이득이고, 순간 가속은 추월할 때와 결승선 앞에서 좋아요.', fire: '순간 가속', act: '드리프트', jumpKey: '점프', post: 'neon',
+  how: [['A D', '조향'], ['Shift', '누른 채 꺾어 에너지 모으기'], ['W', '모은 에너지를 터뜨려 달리기'], ['E', '레벨 올리기 (에너지 가득)'], ['Space', '에너지로 점프 (길게 누르면 더 높이)']],
+  tip: '드리프트로 에너지를 모아요. 모은 만큼 터뜨려 오래 빠르게 달리거나, 가득 모아 차 레벨을 올려 끝까지 더 빠르게 달릴 수 있어요.',
+  note: '레벨은 일찍 올릴수록 이득이고, 터뜨리기는 추월할 때와 결승선 앞에서 좋아요.', fire: '터뜨리기', act: '드리프트', jumpKey: '점프', post: 'neon',
   track: { W: 15, bankK: 10, pieces: [[230], [170, 105], [70], [176, -110, 6], [124, 75], [40], [130, -80], [40], [250, 160, -6], [150], [152, -95], [40], [146, 90], [262, -170, 8], [130], [146, 90], [40], [124, -75], [200, 125, -8], [290]] },
   arrowColor: '#ffb45a', world: buildCity,
   build(G) {
@@ -45,9 +45,9 @@ export const energy = {
     if (G.dir) {
       w = G.dir * s.v / (into > 0 ? lerp(T.r1, T.r0, into) : lerp(T.r1, 340, -into));
       G.load = lerp(G.load, clamp(0.45 + 0.55 * into, 0.15, 1), ease(8, dt));
-      const full = G.e >= 1, half = G.e >= KICK; G.e = Math.min(1, G.e + Math.abs(w) * (0.12 + 0.12 * G.load) * (1 + 1.9 * G.hold) * T.fill * dt); G.hold = Math.min(1, G.hold + dt / 1.6); // 많이 꺾을수록, 한 번에 길게 이어 갈수록 빨리 참
+      const full = G.e >= 1, half = G.e >= MIN; G.e = Math.min(1, G.e + Math.abs(w) * (0.12 + 0.12 * G.load) * (1 + 1.9 * G.hold) * T.fill * dt); G.hold = Math.min(1, G.hold + dt / 1.6); // 많이 꺾을수록, 한 번에 길게 이어 갈수록 빨리 참
       s.v -= s.v * T.drag * G.load * dt;
-      if (!full && G.e >= 1) { G.fx.flash = 0.35; G.sound.tone(660, 1320, 0.35, 0.08, 'sine'); } else if (!half && G.e >= KICK) G.sound.tone(590, 880, 0.2, 0.06, 'triangle');
+      if (!full && G.e >= 1) { G.fx.flash = 0.35; G.sound.tone(660, 1320, 0.35, 0.08, 'sine'); } else if (!half && G.e >= MIN) G.sound.tone(590, 880, 0.2, 0.06, 'triangle');
     } else { G.hold = Math.max(0, G.hold - dt * 3); w = c.steer * turnRate(s.v) * (G.burn ? T.grip : 1); G.load = lerp(G.load, 0, ease(12, dt)); }
     this.burst(G, dt, c); this.raise(G, dt, c);
     G.hop = Math.max(0, (G.hop || 0) - dt * 5); s.h = 0.22 * Math.sin(Math.PI * G.hop);
@@ -77,34 +77,33 @@ export const energy = {
   /** 내려앉음 */
   touch(G, hit) { G.leapt = false; G.lift = 0; G.e = Math.min(1, G.e + clamp((-hit - 12) * 0.008, 0, 0.25)); // 떨어진 힘이 에너지로 돌아옴
     G.sound.tone(120, 46, 0.3, clamp(-hit / 90, 0.06, 0.28)); if (hit < -8) { G.fx.land?.(clamp(-hit / 30, 0.2, 1)); for (const sd of [-1, 1]) G.spark(G.car.color, 6, sd); } },
-  /** 순간 가속: 누르는 순간 확 튀어 나가고, 금방 평소 속도로 돌아옴 (공중에서는 속도가 남음 → 멀리 뜀) */
+  /** 모은 에너지를 다 터뜨림: 많이 모을수록 오래, 더 빠르게. 쓰는 중에 또 터뜨리면 남은 것과 합쳐짐 */
   burst(G, dt, c) {
-    const s = G.st, T = G.car.tune, calm = T.base + G.up;
-    if (c.fireP && !G.burn) {
-      if (G.e < KICK - 0.005) G.say('막대의 흰 선까지 모아야 해요', '');
-      else { const e = 0.6 + 0.1 * (G.lv - 1); G.e = Math.max(0, G.e - KICK); G.burn = { t: 0, T: 0.42 * T.last, e }; G.cool = true; s.v = Math.max(s.v, calm) + 36 * T.top; G.fx.fire(e); G.boost = 1; G.wins++; G.sound.burst(e); }
-    }
-    if (G.burn) { G.burn.t += dt; if (G.burn.t > G.burn.T) G.burn = null; } else if (G.cool && !G.air) { s.v += (calm - s.v) * ease(3.2, dt); if (s.v < calm + 2) G.cool = false; }
+    const s = G.st, T = G.car.tune;
+    if (c.fireP) { if (G.e >= MIN) { const e = G.e; G.e = 0; this.ignite(G, e); G.wins++; } else if (!G.burn) G.say('흰 선까지 더 모아야 해요', ''); }
+    if (G.burn) { const b = G.burn; b.t += dt; const top = Math.max(74 + 46 * b.e * T.top, T.base + G.up + 10); if (s.v < top) s.v += (top - s.v) * 2.6 * dt; s.v += 2 * dt; G.boost = Math.max(G.boost, 0.35 + 0.5 * b.e * (1 - b.t / b.T)); if (b.t > b.T) G.burn = null; }
+    else if (!G.air) s.v -= Math.max(0, s.v - T.base - G.up) * 0.16 * dt; // 다 쓰면 몇 초에 걸쳐 평소 속도로
   },
+  ignite(G, k) { const T = G.car.tune, old = G.burn, e = Math.min(1, k + (old ? old.e * (1 - old.t / old.T) : 0)); G.burn = { t: 0, T: (0.7 + 2.3 * e) * T.last, e }; G.fx.fire(e); G.boost = 1; G.st.v += 5 + 17 * k * T.top; G.sound.burst(e); },
   /** 레벨 올리기 */
   raise(G, dt, c) {
     G.up = lerp(G.up, STEP * (G.lv - 1), ease(4, dt)); if (!c.upP) return;
     if (G.lv >= TOP) return G.say('가장 높은 레벨이에요', ''); if (G.e < 0.995) return G.say('에너지를 가득 채우면 레벨을 올릴 수 있어요', '');
-    G.e = 0; G.lv++; G.st.v += STEP; G.fx.pulse?.fire(0.5 + 0.1 * G.lv, 0); G.fx.flash = 0.5; G.say('레벨 ' + G.lv, 'good'); const f = 330 * 2 ** ((G.lv - 2) / 6); [1, 1.26, 1.5].forEach((k, i) => G.sound.tone(f * k, f * k * (1.02 + 0.3 * (i === 2)), 0.22 + 0.16 * i, 0.07, 'triangle'));
+    G.e = 0; G.lv++; this.ignite(G, 0.3); G.fx.pulse?.fire(0.5 + 0.1 * G.lv, 0); G.fx.flash = 0.5; G.say('레벨 ' + G.lv, 'good'); const f = 330 * 2 ** ((G.lv - 2) / 6); [1, 1.26, 1.5].forEach((k, i) => G.sound.tone(f * k, f * k * (1.02 + 0.3 * (i === 2)), 0.22 + 0.16 * i, 0.07, 'triangle'));
   },
   draw(G, dt) {
     const b = G.burn, left = b ? 1 - b.t / b.T : 0, level = Math.max(G.e, b ? b.e * left : 0);
     G.fx.level = G.player.view.level = G.lv; G.fx.hold = G.hold; G.fx.lift = G.player.view.lift = G.lift || 0;
-    G.fx.update(level, G.dir ? G.load : 0, b ? (0.45 + 0.55 * b.e) * Math.min(1, 0.35 + left) : 0, dt, G.t, left); if (G.fx.got > 0) G.sound.sip(level); G.bar(G.e, KICK, dt, G.t, G.lv); G.sound.charge(level, b ? 0.8 * left : G.dir ? G.load : 0);
+    G.fx.update(level, G.dir ? G.load : 0, b ? (0.45 + 0.55 * b.e) * Math.min(1, 0.35 + left) : 0, dt, G.t, left); if (G.fx.got > 0) G.sound.sip(level); G.bar(G.e, b ? b.e * left : 0, MIN, dt, G.t, G.lv); G.sound.charge(level, b ? 0.8 * left : G.dir ? G.load : 0);
     const t = G.track.turns.find((t) => t.s0 > G.st.s - 5 && t.s0 - G.st.s < 75);
     G.cue(G.e >= 0.995 && G.lv < TOP && G.lv < 3 && !G.dir ? 'E 레벨 올리기' : G.t > 25 ? '' : t && !G.dir ? `Shift + ${t.sign > 0 ? 'D ▶' : '◀ A'}` : '');
   },
-  /** 자동 운전: 남은 길이 길면 가득 모아 레벨을, 얼마 안 남았으면 순간 가속을. late = 이만큼 남으면 레벨을 그만 올림 (상대마다 다름) */
-  choose(G) { const rest = 1 - (G.track.map?.(G.st.s) ?? G.st.s) / G.home.length, grow = G.lv < TOP && rest > (G.late ?? 0.25); return { up: grow && G.e >= 0.995, fire: !grow && G.e >= KICK && !G.burn }; },
+  /** 자동 운전: 남은 길이 길면 가득 모아 레벨을, 얼마 안 남았으면 터뜨리기를. late = 이만큼 남으면 레벨을 그만 올림 (상대마다 다름) */
+  choose(G) { const rest = 1 - (G.track.map?.(G.st.s) ?? G.st.s) / G.home.length, grow = G.lv < TOP && rest > (G.late ?? 0.25); return { up: grow && G.e >= 0.995, fire: !grow && G.e > (rest < 0.08 ? MIN : 0.5) && !G.burn }; },
   auto(G) {
     const s = G.st, t = G.track, ka = t.curv(s.s + s.v * (G.dir ? 0.45 : 0.3)), k = t.curv(s.s), act = Math.abs(ka) > 0.0045 && (!G.dir || Math.sign(ka) === G.dir), d = Math.sign(ka) || 1;
-    const { up, fire } = this.choose(G); if (!act) return { up, fire: fire && Math.abs(t.curv(s.s + s.v * 0.9)) < 0.004, steer: clamp((t.curv(s.s + s.v * 0.1) * s.v + (clamp(((G.lane || 0) - s.x) * 0.03, -0.25, 0.25) - s.th) * 3.5) / turnRate(s.v) / (G.burn ? G.car.tune.grip : 1), -1, 1) };
+    const o = this.choose(G), open = !act && Math.abs(t.curv(s.s + s.v * 0.9)) < 0.004, up = o.up && open; if (!act) return { up, fire: o.fire && open, steer: clamp((t.curv(s.s + s.v * 0.1) * s.v + (clamp(((G.lane || 0) - s.x) * 0.03, -0.25, 0.25) - s.th) * 3.5) / turnRate(s.v) / (G.burn ? G.car.tune.grip : 1), -1, 1) };
     const want = d * 6, w = k * s.v + clamp((want - s.x) * 0.04 - s.th, -1, 1) * 2.4, R = s.v / Math.max(0.05, w * d);
-    return { act, up, steer: G.dir ? d * (R < 95 ? clamp((95 - R) / 45, 0, 1) : -clamp((R - 95) / 245, 0, 1)) : d };
+    return { act, steer: G.dir ? d * (R < 95 ? clamp((95 - R) / 45, 0, 1) : -clamp((R - 95) / 245, 0, 1)) : d };
   },
 };

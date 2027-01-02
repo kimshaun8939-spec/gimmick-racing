@@ -142,7 +142,7 @@ export function rig({ paint, root, body, wheels, line, jet, jets, pose, hidden =
       const k = st.fast, warm = st.n++ < 3; // 처음 몇 장은 숨은 부품도 그려서 셰이더를 미리 준비
       for (const h of hidden) h.visible = warm || k > 0.02 || st.open > 0.02;
       const f0 = Math.max(k, st.idle); jet.uniforms.k.value = f0 * (0.88 + 0.12 * Math.sin(time * 60)); jet.uniforms.t.value = time; jets.forEach((f, i) => { f.visible = warm || f0 > 0.03; f.scale.set(1, 1, Math.max(0.01, jetLen * f0 * (1.1 + 1.3 * (v.rush?.k || 0)) * (0.9 + 0.1 * Math.sin(time * 47 + i * 2)))); });
-      pose(snap(k), k, v, dt, time, PART.map((i) => Math.max(snap(k), snap(clamp(st.open - i, 0, 1))))); // 레벨마다 부품이 차례로 펼쳐지고, 순간 가속할 때는 모두 펼쳐짐
+      pose(snap(k), k, v, dt, time, PART.map((i) => Math.max(snap(k), snap(clamp(st.open - i, 0, 1))))); // 레벨마다 부품이 차례로 펼쳐지고, 에너지를 쓸 때는 모두 펼쳐짐
     },
     dispose() { root.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); },
   };

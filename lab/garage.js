@@ -5,7 +5,7 @@ import { carOf } from './cars.js';
 import { Energy } from './energy.js';
 
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-/** 모으기 → 레벨 오름을 다섯 번까지 → 순간 가속 한 번 → 처음으로 */
+/** 모으기 → 레벨 오름을 다섯 번까지 → 터뜨리기 한 번 → 처음으로 */
 const STEP = 2.6, LAST = STEP * 4, TL = { fire: LAST + 1.6, burn: LAST + 2.2, end: LAST + 4 };
 
 function hall(scene, tint) {
