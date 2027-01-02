@@ -87,7 +87,7 @@ export class Rivals {
     for (const g of this.all) { // 쓰면서 흘리고, 남이 흘린 것을 마심
       const on = high(g) < 0.8; g.drink = Math.max(0, (g.drink || 0) - dt * 4);
       if (g.burn && on && !g.end) { g.trail = (g.trail || 0) + g.st.v * dt; if (g.trail > LEN) { g.trail -= LEN; this.drop(g, g.st.s - 3, g.st.x, 0.012, g, clamp(Math.min(g.burn.t, g.burn.T - g.burn.t) * 5, 0.06, 1)); } }
-      if (on) for (const n of this.nodes) if (n.life > 0 && !n.gone && n.track === g.track && n.own !== g && Math.abs(n.s - g.st.s) < 3.5 && Math.abs(n.x - g.st.x) < 2.1) { n.gone = 1; g.e = Math.min(1, g.e + n.e); g.drink = 1; }
+      if (on && !g.mode.slam) for (const n of this.nodes) if (n.life > 0 && !n.gone && n.track === g.track && n.own !== g && Math.abs(n.s - g.st.s) < 3.5 && Math.abs(n.x - g.st.x) < 2.1) { n.gone = 1; g.e = Math.min(1, g.e + n.e); g.drink = 1; }
     }
     for (const n of this.nodes) if (n.life > 0) n.life -= dt * (n.gone ? 22 : 1);
     for (const w of this.waves) { const s0 = w.s; w.s += w.v * dt; w.d += w.v * dt; for (const g of this.all) if (!w.hit.has(g) && !g.end && g.track === w.track && g.st.s > s0 - 2 && g.st.s <= w.s + 2 && Math.abs(g.st.x - w.x) < 4.6 && high(g) < 1.5) this.struck(g, w); }
