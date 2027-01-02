@@ -87,14 +87,17 @@ export const energy = {
   ignite(G, k) { const T = G.car.tune, old = G.burn, e = Math.min(1, k + (old ? old.e * (1 - old.t / old.T) : 0)); G.burn = { t: 0, T: (0.7 + 2.3 * e) * T.last, e }; G.fx.fire(e); G.boost = 1; G.st.v += 5 + 17 * k * T.top; G.sound.burst(e); },
   /** 레벨 올리기 */
   raise(G, dt, c) {
-    G.up = lerp(G.up, STEP * (G.lv - 1), ease(4, dt)); if (!c.upP) return;
+    G.up = lerp(G.up, STEP * (G.lv - 1), ease(4, dt)); if (G.rise > 0 && (G.rise -= dt) <= 0) this.ignite(G, 0.3); // 부품이 다 잠기면 튀어 나감
+    if (!c.upP) return;
     if (G.lv >= TOP) return G.say('가장 높은 레벨이에요', ''); if (G.e < 0.995) return G.say('에너지를 가득 채우면 레벨을 올릴 수 있어요', '');
-    G.e = 0; G.lv++; this.ignite(G, 0.3); G.fx.pulse?.fire(0.5 + 0.1 * G.lv, 0); G.fx.flash = 0.5; G.say('레벨 ' + G.lv, 'good'); const f = 330 * 2 ** ((G.lv - 2) / 6); [1, 1.26, 1.5].forEach((k, i) => G.sound.tone(f * k, f * k * (1.02 + 0.3 * (i === 2)), 0.22 + 0.16 * i, 0.07, 'triangle'));
+    G.e = 0; G.lv++; G.rise = 1.7; G.say('레벨 ' + G.lv, 'good'); const f = 330 * 2 ** ((G.lv - 2) / 6); [1, 1.26, 1.5].forEach((k, i) => G.sound.tone(f * k, f * k * (1.02 + 0.3 * (i === 2)), 0.22 + 0.16 * i, 0.07, 'triangle'));
   },
   draw(G, dt) {
     const b = G.burn, left = b ? 1 - b.t / b.T : 0, level = Math.max(G.e, b ? b.e * left : 0);
     G.fx.level = G.player.view.level = G.lv; G.fx.hold = G.hold; G.fx.lift = G.player.view.lift = G.lift || 0;
-    G.fx.update(level, G.dir ? G.load : 0, b ? (0.45 + 0.55 * b.e) * Math.min(1, 0.35 + left) : 0, dt, G.t, left); if (G.fx.got > 0) G.sound.sip(level); G.bar(G.e, b ? b.e * left : 0, MIN, dt, G.t, G.lv); G.sound.charge(level, b ? 0.8 * left : G.dir ? G.load : 0);
+    G.fx.update(level, G.dir ? G.load : 0, b ? (0.45 + 0.55 * b.e) * Math.min(1, 0.35 + left) : 0, dt, G.t, left); if (G.fx.got > 0) G.sound.sip(level);
+    const hit = G.fx.kit?.hit; if (hit) { G.sound.tone(hit > 1 ? 150 : 230, 70, 0.09, hit > 1 ? 0.13 : 0.08, 'square'); G.sound.tone(hit > 1 ? 1900 : 2500, 1300, 0.05, 0.03, 'triangle'); } // 철컥
+    G.bar(G.e, b ? b.e * left : 0, MIN, dt, G.t, G.lv); G.sound.charge(level, b ? 0.8 * left : G.dir ? G.load : 0);
     const t = G.track.turns.find((t) => t.s0 > G.st.s - 5 && t.s0 - G.st.s < 75);
     G.cue(G.e >= 0.995 && G.lv < TOP && G.lv < 3 && !G.dir ? 'E 레벨 올리기' : G.t > 25 ? '' : t && !G.dir ? `Shift + ${t.sign > 0 ? 'D ▶' : '◀ A'}` : '');
   },

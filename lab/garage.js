@@ -45,7 +45,7 @@ export class Garage {
     const v = this.view, W = innerWidth, H = innerHeight; this.time += dt; if (!still) this.t = (this.t + dt) % TL.end;
     if (drag) this.yaw += drag * 0.008; else if (!still) this.yaw += this.spin * dt;
     const t = this.t, burn = t > TL.fire && t < TL.burn, left = burn ? 1 - (t - TL.fire) / (TL.burn - TL.fire) : 0, grow = t < LAST, e = grow ? (t % STEP) / STEP : burn ? left : 0, lv = Math.min(5, 1 + Math.floor(t / STEP));
-    if (lv > this.lv && !still) { this.fx.pulse?.fire(0.25, 0); this.fx.flash = 0.3; } this.lv = this.fx.level = v.level = lv;
+    if (lv > this.lv && !still) {  } this.lv = this.fx.level = v.level = lv;
     if (t < 0.3) this.fired = false; if (burn && !this.fired) { this.fired = true; this.fx.fire(1); }
     v.fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); v.mode = burn ? 'accel' : 'normal'; v.steerVisual = lerp(v.steerVisual, 0.35, ease(3, dt)); this.model.sync(v, dt, this.time); this.shadow.rotation.y = this.yaw;
     this.fx.hold = grow ? e : 0; this.fx.update(e, grow ? 0.7 : 0, burn ? 0.4 + 0.6 * Math.min(1, 0.35 + left) : 0, dt, this.time, left);
