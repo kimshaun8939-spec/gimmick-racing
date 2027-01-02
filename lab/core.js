@@ -390,7 +390,7 @@ export class Player extends Body {
     // 카메라: 가는 방향과 길 방향의 사이
     const want = o.fwd.clone().multiplyScalar(Math.cos(st.th * 0.6)).addScaledVector(o.right, Math.sin(st.th * 0.6)).normalize();
     if (this.first) { this.F.copy(want); this.Up.copy(o.up); } else { this.F.lerp(want, ease(9 - 5.5 * (st.soft || 0), dt)).normalize(); this.Up.lerp(o.up, ease(st.camUp || 6, dt)).normalize(); }
-    const fast = clamp((st.v - 45) / 75, 0, 1), dist = 7.4 - 1.0 * fast + 1.2 * pulse + (this.far = lerp(this.far || 0, st.camFar || 0, ease(3, dt))), hi = 2.75 - 0.55 * fast + 0.16 * this.far;
+    const fast = clamp((st.v - 45) / 75, 0, 1), dist = 7.4 - 1.0 * fast + 1.2 * pulse + (st.calm ? 0.7 : 0) + (this.far = lerp(this.far || 0, st.camFar || 0, ease(3, dt))), hi = 2.75 + (st.calm ? 0.4 : 0) - 0.55 * fast + 0.16 * this.far;
     camera.position.copy(v.pos).addScaledVector(this.F, -dist).addScaledVector(this.Up, hi);
     camera.up.copy(this.Up);
     camera.lookAt(this._x.copy(v.pos).addScaledVector(this.F, 16).addScaledVector(this.Up, 1.1));

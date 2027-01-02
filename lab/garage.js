@@ -1,12 +1,12 @@
-// 차고: 메뉴 뒤에서 고른 차가 천천히 돌며 에너지가 차오르고 터지는 모습을 미리 보여 줌
+// 차고: 메뉴 뒤에서 고른 차가 천천히 돌며 레벨 1에서 5까지 바뀌는 모습을 미리 보여 줌
 import * as THREE from 'three';
 import { lerp, ease, canvasTex, rng } from './core.js';
 import { carOf } from './cars.js';
 import { Energy } from './energy.js';
 
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-/** 모으기 → 가득 → 터뜨리기 → 쉬기 */
-const TL = { fill: 4.2, full: 5.4, burn: 7.8, end: 9.6 };
+/** 모으기 → 레벨 오름을 다섯 번까지 → 순간 가속 한 번 → 처음으로 */
+const STEP = 2.6, LAST = STEP * 4, TL = { fire: LAST + 1.6, burn: LAST + 2.2, end: LAST + 4 };
 
 function hall(scene, tint) {
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(26, 26, 15, 48, 1, true), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { c: { value: tint } },
@@ -38,16 +38,17 @@ export class Garage {
     this.shadow = hall(s, new THREE.Color(car.color)); s.add(new THREE.HemisphereLight('#aab6d0', '#15171c', 0.5)); const k = new THREE.DirectionalLight('#ffffff', 1.5); k.position.set(3, 8, 5); s.add(k);
     const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), model = car.create(); s.add(model.root);
     this.view = { pos: V(0, 0.09, 0), up: V(0, 1, 0), fwd: V(0, 0, 1), vel: V(), forwardSpeed: 0, grounded: true, flying: false, mode: 'normal', steerVisual: 0, latG: 0, lonG: 0, thr: 0, brk: 0, load: 0, yawRate: 0, surface: 'road', drs: 0, boostTime: 0, cfg: { feel: {} }, rush: { active: false, k: 0 }, renderSnap: true };
-    this.fx = new Energy(s, { model, view: this.view }, car.id, fx); this.model = model; this.t = still ? TL.fill * 0.6 : 0.6; this.time = 0; this.fired = false;
+    this.fx = new Energy(s, { model, view: this.view }, car.id, fx); this.model = model; this.t = still ? LAST + 1 : 0.6; this.lv = 1; this.time = 0; this.fired = false;
   }
   /** 차를 보여 줄 화면 칸 [x, y, 폭, 높이] */
   frame(dt, [x, y, w, h], drag) {
     const v = this.view, W = innerWidth, H = innerHeight; this.time += dt; if (!still) this.t = (this.t + dt) % TL.end;
     if (drag) this.yaw += drag * 0.008; else if (!still) this.yaw += this.spin * dt;
-    const t = this.t, burn = t > TL.full && t < TL.burn, left = burn ? 1 - (t - TL.full) / (TL.burn - TL.full) : 0, e = t < TL.fill ? t / TL.fill : t < TL.full ? 1 : left;
+    const t = this.t, burn = t > TL.fire && t < TL.burn, left = burn ? 1 - (t - TL.fire) / (TL.burn - TL.fire) : 0, grow = t < LAST, e = grow ? (t % STEP) / STEP : burn ? left : 0, lv = Math.min(5, 1 + Math.floor(t / STEP));
+    if (lv > this.lv && !still) { this.fx.pulse?.fire(0.25, 0); this.fx.flash = 0.3; } this.lv = this.fx.level = v.level = lv;
     if (t < 0.3) this.fired = false; if (burn && !this.fired) { this.fired = true; this.fx.fire(1); }
     v.fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); v.mode = burn ? 'accel' : 'normal'; v.steerVisual = lerp(v.steerVisual, 0.35, ease(3, dt)); this.model.sync(v, dt, this.time); this.shadow.rotation.y = this.yaw;
-    this.fx.hold = t < TL.fill ? e : 0; this.fx.update(e, t < TL.fill ? 0.7 : 0, burn ? 0.4 + 0.6 * Math.min(1, 0.35 + left) : 0, dt, this.time, left);
+    this.fx.hold = grow ? e : 0; this.fx.update(e, grow ? 0.7 : 0, burn ? 0.4 + 0.6 * Math.min(1, 0.35 + left) : 0, dt, this.time, left);
     const c = this.cam, D = 11.6; c.fov = 31; c.aspect = W / H; c.position.set(0, 2.35, D); c.lookAt(0, 0.62, 0); // 차(약 6.4 m)가 화면 칸에 꽉 차게
     c.setViewOffset(W, H, W / 2 - (x + w / 2), H / 2 - (y + h * 0.54), W, H); c.zoom = Math.min(w / 6.4, h / 3.1) * 2 * D * Math.tan(c.fov * Math.PI / 360) / H; c.updateProjectionMatrix(); this.r.render(this.scene, c);
   }
